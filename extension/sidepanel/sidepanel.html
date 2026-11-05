@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Asistente GNP</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header>
+    <img src="../icons/icon32.png" alt="" width="20" height="20" />
+    <strong>Asistente GNP</strong>
+    <span id="who" class="muted"></span>
+    <button id="settingsBtn" class="link" hidden>Ajustes</button>
+  </header>
+
+  <section id="setup" hidden>
+    <h2>Conectar con tu CRM</h2>
+    <p class="muted">En el CRM entra a “Extensión GNP”, genera una clave y pégala aquí.</p>
+    <label>Dirección del CRM <input id="crmUrl" placeholder="http://localhost:3000" /></label>
+    <label>Clave <input id="token" placeholder="gnp_..." autocomplete="off" /></label>
+    <button id="connectBtn" class="primary">Conectar</button>
+    <button id="cancelSetupBtn" class="link" hidden>Cancelar</button>
+    <p id="setupError" class="error" hidden></p>
+  </section>
+
+  <section id="main" hidden>
+    <div id="pickClient">
+      <input id="q" type="search" placeholder="Buscar cliente por nombre, RFC o teléfono" autocomplete="off" />
+      <ul id="results" class="results"></ul>
+    </div>
+
+    <div id="selected" hidden>
+      <div class="client">
+        <div>
+          <div id="clientName" class="name"></div>
+          <div id="clientSub" class="muted small"></div>
+        </div>
+        <button id="changeClient" class="link">Cambiar</button>
+      </div>
+      <label id="vehicleWrap">Vehículo <select id="vehicle"></select></label>
+      <p id="missing" class="warn small" hidden></p>
+      <details id="dataDetails">
+        <summary>Datos que se van a usar (<span id="dataCount">0</span>)</summary>
+        <dl id="dataList"></dl>
+      </details>
+
+      <button id="fillBtn" class="primary big">Llenar esta página</button>
+      <p id="pageHint" class="muted small"></p>
+      <label class="check"><input type="checkbox" id="autoChk" /> Llenar solo cada paso nuevo del cotizador</label>
+      <label class="check"><input type="checkbox" id="overwriteChk" /> Reemplazar lo que ya esté escrito</label>
+
+      <div id="report"></div>
+      <div class="row">
+        <button id="clearBtn" class="secondary">Quitar marcas</button>
+        <button id="endBtn" class="secondary">Terminar con este cliente</button>
+      </div>
+    </div>
+
+    <details id="teach">
+      <summary>Enseñar un campo que no se llena</summary>
+      <p class="muted small">Presiona “Asignar” y haz clic en el campo del portal. La extensión lo recordará para siempre.</p>
+      <ul id="mapList" class="maplist"></ul>
+      <div class="row">
+        <button id="exportMap" class="secondary">Exportar</button>
+        <button id="importMap" class="secondary">Importar</button>
+        <button id="resetMap" class="secondary">Borrar todo</button>
+      </div>
+      <input id="importFile" type="file" accept="application/json" hidden />
+    </details>
+
+    <details id="diag">
+      <summary>Diagnóstico</summary>
+      <p class="muted small">Descarga la lista de campos de esta página (nombres y opciones, sin datos de clientes) para que el desarrollador ajuste la extensión.</p>
+      <button id="inspectBtn" class="secondary">Descargar estructura de la página</button>
+    </details>
+
+    <p class="safety small">La extensión solo escribe y elige opciones. Nunca presiona Siguiente, Cotizar, Emitir ni Pagar. Eso lo haces tú.</p>
+  </section>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>
