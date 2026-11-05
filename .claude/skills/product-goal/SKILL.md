@@ -48,3 +48,4 @@ The source of truth for **what** plugin-gnp should be. Code, docs and plans foll
 
 ## Change log
 - 2026-11-05: created from the owner's statements in the first build session.
+- 2026-11-05: owner reviewed and confirmed the north star and map ("yes the north star and map are right").
