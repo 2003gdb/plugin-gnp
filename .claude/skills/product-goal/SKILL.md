@@ -17,8 +17,9 @@ The source of truth for **what** plugin-gnp should be. Code, docs and plans foll
 7. Session-only instructions do not go here.
 
 ## North star (ideal application)
-- (2026-11-05) A plugin "my client as an insurance agent can download on his computer" that helps "use the GNP portal to automate the process of filling out a quotation and filling out a policy for a client".
-- (2026-11-05) He selects the client and "the browser will automate and fill every single input that the quote needs so that he can just click, click, click and have a thing ready."
+- (2026-11-05, replaced 2026-11-05) The product is the web portal only. Owner: "Se cancela, no hace falta un plugin, solo el portal".
+- New north star for the portal: not stated yet. Ask the owner, do not invent one.
+- Replaced (2026-11-05): a plugin "my client as an insurance agent can download on his computer" that fills "every single input that the quote needs so that he can just click, click, click and have a thing ready" on the GNP portal.
 
 ## Current map: what the app should do now
 
@@ -28,17 +29,15 @@ The source of truth for **what** plugin-gnp should be. Code, docs and plans foll
 ### Web portal (CRM)
 - (2026-11-05) "a portal web portal ... very simple where he logs in and it works as a crm".
 - (2026-11-05) "it should be a web app, not matter window or mac".
-- (2026-11-05) "within his account, he can select the client" and that selection drives the filling.
+- (2026-11-05) "within his account, he can select the client". (What selecting a client leads to, now that the plugin is cancelled, is not stated yet.)
 
 ### Importing clients from Excel
 - (2026-11-05) His client data lives in Excel today (answer: "excel").
 - (2026-11-05) "ones he logs in he just needs to upload his excel, it should not matter how its organized a tool should detect and organize it for us, so he confirms everything".
 
 ### Browser plugin and GNP filling
-- (2026-11-05) Insurance line to support first is "auto".
-- (2026-11-05) Covers both the quotation and the policy: "filling out a quotation and filling out a policy for a client".
-- (2026-11-05) It fills everything and stops "before submission". The agent does the final submit himself.
-- (2026-11-05) Browser target for now is Chromium: "lets make chromium". Owner expects the agent "might use other types of browsers" later.
+- (2026-11-05, replaced 2026-11-05) Out of scope. Owner: "Se cancela, no hace falta un plugin, solo el portal".
+- Replaced (2026-11-05): a Chromium plugin ("lets make chromium") that filled the GNP auto ("auto") quote and policy and stopped "before submission".
 
 ### Rollout
 - (2026-11-05) "lets just do it on my computer first, tomorrow we'll adapt". First version runs on the owner's computer before it goes to the agent.
@@ -49,3 +48,4 @@ The source of truth for **what** plugin-gnp should be. Code, docs and plans foll
 ## Change log
 - 2026-11-05: created from the owner's statements in the first build session.
 - 2026-11-05: owner reviewed and confirmed the north star and map ("yes the north star and map are right").
+- 2026-11-05: owner cancelled the plugin ("Se cancela, no hace falta un plugin, solo el portal"). North star replaced and plugin section moved out of scope; the portal's new north star is pending.
