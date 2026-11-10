@@ -55,7 +55,8 @@ export function Spinner({ label = "Cargando" }: { label?: string }) {
   );
 }
 
-/** Centered narrow column used by public and onboarding pages. */
-export function Narrow({ children }: { children: ReactNode }) {
-  return <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-5 py-10">{children}</main>;
+/** Centered narrow column used by public and onboarding pages. `fill` centers it in the full screen height. */
+export function Narrow({ children, fill = true }: { children: ReactNode; fill?: boolean }) {
+  const height = fill ? "min-h-dvh justify-center" : "";
+  return <main className={`mx-auto flex w-full max-w-sm flex-col gap-6 px-5 py-10 ${height}`}>{children}</main>;
 }

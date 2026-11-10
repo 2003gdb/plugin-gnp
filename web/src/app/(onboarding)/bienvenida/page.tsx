@@ -16,7 +16,7 @@ export default async function BienvenidaPage() {
 
 function ConnectStep() {
   return (
-    <Narrow>
+    <Narrow fill={false}>
       <StepIndicator step={1} total={2} />
       <h1 className="text-2xl font-semibold">Conecta tu WhatsApp</h1>
       <Card>
@@ -39,7 +39,7 @@ function ConnectStep() {
 
 function TryStep() {
   return (
-    <Narrow>
+    <Narrow fill={false}>
       <StepIndicator step={2} total={2} />
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold">Pruébalo</h1>
