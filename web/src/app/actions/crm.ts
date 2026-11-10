@@ -32,32 +32,6 @@ function revalidateContact(contactId: string) {
   revalidatePath(`/clientes/${contactId}`);
 }
 
-/** Returns the new contact id so the form can open its page. */
-export async function createContact(input: { name: string; phone: string }): Promise<ActionResult<{ id: string }>> {
-  if (!input || !isText(input.name) || !isText(input.phone)) return fail("Datos no válidos.");
-  const name = input.name.trim();
-  const digits = input.phone.replace(/[\s()-]/g, "");
-  if (!name) return fail("Escribe el nombre.");
-  if (name.length > 100) return fail("El nombre es muy largo.");
-  if (!/^\d{10}$/.test(digits)) return fail("El teléfono debe tener 10 dígitos.");
-
-  const agent = await getCurrentAgent();
-  if (!agent) return fail(SESSION_ERROR);
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("contacts")
-    .insert({ agent_id: agent.id, wa_id: `52${digits}`, name })
-    .select("id")
-    .single();
-  if (error) {
-    if (error.code === "23505") return fail("Ya tienes un cliente con ese teléfono.");
-    console.error("createContact", error);
-    return fail(SAVE_ERROR);
-  }
-  revalidatePath("/clientes");
-  return { ok: true, data: { id: data.id } };
-}
-
 export async function updateStage(contactId: string, stage: Stage): Promise<ActionResult> {
   if (!isText(contactId) || !UUID.test(contactId)) return fail(NOT_FOUND);
   if (!STAGES.some((s) => s.value === stage)) return fail("Etapa no válida.");

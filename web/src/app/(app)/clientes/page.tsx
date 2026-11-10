@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { AddContactForm } from "@/components/crm/add-contact-form";
 import { formatPhone, formatShortDate, stageLabel } from "@/components/crm/format";
 import { createClient } from "@/lib/supabase/server";
 import { STAGES, type Stage } from "@/types";
@@ -40,11 +39,6 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-semibold">Clientes</h1>
-
-      <details className="rounded-2xl border border-neutral-200 bg-white p-5">
-        <summary className="cursor-pointer text-base font-medium">Agregar cliente</summary>
-        <AddContactForm />
-      </details>
 
       <nav aria-label="Filtrar por etapa" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1">
         <Chip href="/clientes" active={!stage}>
