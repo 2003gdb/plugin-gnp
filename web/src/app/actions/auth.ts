@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { appUrl } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/types";
 
@@ -41,13 +42,17 @@ export async function signUp(_prev: ActionResult | null, formData: FormData): Pr
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { name } } });
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { data: { name }, emailRedirectTo: `${appUrl()}/auth/confirm?next=/bienvenida` },
+  });
   if (error) {
     console.error("signUp", error);
     return { ok: false, error: signUpError(error.code) };
   }
-  // Only happens if email confirmation gets turned on in Supabase.
-  if (!data.session) return { ok: false, error: "Revisa tu correo para confirmar tu cuenta." };
+  // Email confirmation is on: the agent finishes from the link (/auth/confirm).
+  if (!data.session) redirect("/confirma-correo");
 
   redirect("/bienvenida");
 }
@@ -63,6 +68,9 @@ export async function signIn(_prev: ActionResult | null, formData: FormData): Pr
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
     console.error("signIn", error);
+    if (error.code === "email_not_confirmed") {
+      return { ok: false, error: "Primero confirma tu correo con el link que te enviamos." };
+    }
     const wrong = error.code === "invalid_credentials";
     return { ok: false, error: wrong ? "Correo o contraseña incorrectos" : GENERIC_ERROR };
   }

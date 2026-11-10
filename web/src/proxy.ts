@@ -4,8 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 // Refreshes the Supabase session cookie on every page request and guards routes:
 // signed out users go to /entrar, signed in users skip /entrar and /registro.
 
-const PUBLIC_PATHS = ["/", "/entrar", "/registro"];
-const AUTH_PAGES = ["/entrar", "/registro"];
+const PUBLIC_PATHS = ["/", "/entrar", "/registro", "/confirma-correo", "/auth/confirm"];
+const AUTH_PAGES = ["/entrar", "/registro", "/confirma-correo"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
