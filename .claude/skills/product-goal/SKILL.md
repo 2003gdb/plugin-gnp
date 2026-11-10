@@ -37,6 +37,7 @@ The source of truth for **what** plugin-gnp should be. Code, docs and plans foll
 - (2026-11-09) Each agent uses their own number: "que cada agente nos pase su numero". Either the agent or the owner's company can buy it ("ambas funcionan").
 - (2026-11-09) A second number kept apart from the personal one: "para que cada agente tenga separado el bot de su numero personal".
 - (2026-11-09) Customers must see the agent: "tienen que ver al agente de seguros, no a nuestra empresa".
+- (2026-11-09) Coexistence first: "We should prioritize coexistance" (the bot and the agent's WhatsApp Business app share the number).
 
 ### Bot
 - (2026-11-09) Follows the question and rules spec "Carlos_WhatsApp_Auto_Preguntas_y_Reglas_v2_Condicionados.xlsx" (from the owner).
@@ -66,3 +67,4 @@ The source of truth for **what** plugin-gnp should be. Code, docs and plans foll
 - 2026-11-05: owner confirmed the north star and map.
 - 2026-11-05: owner cancelled the plugin.
 - 2026-11-09: owner set the new direction: WhatsApp bot for many agents through a self service portal with a CRM, César first, each agent's own number, customers see the agent, minimal onboarding for non technical users.
+- 2026-11-09: owner set coexistence as the priority way to connect numbers.

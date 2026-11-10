@@ -3,6 +3,11 @@
 How the portal connects agents' WhatsApp through Kapso. Facts from docs.kapso.ai, read 2026-11-09.
 Project: "Insurance Agents" (Free plan). Free plan allows "Use Kapso credits" billing and coexistence (seen in the dashboard).
 
+## Number options
+- **Coexistence (priority, product goal).** Agent's own number, already active in the WhatsApp Business app. Bot and app share it; agent replies from the phone.
+- **Kapso US number (Instant setup).** Digital, no SIM, so no coexistence ever (Kapso support: "Instant Setup numbers also cannot switch to coexistence"). Agent would reply from Kapso inbox or the portal. Free plan: 1 free number per user, released after 30 days without production messages. Paid: Pro $25/mo with 3 numbers, then $10 each (kapso.com/pricing, 2026-11-09).
+- **Sandbox (testing only).** Shared Kapso number, already in the project (`phone_number_id` 597907523413541). Text it from a registered personal WhatsApp; no templates; replies cost Kapso credits.
+
 ```
 Agent clicks "Conectar WhatsApp"          (src/app/actions/whatsapp.ts)
    -> startKapsoConnection                (src/lib/whatsapp/kapso-onboarding.ts)
