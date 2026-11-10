@@ -87,8 +87,10 @@ alter table public.messages enable row level security;
 
 create policy "own agent row" on public.agents
   for all to authenticated using (id = (select auth.uid())) with check (id = (select auth.uid()));
-create policy "own connection" on public.whatsapp_connections
-  for all to authenticated using (agent_id = (select auth.uid())) with check (agent_id = (select auth.uid()));
+-- Read only for agents: phone_number_id routes webhooks, so only the server (service key) may set it.
+-- Otherwise an agent could pre-claim another agent's number and receive their customers' messages.
+create policy "own connection, read only" on public.whatsapp_connections
+  for select to authenticated using (agent_id = (select auth.uid()));
 create policy "own contacts" on public.contacts
   for all to authenticated using (agent_id = (select auth.uid())) with check (agent_id = (select auth.uid()));
 create policy "own messages" on public.messages

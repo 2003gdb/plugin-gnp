@@ -13,6 +13,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <header className="flex items-center justify-between gap-4 border-b border-neutral-200 px-5 py-4">
         <nav className="flex gap-5 text-sm font-medium">
           <Link href="/clientes" className="hover:underline">Clientes</Link>
+          <Link href="/probar" className="hover:underline">Probar</Link>
           <Link href="/ajustes" className="hover:underline">Ajustes</Link>
         </nav>
         <form action={signOut}>

@@ -17,35 +17,52 @@ The source of truth for **what** plugin-gnp should be. Code, docs and plans foll
 7. Session-only instructions do not go here.
 
 ## North star (ideal application)
-- (2026-11-05, replaced 2026-11-05) The product is the web portal only. Owner: "Se cancela, no hace falta un plugin, solo el portal".
-- New north star for the portal: not stated yet. Ask the owner, do not invent one.
-- Replaced (2026-11-05): a plugin "my client as an insurance agent can download on his computer" that fills "every single input that the quote needs so that he can just click, click, click and have a thing ready" on the GNP portal.
+- (2026-11-09) A WhatsApp bot that runs the question flow for auto insurance quotes, "escalable para diferentes agentes", and that "tiene que funcionar específicamente bien para César", the first client.
+- (2026-11-09) Everything happens "through our portal and automatic without us acting as a consultancy". Owner: "todo lo puede hacer la gente de seguros automáticamente".
+- (2026-11-05) The product is the web portal only. Owner: "Se cancela, no hace falta un plugin, solo el portal".
+- Replaced (2026-11-05): a plugin that filled every input of the GNP quote so the agent could "just click, click, click".
 
 ## Current map: what the app should do now
 
 ### Who it is for
-- (2026-11-05) The user is the owner's client, "an insurance agent", working in the GNP intermediary portal (https://portalintermediarios.gnp.com.mx/home/dashboard).
+- (2026-11-05) Insurance agents, starting with the owner's client César. Agents are people "que en general no es muy tecnológica" (2026-11-09).
+
+### Onboarding
+- (2026-11-09) "un sitio súper minimalista con la menor cantidad de texto posible" that captures the agent's flow "con la menor cantidad de clics posible, siguiendo las mejores prácticas de la industria".
+- (2026-11-09) The agent creates their account and connects their WhatsApp Business inside the portal.
+- (2026-11-09) Login: ideally Google or a code by email; "por hoy" email and password.
+- (2026-11-09) No third party portals for the agent: "ningún portal de 360 Dialog". Steps on Meta's side should stay inside our app where possible ("si se puede en nuestra app mejor, que no entre a business.facebook.com").
+
+### WhatsApp number
+- (2026-11-09) Each agent uses their own number: "que cada agente nos pase su numero". Either the agent or the owner's company can buy it ("ambas funcionan").
+- (2026-11-09) A second number kept apart from the personal one: "para que cada agente tenga separado el bot de su numero personal".
+- (2026-11-09) Customers must see the agent: "tienen que ver al agente de seguros, no a nuestra empresa".
+
+### Bot
+- (2026-11-09) Follows the question and rules spec "Carlos_WhatsApp_Auto_Preguntas_y_Reglas_v2_Condicionados.xlsx" (from the owner).
+- (2026-11-09) The bot only answers customers who write first; no templates needed for now.
+- (2026-11-09) "construir la app y despues conectar el numero y poder probar todo antes de tenerla corriendo en whatsapp".
 
 ### Web portal (CRM)
+- (2026-11-09) "Dentro de la plataforma debe haber un CRM. Poco a poco vamos a ir añadiendo cosas."
 - (2026-11-05) "a portal web portal ... very simple where he logs in and it works as a crm".
 - (2026-11-05) "it should be a web app, not matter window or mac".
-- (2026-11-05) "within his account, he can select the client". (What selecting a client leads to, now that the plugin is cancelled, is not stated yet.)
 
 ### Importing clients from Excel
-- (2026-11-05) His client data lives in Excel today (answer: "excel").
 - (2026-11-05) "ones he logs in he just needs to upload his excel, it should not matter how its organized a tool should detect and organize it for us, so he confirms everything".
 
-### Browser plugin and GNP filling
-- (2026-11-05, replaced 2026-11-05) Out of scope. Owner: "Se cancela, no hace falta un plugin, solo el portal".
-- Replaced (2026-11-05): a Chromium plugin ("lets make chromium") that filled the GNP auto ("auto") quote and policy and stopped "before submission".
+### Out of scope
+- (2026-11-05) Browser plugin and GNP form filling. Owner: "Se cancela, no hace falta un plugin, solo el portal".
 
 ### Rollout
-- (2026-11-05) "lets just do it on my computer first, tomorrow we'll adapt". First version runs on the owner's computer before it goes to the agent.
+- (2026-11-09) Proof of concept with César first; the company has no website, terms or privacy page yet.
+- (2026-11-05) "lets just do it on my computer first, tomorrow we'll adapt".
 
 ## How the goal is measured
 - Not defined by the owner yet.
 
 ## Change log
 - 2026-11-05: created from the owner's statements in the first build session.
-- 2026-11-05: owner reviewed and confirmed the north star and map ("yes the north star and map are right").
-- 2026-11-05: owner cancelled the plugin ("Se cancela, no hace falta un plugin, solo el portal"). North star replaced and plugin section moved out of scope; the portal's new north star is pending.
+- 2026-11-05: owner confirmed the north star and map.
+- 2026-11-05: owner cancelled the plugin.
+- 2026-11-09: owner set the new direction: WhatsApp bot for many agents through a self service portal with a CRM, César first, each agent's own number, customers see the agent, minimal onboarding for non technical users.

@@ -1,0 +1,30 @@
+"use client";
+
+import { useState, useTransition } from "react";
+
+type Result = { ok: true } | { ok: false; error: string };
+
+/** Runs a server action in a transition and tracks pending, error and success for the form that called it. */
+export function useAction() {
+  const [error, setError] = useState<string>();
+  const [done, setDone] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  function run<R extends Result>(action: () => Promise<R>, onResult?: (result: R) => void) {
+    setError(undefined);
+    setDone(false);
+    startTransition(async () => {
+      try {
+        const result = await action();
+        if (result.ok) setDone(true);
+        else setError(result.error);
+        onResult?.(result);
+      } catch (err) {
+        console.error("server action", err);
+        setError("Algo salió mal. Revisa tu conexión e intenta de nuevo.");
+      }
+    });
+  }
+
+  return { run, pending, error, done };
+}
