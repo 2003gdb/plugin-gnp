@@ -1,10 +1,11 @@
 import type { Channel } from "@/types";
+import { sendTextMessage } from "./kapso-api";
 
-/** Sends messages to the customer's WhatsApp through Kapso. Not connected yet. */
+/** Sends messages to the customer's WhatsApp through Kapso. */
 export const kapsoChannel: Channel = {
-  async sendText() {
-    // TODO: send through Kapso's Meta proxy (WhatsApp Cloud API compatible) with KAPSO_API_KEY.
-    // Endpoint and auth header to be confirmed in Kapso docs. Return the WhatsApp message id as providerMessageId.
-    throw new Error("Kapso aún no está conectado");
+  async sendText({ phoneNumberId, to, text }) {
+    if (!phoneNumberId) throw new Error("Tu WhatsApp no está conectado");
+    const providerMessageId = await sendTextMessage(phoneNumberId, to, text);
+    return { providerMessageId };
   },
 };

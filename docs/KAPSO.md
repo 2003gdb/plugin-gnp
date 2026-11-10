@@ -1,52 +1,41 @@
-# Connecting Kapso
+# Kapso
 
-What is left to go from test mode to real WhatsApp. Facts below come from Kapso's docs (docs.kapso.ai), read 2026-11-09. Anything marked "confirm" was not verified.
+How the portal connects agents' WhatsApp through Kapso. Facts from docs.kapso.ai, read 2026-11-09.
+Project: "Insurance Agents" (Free plan). Free plan allows "Use Kapso credits" billing and coexistence (seen in the dashboard).
 
 ```
-Agent clicks "Conectar WhatsApp"
-   -> our server creates Kapso customer + setup link
-   -> agent opens Kapso page, logs in with Facebook, scans QR in WhatsApp Business
-   -> Kapso redirects to /whatsapp/listo  (+ project webhook whatsapp.phone_number.created)
-   -> we save phone_number_id on whatsapp_connections, status connected
+Agent clicks "Conectar WhatsApp"          (src/app/actions/whatsapp.ts)
+   -> startKapsoConnection                (src/lib/whatsapp/kapso-onboarding.ts)
+      create Kapso customer (once) + setup link (coexistence, es, Kapso pays Meta)
+   -> agent on Kapso page: Facebook login, number, QR in WhatsApp Business
+   -> Kapso redirects to /whatsapp/listo?phone_number_id=...
+   -> completeKapsoConnection: confirm number belongs to the agent's customer (Kapso API),
+      create that number's webhook -> /api/kapso/webhook, save phone_number_id
 
 Customer writes on WhatsApp
-   -> Kapso POST /api/kapso/webhook  (X-Webhook-Event: whatsapp.message.received)
-   -> parseKapsoEvent -> handleInbound -> bot -> kapso channel sendText
+   -> Kapso POST /api/kapso/webhook  (X-Webhook-Signature HMAC SHA256, X-Webhook-Event)
+   -> parseKapsoDelivery -> handleInbound -> bot -> kapsoChannel.sendText (Meta proxy)
+Agent writes from WhatsApp Business app
+   -> whatsapp.message.sent with origin business_app -> bot pauses for that chat
 ```
 
-## 1. Account
-- Create a Kapso project. Free plan: 1 number, 2,000 messages a month. Platform plan ($299/month) for many agents and paying Meta through Kapso.
-- Put the API key in `KAPSO_API_KEY` (Vercel and `web/.env.local`).
+## Turn it on
+1. Kapso dashboard > Integrations > API keys: create a project API key. Put it in `KAPSO_API_KEY` (Vercel env and `web/.env.local`). Never commit it.
+2. Make up a long random `KAPSO_WEBHOOK_SECRET` (for example `openssl rand -hex 32`). Same two places.
+3. `APP_URL` must be the public HTTPS URL (Vercel). Kapso redirects there and posts webhooks there; localhost does not work.
+4. Add Kapso credits if you keep `meta_billing_mode: "partner_managed"` (first 1,000 service messages per number per month are free from Meta).
+5. Deploy. In the portal: sign up, "Conectar WhatsApp", finish the Kapso page with a WhatsApp Business number.
 
-## 2. Connect an agent (`src/lib/whatsapp/kapso-onboarding.ts`)
-- Create a customer (Platform API `POST https://api.kapso.ai/platform/v1/customers`, header `X-API-Key`). Store its id in `whatsapp_connections.kapso_customer_id`. Body shape: confirm.
-- Create a setup link: `POST https://api.kapso.ai/platform/v1/customers/{customer_id}/setup_links`
-  ```json
-  { "setup_link": {
-      "allowed_connection_types": ["coexistence"],
-      "language": "es",
-      "success_redirect_url": "<APP_URL>/whatsapp/listo",
-      "failure_redirect_url": "<APP_URL>/whatsapp/error"
-  } }
-  ```
-  Optional: `"meta_billing_mode": "partner_managed"` so Kapso pays Meta (cannot change later), `theme_config` for our colors.
-- Send the agent to `data.url`.
+With `KAPSO_API_KEY` empty the portal stays in test mode (fake connection, in-portal chat).
 
-## 3. Detect the connection
-- Success redirect query: `setup_link_id`, `status=completed`, `phone_number_id`, `business_account_id`, `display_phone_number`.
-- Do not trust the query alone. Confirm with `GET /platform/v1/customers/{customer_id}/setup_links` (`whatsapp_setup_status: completed`) or the project webhook `whatsapp.phone_number.created` (`phone_number_id`, `customer.id`). Then save `phone_number_id`, `display_phone`, `status = connected`.
-- Failure redirect `error_code`: facebook_auth_failed, phone_verification_failed, waba_limit_reached, token_exchange_failed, link_expired, already_used.
+## API calls used (`src/lib/whatsapp/kapso-api.ts`, header `X-API-Key`)
+- `POST /platform/v1/customers` `{ customer: { name, external_customer_id: agent.id } }`
+- `POST /platform/v1/customers/{id}/setup_links` `{ setup_link: { allowed_connection_types, language, meta_billing_mode, success_redirect_url, failure_redirect_url } }` -> `data.url`
+- `GET /platform/v1/whatsapp/phone_numbers?customer_id=...` -> confirm `phone_number_id`
+- `POST /platform/v1/whatsapp/phone_numbers/{phone_number_id}/webhooks` `{ whatsapp_webhook: { url, secret_key, events: [received, sent], active } }`. Message webhooks are per number; project webhooks carry no messages.
+- `POST /meta/whatsapp/v24.0/{phone_number_id}/messages` `{ messaging_product, to, type: "text", text: { body } }`
 
-## 4. Messages webhook (`src/app/api/kapso/webhook/route.ts`)
-- Subscribe each number's webhook to `whatsapp.message.received` and `whatsapp.message.sent`.
-- Event name comes in header `X-Webhook-Event`. Deduplicate with `X-Idempotency-Key`.
-- Messages the agent types in the WhatsApp Business app arrive with `message.kapso.origin = "business_app"`: the pipeline stores them and pauses the bot for that chat.
-- Signature verification: confirm method in Kapso webhook security docs, then set `KAPSO_WEBHOOK_SECRET`.
-- Buffered deliveries come as `{ batch: true, data: [...] }`: handle or disable buffering.
-
-## 5. Send messages (`src/lib/whatsapp/kapso.ts`)
-- Kapso proxies Meta's Cloud API. Endpoint and auth header: confirm in Kapso docs.
-- Free form replies only work within 24 hours of the customer's last message.
-
-## Done when
-- A real WhatsApp message reaches `/clientes`, the bot answers on WhatsApp, and a reply typed in the WhatsApp Business app pauses the bot for that chat.
+## Still to check with a real number
+- Mexican numbers: does `message.from` arrive as `52` + 10 digits or `521` + 10? Manual CRM contacts use `52` + 10. If WhatsApp sends `521`, normalize in `parseKapsoEvent`.
+- Replies after 24 hours without a customer message fail (needs an approved template).
+- Reconnect flow: setup link with `reconnect_phone_number` (not built).

@@ -4,9 +4,15 @@ import type { AgentEcho, InboundMessage } from "@/types";
 
 export type KapsoEvent = { kind: "inbound"; msg: InboundMessage } | { kind: "echo"; echo: AgentEcho } | null;
 
+/** One delivery can carry many messages when buffering is on: { batch: true, data: [...] }. */
+export function parseKapsoDelivery(eventName: string | null, body: unknown): NonNullable<KapsoEvent>[] {
+  const root = obj(body);
+  const items = root?.batch === true && Array.isArray(root.data) ? root.data : [body];
+  return items.map((item) => parseKapsoEvent(eventName, item)).filter((e): e is NonNullable<KapsoEvent> => e !== null);
+}
+
 export function parseKapsoEvent(eventName: string | null, body: unknown): KapsoEvent {
   const root = obj(body);
-  // TODO: buffered deliveries wrap items as { batch: true, data: [...] }. Unwrap them once buffering is enabled.
   if (!root || root.batch === true) return null;
   if (eventName !== "whatsapp.message.received" && eventName !== "whatsapp.message.sent") return null;
 

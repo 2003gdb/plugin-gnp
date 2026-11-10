@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseKapsoEvent } from "./kapso-webhook.ts";
+import { parseKapsoDelivery, parseKapsoEvent } from "./kapso-webhook.ts";
+import { createHmac } from "node:crypto";
+import { verifyKapsoSignature } from "./kapso-signature.ts";
 
 const received = {
   phone_number_id: "123456",
@@ -72,4 +74,20 @@ test("other events, missing header and batches are ignored", () => {
   assert.equal(parseKapsoEvent(null, received), null);
   assert.equal(parseKapsoEvent("whatsapp.message.received", { batch: true, data: [received] }), null);
   assert.equal(parseKapsoEvent("whatsapp.message.received", "not json"), null);
+});
+
+test("buffered delivery yields every message in the batch", () => {
+  const events = parseKapsoDelivery("whatsapp.message.received", { batch: true, data: [received, received] });
+  assert.equal(events.length, 2);
+  assert.equal(events[0].kind, "inbound");
+  assert.deepEqual(parseKapsoDelivery("whatsapp.message.received", received).length, 1);
+});
+
+test("signature matches HMAC SHA256 hex of the raw body", () => {
+  const raw = JSON.stringify(received);
+  const good = createHmac("sha256", "s3cret").update(raw).digest("hex");
+  assert.equal(verifyKapsoSignature(raw, good, "s3cret"), true);
+  assert.equal(verifyKapsoSignature(raw + " ", good, "s3cret"), false);
+  assert.equal(verifyKapsoSignature(raw, "short", "s3cret"), false);
+  assert.equal(verifyKapsoSignature(raw, null, "s3cret"), false);
 });
