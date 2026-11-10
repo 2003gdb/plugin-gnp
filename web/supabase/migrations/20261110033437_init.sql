@@ -55,7 +55,7 @@ create index messages_contact_time on public.messages (contact_id, created_at);
 
 -- updated_at bookkeeping
 create function public.touch_updated_at() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = '' as $$
 begin
   new.updated_at = now();
   return new;
@@ -78,6 +78,10 @@ end $$;
 
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Trigger functions are not meant to be called through the API.
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+revoke execute on function public.touch_updated_at() from public, anon, authenticated;
 
 -- Row level security: an agent sees and edits only their own rows.
 alter table public.agents enable row level security;
