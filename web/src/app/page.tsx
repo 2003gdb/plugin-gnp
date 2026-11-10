@@ -1,5 +1,4 @@
-import { redirect } from "next/navigation";
-
+// Placeholder. Owned by the onboarding work (landing page).
 export default function Home() {
-  redirect("/clientes");
+  return null;
 }

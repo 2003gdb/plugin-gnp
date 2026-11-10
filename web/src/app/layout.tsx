@@ -1,15 +1,20 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Geist } from "next/font/google";
 import "./globals.css";
 
+const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+
 export const metadata: Metadata = {
-  title: "CRM Autos",
-  description: "Clientes y cotizaciones de seguros de auto",
+  title: "Asistente de seguros",
+  description: "Tu asistente de WhatsApp para cotizar seguros de auto.",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es">
-      <body className="min-h-screen antialiased">{children}</body>
+    <html lang="es" className={`${geist.variable} h-full antialiased`}>
+      <body className="min-h-full bg-neutral-50 text-neutral-900">{children}</body>
     </html>
   );
 }

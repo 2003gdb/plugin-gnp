@@ -1,28 +1,25 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
-import { logout } from "@/app/actions/auth";
+import { redirect } from "next/navigation";
+import { requireAgent } from "@/lib/auth";
+import { signOut } from "@/app/actions/session";
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireUser();
+// Shell for signed in agents who finished onboarding: top bar with the two main sections.
+export default async function AppLayout({ children }: LayoutProps<"/">) {
+  const agent = await requireAgent();
+  if (agent.onboarding_step < 3) redirect("/bienvenida");
+
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link href="/clientes" className="font-semibold text-slate-900">CRM Autos</Link>
-          <nav className="flex flex-wrap gap-4 text-sm">
-            <Link className="text-slate-600 hover:text-slate-900" href="/clientes">Clientes</Link>
-            <Link className="text-slate-600 hover:text-slate-900" href="/importar">Importar Excel</Link>
-            <Link className="text-slate-600 hover:text-slate-900" href="/extension">Extensión GNP</Link>
-          </nav>
-          <div className="ml-auto flex items-center gap-3 text-sm text-slate-500">
-            <span className="hidden sm:inline">{user.name}</span>
-            <form action={logout}>
-              <button className="text-slate-500 hover:text-slate-900">Salir</button>
-            </form>
-          </div>
-        </div>
+    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col">
+      <header className="flex items-center justify-between gap-4 border-b border-neutral-200 px-5 py-4">
+        <nav className="flex gap-5 text-sm font-medium">
+          <Link href="/clientes" className="hover:underline">Clientes</Link>
+          <Link href="/ajustes" className="hover:underline">Ajustes</Link>
+        </nav>
+        <form action={signOut}>
+          <button className="text-sm text-neutral-500 hover:text-neutral-900">Salir</button>
+        </form>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
+      <main className="flex-1 px-5 py-6">{children}</main>
     </div>
   );
 }

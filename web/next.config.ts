@@ -1,8 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // exceljs is a Node-only library, keep it out of the bundle.
-  serverExternalPackages: ["exceljs"],
+  // cacheComponents is off: almost every page reads the session cookie, so pages render per request.
   turbopack: {
     rules: {
       "*.css": {
