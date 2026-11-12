@@ -32,6 +32,7 @@ The source of truth for **what** plugin-gnp should be. Code, docs and plans foll
 - (2026-11-09) The agent creates their account and connects their WhatsApp Business inside the portal.
 - (2026-11-09) Login: ideally Google or a code by email; "por hoy" email and password.
 - (2026-11-09) No third party portals for the agent: "ningún portal de 360 Dialog". Steps on Meta's side should stay inside our app where possible ("si se puede en nuestra app mejor, que no entre a business.facebook.com").
+- (2026-11-11) Sharing old chats when connecting (Meta's "Share all chats / Don't share chats"): "Agent decides". The portal explains both and recommends neither.
 
 ### WhatsApp number
 - (2026-11-09) Each agent uses their own number: "que cada agente nos pase su numero". Either the agent or the owner's company can buy it ("ambas funcionan").
@@ -68,3 +69,4 @@ The source of truth for **what** plugin-gnp should be. Code, docs and plans foll
 - 2026-11-05: owner cancelled the plugin.
 - 2026-11-09: owner set the new direction: WhatsApp bot for many agents through a self service portal with a CRM, César first, each agent's own number, customers see the agent, minimal onboarding for non technical users.
 - 2026-11-09: owner set coexistence as the priority way to connect numbers.
+- 2026-11-11: owner left the "share old chats" choice to each agent; bot resume and repeat-customer rules wait for the teammate's chatbot.
