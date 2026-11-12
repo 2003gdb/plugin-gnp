@@ -1,7 +1,11 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { LinkButton, Narrow } from "@/components/ui";
+import { ErrorText, LinkButton, Narrow } from "@/components/ui";
 import { requireAgent } from "@/lib/auth";
-import { completeKapsoConnection } from "@/lib/whatsapp/kapso-onboarding";
+import { completeKapsoConnection, ConnectError } from "@/lib/whatsapp/kapso-onboarding";
+import { retryHref } from "@/lib/whatsapp/retry-href";
+
+const GENERIC = "Intenta de nuevo. Si sigue fallando, escríbenos.";
 
 // Kapso sends the agent here after a successful setup link (?phone_number_id=...&display_phone_number=...).
 // The number is confirmed with the Kapso API before anything is saved, so forged params do nothing.
@@ -10,23 +14,26 @@ export default async function WhatsappListoPage({ searchParams }: PageProps<"/wh
   const params = await searchParams;
   const phoneNumberId = typeof params.phone_number_id === "string" ? params.phone_number_id : "";
 
-  let failed = !phoneNumberId;
+  let problem: string | null = phoneNumberId ? null : GENERIC;
   if (phoneNumberId) {
     try {
       await completeKapsoConnection(agent, phoneNumberId);
     } catch (error) {
       console.error("whatsapp/listo", error);
-      failed = true;
+      problem = error instanceof ConnectError ? error.message : GENERIC;
     }
   }
 
-  if (!failed) redirect(agent.onboarding_step >= 3 ? "/ajustes" : "/bienvenida");
+  if (!problem) redirect(agent.onboarding_step >= 3 ? "/ajustes" : "/bienvenida");
 
   return (
     <Narrow>
       <h1 className="text-2xl font-semibold">No pudimos terminar la conexión</h1>
-      <p className="text-neutral-600">Intenta de nuevo. Si sigue fallando, escríbenos.</p>
-      <LinkButton href="/bienvenida">Intentar de nuevo</LinkButton>
+      <ErrorText>{problem}</ErrorText>
+      <LinkButton href={retryHref(agent)}>Intentar de nuevo</LinkButton>
+      <Link href="/whatsapp/ayuda" className="text-center text-sm text-neutral-600 underline hover:text-neutral-900">
+        ¿Facebook no aceptó tu número?
+      </Link>
     </Narrow>
   );
 }

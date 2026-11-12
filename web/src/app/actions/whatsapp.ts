@@ -6,7 +6,7 @@ import { requireAgent } from "@/lib/auth";
 import { kapsoEnabled } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { startKapsoConnection } from "@/lib/whatsapp/kapso-onboarding";
+import { ConnectError, startKapsoConnection } from "@/lib/whatsapp/kapso-onboarding";
 
 const CONNECT_ERROR = "No pudimos conectar tu WhatsApp. Intenta de nuevo.";
 
@@ -18,7 +18,13 @@ export async function connectWhatsapp(): Promise<void> {
   const agent = await requireAgent();
 
   if (kapsoEnabled()) {
-    const url = await startKapsoConnection(agent);
+    let url: string;
+    try {
+      url = await startKapsoConnection(agent);
+    } catch (error) {
+      console.error("connectWhatsapp", error);
+      redirect(`/whatsapp/error?error_code=${error instanceof ConnectError ? "config" : "kapso_unavailable"}`);
+    }
     redirect(url);
   }
 

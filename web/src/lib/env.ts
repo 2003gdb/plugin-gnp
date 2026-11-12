@@ -17,3 +17,16 @@ export const appUrl = () => process.env.APP_URL ?? "http://localhost:3000";
 
 /** Without a Kapso key the app runs in test mode: WhatsApp connection is simulated. */
 export const kapsoEnabled = () => Boolean(process.env.KAPSO_API_KEY);
+
+/**
+ * With Kapso on, Kapso must reach the portal from outside (public https APP_URL) and sign its webhooks.
+ * Returns what is missing, in words for the agent, or null when connecting can work.
+ */
+export function kapsoConfigProblem(): string | null {
+  if (!kapsoEnabled()) return null;
+  if (!process.env.APP_URL?.startsWith("https://") || !process.env.KAPSO_WEBHOOK_SECRET) {
+    console.error("Kapso config: APP_URL must be public https and KAPSO_WEBHOOK_SECRET must be set");
+    return "La conexión con WhatsApp no está configurada todavía. Avisa al administrador.";
+  }
+  return null;
+}

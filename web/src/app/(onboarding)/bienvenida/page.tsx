@@ -1,38 +1,45 @@
 import { redirect } from "next/navigation";
 import { requireAgent } from "@/lib/auth";
-import { kapsoEnabled } from "@/lib/env";
+import { kapsoConfigProblem, kapsoEnabled } from "@/lib/env";
 import { connectWhatsapp, finishOnboarding } from "@/app/actions/whatsapp";
-import { Card, Narrow } from "@/components/ui";
+import { ErrorText, Narrow } from "@/components/ui";
+import { ConnectChecklist } from "@/components/onboarding/connect-checklist";
 import { StepIndicator } from "@/components/onboarding/step-indicator";
 import { SubmitButton } from "@/components/onboarding/submit-button";
 import { TestChat } from "@/components/test-chat";
+import { syncKapsoConnection } from "@/lib/whatsapp/kapso-onboarding";
 
 export default async function BienvenidaPage() {
   const agent = await requireAgent();
   if (agent.onboarding_step >= 3) redirect("/clientes");
 
-  return agent.onboarding_step === 1 ? <ConnectStep /> : <TryStep />;
+  if (agent.onboarding_step === 1) {
+    // The agent may have finished Kapso's page without coming back here (closed tab, session expired).
+    if (await syncKapsoConnection(agent)) redirect("/bienvenida");
+    return <ConnectStep />;
+  }
+  return <TryStep />;
 }
 
 function ConnectStep() {
+  const problem = kapsoConfigProblem();
   return (
     <Narrow fill={false}>
       <StepIndicator step={1} total={2} />
       <h1 className="text-2xl font-semibold">Conecta tu WhatsApp</h1>
-      <Card>
-        <p className="flex gap-3 text-base">
-          <span aria-hidden className="font-semibold">&#10003;</span>
-          Usa WhatsApp Business con un número solo para clientes
-        </p>
-      </Card>
-      {kapsoEnabled() ? null : (
+      <p className="text-base">Usa WhatsApp Business con un número solo para clientes.</p>
+      {kapsoEnabled() ? <ConnectChecklist /> : (
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
           Modo prueba: la conexión es simulada.
         </p>
       )}
-      <form action={connectWhatsapp}>
-        <SubmitButton pendingLabel="Conectando...">Conectar WhatsApp</SubmitButton>
-      </form>
+      {problem ? (
+        <ErrorText>{problem}</ErrorText>
+      ) : (
+        <form action={connectWhatsapp}>
+          <SubmitButton pendingLabel="Conectando...">Conectar WhatsApp</SubmitButton>
+        </form>
+      )}
     </Narrow>
   );
 }
