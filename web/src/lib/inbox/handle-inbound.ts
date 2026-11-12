@@ -4,19 +4,30 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { bot } from "@/lib/bot";
 import { getChannel } from "@/lib/whatsapp/channel";
-import type { AgentEcho, Contact, InboundMessage, Message } from "@/types";
-import type { Database, Json } from "@/types/database";
+import { describeSendError } from "@/lib/whatsapp/send-errors";
+import type { AgentEcho, BotOutput, InboundMessage, MessageFailure } from "@/types";
+import {
+  asObject,
+  claimBotStep,
+  findConnection,
+  findOrCreateContact,
+  insertMessage,
+  isDuplicate,
+  loadAgent,
+  loadContact,
+  loadHistory,
+  markMessageFailed,
+  rollbackBotStep,
+  updateContact,
+  type ContactRow,
+  type ContactUpdate,
+  type Db,
+} from "./db";
 
-type Db = ReturnType<typeof createAdminClient>;
-type ContactRow = Pick<Contact, "id" | "name" | "stage" | "data" | "bot_paused">;
-type ContactUpdate = Database["public"]["Tables"]["contacts"]["Update"];
-type MessageInsert = Database["public"]["Tables"]["messages"]["Insert"];
+/** A parallel message can win the bot step; after this many tries we give up and log. */
+const MAX_BOT_TRIES = 3;
 
-const CONTACT_COLUMNS = "id, name, stage, data, bot_paused";
-const HISTORY_LIMIT = 30;
-const UNIQUE_VIOLATION = "23505";
-
-/** Runs one customer message through the pipeline for a known agent. Returns the bot replies. */
+/** Runs one customer message through the pipeline for a known agent. Returns the replies that were sent. */
 export async function processInbound(
   agentId: string,
   provider: string,
@@ -38,35 +49,15 @@ export async function processInbound(
     if (!stored) return { replies: [] };
     await updateContact(db, agentId, contact.id, { last_message_at: new Date().toISOString() });
 
+    // Photos, audio, stickers... are notes for the agent. The bot only reads text.
+    if (msg.kind === "media") return { replies: [] };
+
     const agent = await loadAgent(db, agentId);
-    if (!agent.bot_enabled || contact.bot_paused) return { replies: [] };
+    if (!agent.bot_enabled) return { replies: [] };
 
-    const out = await bot.reply({
-      agent: { id: agent.id, name: agent.name },
-      contact: { id: contact.id, name: contact.name, stage: contact.stage, data: contact.data },
-      history: await loadHistory(db, agentId, contact.id),
-      text: msg.text,
-    });
-
-    const patch: ContactUpdate = {};
-    if (out.data) patch.data = { ...asObject(contact.data), ...out.data };
-    if (out.name) patch.name = out.name;
-    if (out.stage) patch.stage = out.stage;
-    if (Object.keys(patch).length > 0) await updateContact(db, agentId, contact.id, patch);
-
-    // Send first, then store, so the stored reply carries the provider id and only sent replies are saved.
-    const channel = getChannel(provider);
-    for (const text of out.replies) {
-      const sent = await channel.sendText({ phoneNumberId, to: msg.from, text });
-      await insertMessage(db, {
-        agent_id: agentId,
-        contact_id: contact.id,
-        sender: "bot",
-        body: text,
-        provider_message_id: sent.providerMessageId ?? null,
-      });
-    }
-    return { replies: out.replies };
+    const step = await runBotStep(db, agent, contact, msg.text);
+    if (!step) return { replies: [] };
+    return { replies: await sendReplies(db, agentId, provider, phoneNumberId, msg.from, step) };
   } catch (error) {
     console.error("processInbound failed", { agentId, provider, from: msg.from, error });
     throw error;
@@ -111,92 +102,79 @@ export async function handleAgentEcho(echo: AgentEcho): Promise<void> {
   }
 }
 
-// ---------------------------------------------------------------- helpers
-
-async function findConnection(db: Db, phoneNumberId: string) {
-  const { data, error } = await db
-    .from("whatsapp_connections")
-    .select("agent_id, provider")
-    .eq("phone_number_id", phoneNumberId)
-    .eq("status", "connected")
-    .maybeSingle();
-  if (error) throw dbError("findConnection", error);
-  return data;
+/** WhatsApp could not deliver a message we sent earlier: mark it so the agent sees it in the CRM. */
+export async function handleMessageFailed(failure: MessageFailure): Promise<void> {
+  await markMessageFailed(createAdminClient(), failure.providerMessageId, failure.error);
 }
 
-async function isDuplicate(db: Db, agentId: string, providerMessageId: string | undefined): Promise<boolean> {
-  if (!providerMessageId) return false;
-  const { data, error } = await db
-    .from("messages")
-    .select("id")
-    .eq("agent_id", agentId)
-    .eq("provider_message_id", providerMessageId)
-    .maybeSingle();
-  if (error) throw dbError("isDuplicate", error);
-  return data !== null;
-}
+// ---------------------------------------------------------------- bot step
 
-async function findOrCreateContact(db: Db, agentId: string, waId: string, contactName?: string): Promise<ContactRow> {
-  const { data: found, error } = await db
-    .from("contacts")
-    .select(CONTACT_COLUMNS)
-    .eq("agent_id", agentId)
-    .eq("wa_id", waId)
-    .maybeSingle();
-  if (error) throw dbError("findContact", error);
-  if (found) {
-    if (found.name || !contactName) return found;
-    await updateContact(db, agentId, found.id, { name: contactName });
-    return { ...found, name: contactName };
+type BotStep = { out: BotOutput; before: ContactRow };
+
+/**
+ * Runs the bot and saves its step with an optimistic lock on contact.bot_version.
+ * When two messages from the same customer arrive together, the second one sees the first one's step
+ * and runs again on top of it, so questions never repeat or overwrite each other.
+ */
+async function runBotStep(
+  db: Db,
+  agent: { id: string; name: string },
+  first: ContactRow,
+  text: string,
+): Promise<BotStep | null> {
+  let contact = first;
+  for (let attempt = 0; attempt < MAX_BOT_TRIES; attempt++) {
+    if (attempt > 0) contact = await loadContact(db, agent.id, contact.id);
+    if (contact.bot_paused) return null;
+
+    const out = await bot.reply({
+      agent: { id: agent.id, name: agent.name },
+      contact: { id: contact.id, name: contact.name, stage: contact.stage, data: contact.data },
+      history: await loadHistory(db, agent.id, contact.id),
+      text,
+    });
+    if (await claimBotStep(db, agent.id, contact.id, contact.bot_version, contactPatch(contact, out))) {
+      return { out, before: contact };
+    }
   }
-
-  const { data: created, error: insertError } = await db
-    .from("contacts")
-    .insert({ agent_id: agentId, wa_id: waId, name: contactName ?? "" })
-    .select(CONTACT_COLUMNS)
-    .single();
-  // A parallel delivery created it first: read that one.
-  if (insertError?.code === UNIQUE_VIOLATION) return findOrCreateContact(db, agentId, waId, contactName);
-  if (insertError) throw dbError("createContact", insertError);
-  return created;
+  throw new Error(`runBotStep: contact ${first.id} kept changing, gave up after ${MAX_BOT_TRIES} tries`);
 }
 
-/** Returns false when the provider message id was already stored (duplicate delivery). */
-async function insertMessage(db: Db, row: MessageInsert): Promise<boolean> {
-  const { error } = await db.from("messages").insert(row);
-  if (error?.code === UNIQUE_VIOLATION) return false;
-  if (error) throw dbError("insertMessage", error);
-  return true;
+function contactPatch(contact: ContactRow, out: BotOutput): ContactUpdate {
+  const patch: ContactUpdate = {};
+  if (out.data) patch.data = { ...asObject(contact.data), ...out.data };
+  if (out.name) patch.name = out.name;
+  if (out.stage) patch.stage = out.stage;
+  return patch;
 }
 
-async function updateContact(db: Db, agentId: string, contactId: string, patch: ContactUpdate) {
-  const { error } = await db.from("contacts").update(patch).eq("agent_id", agentId).eq("id", contactId);
-  if (error) throw dbError("updateContact", error);
-}
-
-async function loadAgent(db: Db, agentId: string) {
-  const { data, error } = await db.from("agents").select("id, name, bot_enabled").eq("id", agentId).single();
-  if (error) throw dbError("loadAgent", error);
-  return data;
-}
-
-/** Last messages of the conversation, oldest first. */
-async function loadHistory(db: Db, agentId: string, contactId: string): Promise<Pick<Message, "sender" | "body">[]> {
-  const { data, error } = await db
-    .from("messages")
-    .select("sender, body")
-    .eq("agent_id", agentId)
-    .eq("contact_id", contactId)
-    .order("created_at", { ascending: false })
-    .limit(HISTORY_LIMIT);
-  if (error) throw dbError("loadHistory", error);
-  return data.reverse();
-}
-
-function asObject(value: Json): { [key: string]: Json | undefined } {
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-}
-
-function dbError(step: string, error: { message: string; code?: string }): Error {
-  return new Error(`${step}: ${error.message}${error.code ? ` (${error.code})` : ""}`);
+/**
+ * Sends the bot replies in order. A reply that fails is stored as failed (with the reason) and the rest are not sent.
+ * If nothing reached the customer, the bot step is undone so the bot asks again on the next message.
+ */
+async function sendReplies(
+  db: Db,
+  agentId: string,
+  provider: string,
+  phoneNumberId: string,
+  to: string,
+  step: BotStep,
+): Promise<string[]> {
+  const channel = getChannel(provider);
+  const sent: string[] = [];
+  for (const text of step.out.replies) {
+    const row = { agent_id: agentId, contact_id: step.before.id, sender: "bot" as const, body: text };
+    let providerMessageId: string | undefined;
+    try {
+      providerMessageId = (await channel.sendText({ phoneNumberId, to, text })).providerMessageId;
+    } catch (error) {
+      console.error("processInbound send failed", { agentId, to, error });
+      await insertMessage(db, { ...row, status: "failed", error: describeSendError(error) });
+      if (sent.length === 0) await rollbackBotStep(db, agentId, step.before);
+      break;
+    }
+    await insertMessage(db, { ...row, provider_message_id: providerMessageId ?? null });
+    sent.push(text);
+  }
+  return sent;
 }

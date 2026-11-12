@@ -6,7 +6,7 @@ import "server-only";
 import { appUrl } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Agent } from "@/types";
-import { createCustomer, createNumberWebhook, createSetupLink, listCustomerNumbers } from "./kapso-api";
+import { createCustomer, createSetupLink, ensureNumberWebhook, listCustomerNumbers } from "./kapso-api";
 
 /** Returns the Kapso URL to send the agent to. */
 export async function startKapsoConnection(agent: Agent): Promise<string> {
@@ -57,7 +57,7 @@ export async function completeKapsoConnection(agent: Agent, phoneNumberId: strin
 
   const secret = process.env.KAPSO_WEBHOOK_SECRET;
   if (!secret) throw new Error("Falta KAPSO_WEBHOOK_SECRET");
-  await createNumberWebhook(phoneNumberId, `${appUrl()}/api/kapso/webhook`, secret);
+  await ensureNumberWebhook(phoneNumberId, `${appUrl()}/api/kapso/webhook`, secret);
 
   const display = number.display_phone_number ?? phoneNumberId;
   const { error: saveError } = await db

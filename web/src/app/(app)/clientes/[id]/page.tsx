@@ -21,7 +21,7 @@ export default async function ClientePage({ params }: PageProps<"/clientes/[id]"
     supabase.from("contacts").select("id, name, wa_id, stage, data, bot_paused").eq("id", id).maybeSingle(),
     supabase
       .from("messages")
-      .select("id, sender, body, created_at")
+      .select("id, sender, body, created_at, status, error")
       .eq("contact_id", id)
       .order("created_at", { ascending: false })
       .limit(MESSAGE_LIMIT),

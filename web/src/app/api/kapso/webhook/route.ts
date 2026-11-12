@@ -1,7 +1,7 @@
 // Kapso webhook: WhatsApp messages for every connected agent arrive here.
 // Each number gets its own Kapso webhook pointing at this URL (created in completeKapsoConnection).
 import { after } from "next/server";
-import { handleAgentEcho, handleInbound } from "@/lib/inbox/handle-inbound";
+import { handleAgentEcho, handleInbound, handleMessageFailed } from "@/lib/inbox/handle-inbound";
 import { parseKapsoDelivery } from "@/lib/whatsapp/kapso-webhook";
 import { verifyKapsoSignature } from "@/lib/whatsapp/kapso-signature";
 
@@ -31,7 +31,8 @@ export async function POST(request: Request) {
       for (const event of events) {
         try {
           if (event.kind === "inbound") await handleInbound(event.msg);
-          else await handleAgentEcho(event.echo);
+          else if (event.kind === "echo") await handleAgentEcho(event.echo);
+          else await handleMessageFailed(event.failure);
         } catch (error) {
           console.error("kapso webhook", error);
         }

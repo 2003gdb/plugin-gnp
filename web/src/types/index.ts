@@ -36,8 +36,16 @@ export type InboundMessage = {
   /** Customer profile name, when known. */
   contactName?: string;
   text: string;
+  /** "media" = photo, audio, sticker... stored as a note for the agent, never sent to the bot. Default "text". */
+  kind?: "text" | "media";
   /** Provider message id, used to drop duplicate deliveries. */
   providerMessageId?: string;
+};
+
+/** WhatsApp could not deliver a message we sent (Kapso whatsapp.message.failed). `error` is plain Spanish. */
+export type MessageFailure = {
+  providerMessageId: string;
+  error: string;
 };
 
 /** A message the agent sent from the WhatsApp Business app (Kapso echo, origin "business_app"). */

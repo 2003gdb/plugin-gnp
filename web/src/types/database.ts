@@ -39,14 +39,14 @@ export type Database = {
                   ]
                 },"contacts": {
                   Row: {
-                    "agent_id": string,"bot_paused": boolean,"created_at": string,"data": NonNullable<Json>,"id": string,"last_message_at": string | null,"name": string,"stage": Database["public"]['Enums']["contact_stage"],"updated_at": string,"wa_id": string
+                    "agent_id": string,"bot_paused": boolean,"bot_version": number,"created_at": string,"data": NonNullable<Json>,"id": string,"last_message_at": string | null,"name": string,"stage": Database["public"]['Enums']["contact_stage"],"updated_at": string,"wa_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"bot_paused"?: boolean,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_message_at"?: string | null,"name"?: string,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"wa_id": string
+                    "agent_id": string,"bot_paused"?: boolean,"bot_version"?: number,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_message_at"?: string | null,"name"?: string,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"wa_id": string
                   }
                   Update: {
-                    "agent_id"?: string,"bot_paused"?: boolean,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_message_at"?: string | null,"name"?: string,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"wa_id"?: string
+                    "agent_id"?: string,"bot_paused"?: boolean,"bot_version"?: number,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_message_at"?: string | null,"name"?: string,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"wa_id"?: string
                   }
                   Relationships: [
                     {
@@ -59,14 +59,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "agent_id": string,"body": string,"contact_id": string,"created_at": string,"id": string,"provider_message_id": string | null,"sender": Database["public"]['Enums']["message_sender"]
+                    "agent_id": string,"body": string,"contact_id": string,"created_at": string,"error": string | null,"id": string,"provider_message_id": string | null,"sender": Database["public"]['Enums']["message_sender"],"status": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"body": string,"contact_id": string,"created_at"?: string,"id"?: string,"provider_message_id"?: string | null,"sender": Database["public"]['Enums']["message_sender"]
+                    "agent_id": string,"body": string,"contact_id": string,"created_at"?: string,"error"?: string | null,"id"?: string,"provider_message_id"?: string | null,"sender": Database["public"]['Enums']["message_sender"],"status"?: string
                   }
                   Update: {
-                    "agent_id"?: string,"body"?: string,"contact_id"?: string,"created_at"?: string,"id"?: string,"provider_message_id"?: string | null,"sender"?: Database["public"]['Enums']["message_sender"]
+                    "agent_id"?: string,"body"?: string,"contact_id"?: string,"created_at"?: string,"error"?: string | null,"id"?: string,"provider_message_id"?: string | null,"sender"?: Database["public"]['Enums']["message_sender"],"status"?: string
                   }
                   Relationships: [
                     {
@@ -85,14 +85,14 @@ isOneToOne: false
                   ]
                 },"whatsapp_connections": {
                   Row: {
-                    "agent_id": string,"connected_at": string | null,"display_phone": string | null,"kapso_customer_id": string | null,"phone_number_id": string | null,"provider": string,"status": Database["public"]['Enums']["connection_status"],"updated_at": string
+                    "agent_id": string,"connected_at": string | null,"disconnected_at": string | null,"display_phone": string | null,"kapso_customer_id": string | null,"phone_number_id": string | null,"provider": string,"status": Database["public"]['Enums']["connection_status"],"status_reason": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"connected_at"?: string | null,"display_phone"?: string | null,"kapso_customer_id"?: string | null,"phone_number_id"?: string | null,"provider"?: string,"status"?: Database["public"]['Enums']["connection_status"],"updated_at"?: string
+                    "agent_id": string,"connected_at"?: string | null,"disconnected_at"?: string | null,"display_phone"?: string | null,"kapso_customer_id"?: string | null,"phone_number_id"?: string | null,"provider"?: string,"status"?: Database["public"]['Enums']["connection_status"],"status_reason"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "agent_id"?: string,"connected_at"?: string | null,"display_phone"?: string | null,"kapso_customer_id"?: string | null,"phone_number_id"?: string | null,"provider"?: string,"status"?: Database["public"]['Enums']["connection_status"],"updated_at"?: string
+                    "agent_id"?: string,"connected_at"?: string | null,"disconnected_at"?: string | null,"display_phone"?: string | null,"kapso_customer_id"?: string | null,"phone_number_id"?: string | null,"provider"?: string,"status"?: Database["public"]['Enums']["connection_status"],"status_reason"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {

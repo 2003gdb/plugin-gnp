@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { getCurrentAgent } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getChannel } from "@/lib/whatsapp/channel";
+import { describeSendError, SEND_ERRORS } from "@/lib/whatsapp/send-errors";
 import { STAGES, type ActionResult, type ContactData, type Stage } from "@/types";
 
 /** Send result: when the message was stored but WhatsApp failed, `stored` tells the form to clear the box. */
@@ -152,8 +153,8 @@ export async function sendAgentMessage(contactId: string, text: string): Promise
   revalidateContact(contact.id);
 
   const connection = connectionRes.data;
-  if (!connection) return { ok: false, stored: true, error: "Tu WhatsApp no está conectado. El mensaje se guardó pero no se envió." };
   try {
+    if (!connection) throw new Error(SEND_ERRORS.notConnected);
     const sent = await getChannel(connection.provider).sendText({
       phoneNumberId: connection.phone_number_id ?? "",
       to: contact.wa_id,
@@ -168,8 +169,12 @@ export async function sendAgentMessage(contactId: string, text: string): Promise
     }
   } catch (err) {
     console.error("sendAgentMessage send", err);
-    const reason = err instanceof Error && err.message ? err.message : "Error desconocido.";
-    return { ok: false, stored: true, error: `El mensaje se guardó pero no se envió. ${reason}` };
+    const reason = describeSendError(err);
+    // Keep the message in the thread, marked as not sent, so the agent knows the customer never got it.
+    const { error } = await supabase.from("messages").update({ status: "failed", error: reason }).eq("id", message.id);
+    if (error) console.error("sendAgentMessage mark failed", error);
+    revalidateContact(contact.id);
+    return { ok: false, stored: true, error: `No se envió. ${reason}` };
   }
   return { ok: true };
 }

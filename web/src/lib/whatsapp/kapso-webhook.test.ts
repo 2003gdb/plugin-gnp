@@ -23,19 +23,67 @@ test("received text becomes an inbound message", () => {
       phoneNumberId: "123456",
       from: "5215512345678",
       text: "Hola, quiero cotizar",
+      kind: "text",
       contactName: "Juan Pérez",
       providerMessageId: "wamid.IN1",
     },
   });
 });
 
-test("non text message uses kapso.content", () => {
-  const body = {
+function inbound(message: Record<string, unknown>) {
+  const event = parseKapsoEvent("whatsapp.message.received", {
     ...received,
-    message: { id: "wamid.IN2", type: "image", from: "5215512345678", kapso: { content: "[Imagen] tarjeta.jpg" } },
+    message: { id: "wamid.X", from: "5215512345678", kapso: { direction: "inbound" }, ...message },
+  });
+  return event?.kind === "inbound" ? { text: event.msg.text, kind: event.msg.kind } : event;
+}
+
+test("photos, audio and other media become notes the bot never reads", () => {
+  assert.deepEqual(inbound({ type: "image", image: { caption: "Mi tarjeta" } }), { text: "[Foto] Mi tarjeta", kind: "media" });
+  assert.deepEqual(inbound({ type: "image", image: {} }), { text: "[Foto]", kind: "media" });
+  assert.deepEqual(
+    inbound({ type: "audio", audio: {}, kapso: { direction: "inbound", transcript: { text: "Es un Versa 2020" } } }),
+    { text: "[Audio] Es un Versa 2020", kind: "media" },
+  );
+  assert.deepEqual(inbound({ type: "document", document: { filename: "poliza.pdf" } }), { text: "[Documento] poliza.pdf", kind: "media" });
+  assert.deepEqual(inbound({ type: "sticker", sticker: {} }), { text: "[Sticker]", kind: "media" });
+  assert.deepEqual(inbound({ type: "location", location: { name: "Casa" } }), { text: "[Ubicación] Casa", kind: "media" });
+  assert.deepEqual(inbound({ type: "unsupported" }), { text: "[Mensaje no compatible]", kind: "media" });
+});
+
+test("button and list taps are text for the bot; reactions are dropped", () => {
+  assert.deepEqual(inbound({ type: "interactive", interactive: { type: "button_reply", button_reply: { id: "1", title: "Sí" } } }), {
+    text: "Sí",
+    kind: "text",
+  });
+  assert.deepEqual(inbound({ type: "button", button: { text: "Cotizar", payload: "cotizar" } }), { text: "Cotizar", kind: "text" });
+  assert.equal(inbound({ type: "reaction", reaction: { emoji: "👍" } }), null);
+});
+
+test("chats imported when the agent connected are never answered", () => {
+  assert.equal(inbound({ type: "text", text: { body: "hola" }, kapso: { direction: "inbound", origin: "history_sync" } }), null);
+});
+
+test("failed delivery becomes a plain Spanish reason", () => {
+  const body = {
+    phone_number_id: "123456",
+    message: {
+      id: "wamid.OUT9",
+      type: "text",
+      kapso: {
+        direction: "outbound",
+        status: "failed",
+        statuses: [{ status: "sent" }, { status: "failed", errors: [{ code: 131047, title: "Re-engagement message" }] }],
+      },
+    },
   };
-  const event = parseKapsoEvent("whatsapp.message.received", body);
-  assert.equal(event?.kind === "inbound" && event.msg.text, "[Imagen] tarjeta.jpg");
+  assert.deepEqual(parseKapsoEvent("whatsapp.message.failed", body), {
+    kind: "failed",
+    failure: {
+      providerMessageId: "wamid.OUT9",
+      error: "Pasaron más de 24 horas desde el último mensaje del cliente. WhatsApp no deja responder hasta que vuelva a escribir.",
+    },
+  });
 });
 
 test("message typed in the WhatsApp Business app becomes an agent echo", () => {
