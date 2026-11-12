@@ -20,8 +20,19 @@ Agent clicks "Conectar WhatsApp"          (src/app/actions/whatsapp.ts)
 Customer writes on WhatsApp
    -> Kapso POST /api/kapso/webhook  (X-Webhook-Signature HMAC SHA256, X-Webhook-Event)
    -> parseKapsoDelivery -> handleInbound -> bot -> kapsoChannel.sendText (Meta proxy)
+   photo / audio / sticker -> stored as a note, bot skipped. history_sync and reactions ignored.
+   send fails -> reply stored as failed (red in CRM), bot step undone
 Agent writes from WhatsApp Business app
    -> whatsapp.message.sent with origin business_app -> bot pauses for that chat
+WhatsApp could not deliver a reply
+   -> whatsapp.message.failed -> message marked failed with the reason
+
+Number drops (14 days without opening the app, new phone, Meta block)
+   -> Kapso project webhook POST /api/kapso/project-webhook (v2) -> status disconnected + reason
+   -> red banner on every page; "Reconectar" uses a reconnect link for the same number
+   Ajustes also asks Kapso /health live, in case a webhook was missed
+Agent finished Kapso's page but never came back
+   -> Bienvenida / Ajustes find the number in Kapso and finish the connection
 ```
 
 ## Turn it on
@@ -37,10 +48,16 @@ With `KAPSO_API_KEY` empty the portal stays in test mode (fake connection, in-po
 - `POST /platform/v1/customers` `{ customer: { name, external_customer_id: agent.id } }`
 - `POST /platform/v1/customers/{id}/setup_links` `{ setup_link: { allowed_connection_types, language, meta_billing_mode, success_redirect_url, failure_redirect_url } }` -> `data.url`
 - `GET /platform/v1/whatsapp/phone_numbers?customer_id=...` -> confirm `phone_number_id`
-- `POST /platform/v1/whatsapp/phone_numbers/{phone_number_id}/webhooks` `{ whatsapp_webhook: { url, secret_key, events: [received, sent], active } }`. Message webhooks are per number; project webhooks carry no messages.
+- `GET` then `PATCH` or `POST /platform/v1/whatsapp/phone_numbers/{phone_number_id}/webhooks` `{ whatsapp_webhook: { url, secret_key, events: [received, sent, failed], active } }`. Message webhooks are per number; reused, never duplicated.
+- `GET` then `PATCH` or `POST /platform/v1/whatsapp/webhooks` (no phone_number_id, `payload_version: "v2"`): one project webhook for `phone_number.disconnected|reconnected|offboarded|deleted` and `account.disabled|restricted|reinstated`. Created when an agent starts connecting.
+- `GET /platform/v1/whatsapp/phone_numbers/{phone_number_id}/health` -> `checks.phone_number_connection.details.status` (CONNECTED / DISCONNECTED / UNKNOWN), cached 3 min by Kapso.
+- Setup link with `reconnect_phone_number: "+52..."` when the number was disconnected; 422 means Kapso lost the config, so a normal link is used.
 - `POST /meta/whatsapp/v24.0/{phone_number_id}/messages` `{ messaging_product, to, type: "text", text: { body } }`
 
 ## Still to check with a real number
 - Mexican numbers: does `message.from` arrive as `52` + 10 digits or `521` + 10? Manual CRM contacts use `52` + 10. If WhatsApp sends `521`, normalize in `parseKapsoEvent`.
 - Replies after 24 hours without a customer message fail (needs an approved template).
-- Reconnect flow: setup link with `reconnect_phone_number` (not built).
+- Reconnect link and the project webhook events have not run against a real number yet.
+- Whether Kapso sends `history_sync` messages as `whatsapp.message.received` (we ignore them either way).
+
+Failure map with every known problem and fix: https://claude.ai/artifact/YFY8rCgsdX7YYNZN2GRZkk (private, owner's account).

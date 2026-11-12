@@ -15,3 +15,7 @@ Technical decisions. Product intent lives in `.claude/skills/product-goal/SKILL.
 | 2026-11-09 | Row level security on every table; webhooks use the service key and always filter by agent | Many agents share one database | Claude |
 | 2026-11-09 | `cacheComponents` off | Almost every page reads the session cookie | Claude |
 | 2026-11-09 | Local Supabase on ports 553xx | 543xx is used by another local project | Claude |
+| 2026-11-11 | Bot step saved with an optimistic lock (`contacts.bot_version`), undone when its reply could not be sent | Two quick messages must not race; a failed reply must not move the bot ahead. No queue needed | Claude |
+| 2026-11-11 | Failed sends stay in the thread as `messages.status = 'failed'` with a plain Spanish reason | The webhook answers Kapso before sending, so a failure is otherwise invisible | Claude |
+| 2026-11-11 | Photos, audio, stickers etc. are stored as notes and never reach the bot; `history_sync` and reactions are ignored | Media text was saved as answers; old imported chats must not be answered | Claude |
+| 2026-11-11 | Number health from a Kapso project webhook plus a live check on Ajustes | Coexistence numbers drop (14 days without opening the app, new phone); the portal showed "Conectado" forever | Claude |
