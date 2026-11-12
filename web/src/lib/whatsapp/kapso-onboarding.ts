@@ -54,7 +54,9 @@ export async function startKapsoConnection(agent: Agent): Promise<string> {
   const setup = {
     allowed_connection_types: ["coexistence"], // agent keeps using the WhatsApp Business app
     language: "es",
-    meta_billing_mode: "partner_managed", // Kapso pays Meta from project credits; agent adds no card. Cannot change later.
+    // The agent pays Meta with their own payment method (Erick's ADR 0009). Fixed per number: partner_managed
+    // would tie the number to Kapso's credit line, and leaving Kapso would then need a new WABA.
+    meta_billing_mode: "customer_managed",
     success_redirect_url: `${appUrl()}/whatsapp/listo`,
     failure_redirect_url: `${appUrl()}/whatsapp/error`,
   };

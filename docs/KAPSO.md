@@ -11,7 +11,7 @@ Project: "Insurance Agents" (Free plan). Free plan allows "Use Kapso credits" bi
 ```
 Agent clicks "Conectar WhatsApp"          (src/app/actions/whatsapp.ts)
    -> startKapsoConnection                (src/lib/whatsapp/kapso-onboarding.ts)
-      create Kapso customer (once) + setup link (coexistence, es, Kapso pays Meta)
+      create Kapso customer (once) + setup link (coexistence, es, agent pays Meta)
    -> agent on Kapso page: Facebook login, number, QR in WhatsApp Business
    -> Kapso redirects to /whatsapp/listo?phone_number_id=...
    -> completeKapsoConnection: confirm number belongs to the agent's customer (Kapso API),
@@ -39,7 +39,7 @@ Agent finished Kapso's page but never came back
 1. Kapso dashboard > Integrations > API keys: create a project API key. Put it in `KAPSO_API_KEY` (Vercel env and `web/.env.local`). Never commit it.
 2. Make up a long random `KAPSO_WEBHOOK_SECRET` (for example `openssl rand -hex 32`). Same two places.
 3. `APP_URL` must be the public HTTPS URL (Vercel). Kapso redirects there and posts webhooks there; localhost does not work.
-4. Add Kapso credits if you keep `meta_billing_mode: "partner_managed"` (first 1,000 service messages per number per month are free from Meta).
+4. Setup links use `meta_billing_mode: "customer_managed"` (Erick's ADR 0009): each agent pays Meta directly. A payment method in Meta Billing Hub is only needed for template sends; replies to customers who wrote first work without it. Fixed per number, cannot change later; `partner_managed` would tie the number to Kapso's credit line.
 5. Deploy. In the portal: sign up, "Conectar WhatsApp", finish the Kapso page with a WhatsApp Business number.
 
 With `KAPSO_API_KEY` empty the portal stays in test mode (fake connection, in-portal chat).
