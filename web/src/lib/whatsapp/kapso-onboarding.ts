@@ -7,7 +7,15 @@ import "server-only";
 import { appUrl, kapsoConfigProblem, kapsoEnabled } from "@/lib/env";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Agent } from "@/types";
-import { createCustomer, createSetupLink, ensureNumberWebhook, listCustomerNumbers } from "./kapso-api";
+import { toE164 } from "./connection-status";
+import {
+  createCustomer,
+  createSetupLink,
+  ensureNumberWebhook,
+  ensureProjectWebhook,
+  KapsoError,
+  listCustomerNumbers,
+} from "./kapso-api";
 
 /** A connection problem the agent can read. Anything else is shown as a generic failure. */
 export class ConnectError extends Error {}
@@ -20,10 +28,17 @@ export async function startKapsoConnection(agent: Agent): Promise<string> {
   const db = createAdminClient();
   const { data: conn, error } = await db
     .from("whatsapp_connections")
-    .select("kapso_customer_id")
+    .select("kapso_customer_id, status, display_phone")
     .eq("agent_id", agent.id)
     .single();
   if (error) throw new Error(`startKapsoConnection: ${error.message}`);
+
+  // Disconnect / reconnect events for every number. Not fatal: the Ajustes health check covers a missing one.
+  try {
+    await ensureProjectWebhook(`${appUrl()}/api/kapso/project-webhook`, process.env.KAPSO_WEBHOOK_SECRET ?? "");
+  } catch (webhookError) {
+    console.error("startKapsoConnection project webhook", webhookError);
+  }
 
   let customerId = conn.kapso_customer_id;
   if (!customerId) {
@@ -36,14 +51,25 @@ export async function startKapsoConnection(agent: Agent): Promise<string> {
     if (saveError) throw new Error(`startKapsoConnection save: ${saveError.message}`);
   }
 
-  const link = await createSetupLink(customerId, {
+  const setup = {
     allowed_connection_types: ["coexistence"], // agent keeps using the WhatsApp Business app
     language: "es",
     meta_billing_mode: "partner_managed", // Kapso pays Meta from project credits; agent adds no card. Cannot change later.
     success_redirect_url: `${appUrl()}/whatsapp/listo`,
     failure_redirect_url: `${appUrl()}/whatsapp/error`,
-  });
-  return link.url;
+  };
+  // A number that dropped is reconnected in place: Meta only offers that number. Kapso answers 422 when its
+  // config for the number is gone; then a normal link connects it again from scratch.
+  const reconnect = conn.status === "disconnected" ? toE164(conn.display_phone) : null;
+  if (reconnect) {
+    try {
+      return (await createSetupLink(customerId, { ...setup, reconnect_phone_number: reconnect })).url;
+    } catch (linkError) {
+      if (!(linkError instanceof KapsoError && linkError.status === 422)) throw linkError;
+      console.warn("startKapsoConnection: reconnect link refused, using a new link", linkError.detail);
+    }
+  }
+  return (await createSetupLink(customerId, setup)).url;
 }
 
 /** Confirms the number Kapso connected for this agent, saves it and subscribes our webhook. Returns the display phone. */

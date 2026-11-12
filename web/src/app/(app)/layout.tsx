@@ -2,11 +2,22 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireAgent } from "@/lib/auth";
 import { signOut } from "@/app/actions/session";
+import { ConnectionBanner } from "@/components/crm/connection-banner";
+import { createClient } from "@/lib/supabase/server";
 
 // Shell for signed in agents who finished onboarding: top bar with the two main sections.
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const agent = await requireAgent();
   if (agent.onboarding_step < 3) redirect("/bienvenida");
+
+  const supabase = await createClient();
+  const { data: connection, error } = await supabase
+    .from("whatsapp_connections")
+    .select("provider, status, status_reason")
+    .eq("agent_id", agent.id)
+    .maybeSingle();
+  if (error) console.error("app layout connection", error); // the banner is a hint; never block the page on it
+  const disconnected = connection?.provider === "kapso" && connection.status === "disconnected";
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col">
@@ -20,6 +31,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <button className="text-sm text-neutral-500 hover:text-neutral-900">Salir</button>
         </form>
       </header>
+      {disconnected ? <ConnectionBanner reason={connection.status_reason} /> : null}
       <main className="flex-1 px-5 py-6">{children}</main>
     </div>
   );
