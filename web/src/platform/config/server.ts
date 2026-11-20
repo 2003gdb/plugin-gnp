@@ -4,11 +4,17 @@ import 'server-only';
 import { z } from 'zod';
 import { publicConfig, type PublicConfig } from './public.ts';
 
-/** An unset variable and an empty one mean the same: not configured. */
+/**
+ * An unset variable and an empty one mean the same: not configured. Spaces and line breaks around a
+ * value are dropped: a secret pasted from `openssl rand | pbcopy` carries a line break at the end.
+ */
 const optional = z
   .string()
   .optional()
-  .transform((value) => (value === undefined || value === '' ? undefined : value));
+  .transform((value) => {
+    const trimmed = value?.trim();
+    return trimmed === undefined || trimmed === '' ? undefined : trimmed;
+  });
 
 const serverSchema = z.object({
   supabaseSecretKey: z.string().min(1),

@@ -43,6 +43,10 @@ describe('parseServer', () => {
     expect(parseServer({ ...base, KAPSO_API_KEY: '' }).kapsoApiKey).toBeUndefined();
   });
 
+  it('drops the line break a pasted secret carries', () => {
+    expect(parseServer({ ...base, JOTFORM_API_KEY: 'abc123\n' }).jotformApiKey).toBe('abc123');
+  });
+
   it('fails without the secret key', () => {
     expect(() => parseServer({ ...base, SUPABASE_SECRET_KEY: undefined })).toThrow(
       /supabaseSecretKey/,
