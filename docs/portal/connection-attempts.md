@@ -201,6 +201,13 @@ Para la pregunta que se quería responder (¿pasa una persona con Facebook de us
 no cuenta. Sí muestra otro freno posible para un agente: una cuenta de Facebook con restricción de
 anuncios no puede crear el portfolio.
 
+## Fuera de Kapso: Jotform, 2026-11-20
+
+No es un intento desde el portal, pero cambia la lectura de los anteriores. Lo contó el dueño; no se vio
+en pantalla. Erick conectó un número en Jotform, que también usa la ventana de Meta, y funcionó. Con
+Kapso, la cuenta de Erick había quedado restringida dos veces. Detalle y lo que falta confirmar en
+[`jotform.md`](jotform.md).
+
 ## Qué cambió entre los intentos y qué no
 
 | | César | Erick, intento 2 | Carlos, intento 3 | Carlos, intento 4 | Erick, intento 5 |
