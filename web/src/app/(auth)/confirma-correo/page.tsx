@@ -1,7 +1,8 @@
-import { LinkButton, Narrow } from "@/components/ui";
+import type { JSX } from 'react';
+import { LinkButton, Narrow } from '@/components/ui';
 
 // Shown after sign up when Supabase asks the agent to confirm their email.
-export default function ConfirmaCorreoPage() {
+export default function ConfirmaCorreoPage(): JSX.Element {
   return (
     <Narrow>
       <div className="space-y-3">

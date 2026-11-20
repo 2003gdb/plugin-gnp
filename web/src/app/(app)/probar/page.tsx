@@ -1,6 +1,7 @@
-import { TestChat } from "@/components/test-chat";
+import type { JSX } from 'react';
+import { TestChat } from '@/components/test-chat';
 
-export default function ProbarPage() {
+export default function ProbarPage(): JSX.Element {
   return (
     <div className="mx-auto max-w-md space-y-4">
       <div className="space-y-1">

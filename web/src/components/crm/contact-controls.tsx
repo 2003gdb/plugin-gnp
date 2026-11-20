@@ -1,16 +1,23 @@
-"use client";
+'use client';
 
 // Stage picker and bot pause switch shown at the top of a client's page.
-import { useOptimistic } from "react";
-import { toggleBotPaused, updateStage } from "@/app/actions/crm";
-import { Button, ErrorText } from "@/components/ui";
-import { STAGES, type Stage } from "@/types";
-import { useAction } from "./use-action";
+import { useOptimistic } from 'react';
+import type { JSX } from 'react';
+import { toggleBotPaused, updateStage } from '@/app/actions/crm';
+import { Button, ErrorText } from '@/components/ui';
+import { STAGES, type Stage } from '@/types';
+import { useAction } from './use-action';
 
-export function StageSelect({ contactId, stage }: { contactId: string; stage: Stage }) {
+export function StageSelect({
+  contactId,
+  stage,
+}: {
+  contactId: string;
+  stage: Stage;
+}): JSX.Element {
   const { run, pending, error } = useAction();
   const [shown, setShown] = useOptimistic(stage);
-  function change(next: Stage) {
+  function change(next: Stage): void {
     run(async () => {
       setShown(next);
       return updateStage(contactId, next);
@@ -23,7 +30,10 @@ export function StageSelect({ contactId, stage }: { contactId: string; stage: St
         <select
           value={shown}
           disabled={pending}
-          onChange={(e) => change(e.target.value as Stage)}
+          onChange={(e) => {
+            const next = STAGES.find((s) => s.value === e.target.value)?.value;
+            if (next !== undefined) change(next);
+          }}
           className="w-full rounded-xl border border-neutral-300 bg-white px-4 py-3 text-base outline-none focus:border-neutral-900 disabled:opacity-50"
         >
           {STAGES.map((s) => (
@@ -39,15 +49,27 @@ export function StageSelect({ contactId, stage }: { contactId: string; stage: St
   );
 }
 
-export function BotPauseToggle({ contactId, paused }: { contactId: string; paused: boolean }) {
+export function BotPauseToggle({
+  contactId,
+  paused,
+}: {
+  contactId: string;
+  paused: boolean;
+}): JSX.Element {
   const { run, pending, error } = useAction();
   return (
     <div className="space-y-2">
       <p className="text-sm text-neutral-600">
-        {paused ? "El asistente está en pausa. Tú respondes." : "El asistente está respondiendo."}
+        {paused ? 'El asistente está en pausa. Tú respondes.' : 'El asistente está respondiendo.'}
       </p>
-      <Button variant="secondary" disabled={pending} onClick={() => run(() => toggleBotPaused(contactId, !paused))}>
-        {pending ? "Guardando..." : paused ? "Reanudar asistente" : "Pausar asistente"}
+      <Button
+        variant="secondary"
+        disabled={pending}
+        onClick={() => {
+          run(() => toggleBotPaused(contactId, !paused));
+        }}
+      >
+        {pending ? 'Guardando...' : paused ? 'Reanudar asistente' : 'Pausar asistente'}
       </Button>
       <ErrorText>{error}</ErrorText>
     </div>

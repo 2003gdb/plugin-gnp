@@ -1,0 +1,179 @@
+# Intentos reales de conexión
+
+Qué pasó cada vez que una persona real intentó conectar un número de WhatsApp desde el portal. Existe
+porque la documentación de Meta y de Kapso dice que se puede conectar sin verificar la empresa, y los
+dos primeros intentos reales terminaron en «verifica tu empresa». Se pidió el 2026-11-18, tras el
+segundo. El tercero y el cuarto, ese mismo día, sí conectaron.
+
+**Resultado hasta hoy: 4 intentos, 2 conexiones.**
+
+```
+portal ──► Kapso (setup link) ──► ventana de Meta ──► negocio ──► sitio web ──► número ──► ¿puede enviar?
+César   ✅        ✅                    ✅              ✅        (sin sitio)     ✅ SMS        ❌ verifica tu empresa
+Erick   ✅        ✅                    ✅              ✅            ✅          ✅ tras 1 error  ❌ verifica tu empresa
+Carlos  (panel de Kapso)                ✅          ya existía    el del negocio  ✅ de Kapso    ✅ el bot respondió
+Carlos  (panel de Kapso)                ✅            nuevo           ✅          ✅ de Kapso    ✅ el bot respondió
+```
+
+En los dos primeros el portal y Kapso respondieron bien. Lo que falló pasó dentro de la ventana de Meta,
+donde ni el portal ni Kapso ven nada.
+
+## Intento 1: César, 2026-11-12
+
+| | |
+|---|---|
+| Método | Coexistencia, `customer_managed` |
+| Cuenta de Meta | Portfolio nuevo, creado dentro de la ventana. Sin sitio web ni domicilio |
+| Número | SIM nueva, sin WhatsApp. Meta la llevó por la ruta de SMS |
+| Resultado | La cuenta de WhatsApp quedó restringida desde el primer intento: «Antes de poder empezar a enviar mensajes, tendrás que verificar tu empresa» |
+| Errores al reintentar | `2655121` (restringida), `2655122` (número ya registrado), `2388386` (no puede agregar números) |
+
+No se sabe si marcó «mi negocio no tiene sitio web».
+
+## Intento 2: Erick, 2026-11-17
+
+| | |
+|---|---|
+| Método | Número dedicado, `customer_managed`, con su página `/agente/<slug>` como sitio web |
+| Cuenta de Meta | Portfolio nuevo, creado dentro de la ventana: nombre, correo, categoría, sitio web y zona horaria |
+| Número | Línea nueva de EE. UU. (eSIM de Tello) |
+| Resultado | Meta pidió verificar la empresa, igual que con César. No se guardó el texto exacto ni el código |
+
+Lo que pasó, en orden:
+
+1. **Sitio web.** Meta respondió «No hemos podido abrir este sitio web. Comprueba el enlace y vuelve a
+   intentarlo». En los registros de Vercel, el robot de Meta (`facebookexternalhit`) pidió
+   `/robots.txt` y recibió una redirección a la pantalla de entrada; 28 segundos después abrió la página
+   con un 200. Se corrigió `robots.txt` (#97) y, al reintentar, Meta aceptó el enlace. No está
+   comprobado que `robots.txt` fuera la causa.
+2. **Número.** Meta respondió con el código `3441072`: «This number is on the WhatsApp Business app, and
+   this partner can't connect Business app numbers yet». Erick nunca abrió la app con ese número. La
+   explicación probable es que el operador le dio un número que tuvo otro dueño; no está comprobada.
+   Registró el número en WhatsApp Business, borró la cuenta y reintentó.
+3. **Verificación.** Tras pasar el número, Meta pidió verificar la empresa.
+
+## Intento 3: Carlos, 2026-11-18
+
+Prueba hecha a propósito para ver si un portfolio que ya existe pasa por la ventana.
+
+| | |
+|---|---|
+| Método | Número dedicado, desde el panel de Kapso (Phone numbers → Set up number), no desde el portal |
+| Cuenta de Meta | Portfolio «Mindle», de otro proyecto de Carlos. Ya existía en agosto de 2026 y tiene un número mexicano conectado, con calidad alta |
+| Verificación del portfolio | **No está verificado.** Su Centro de seguridad dice: «Se rechazó tu solicitud […] No se pudo verificar» |
+| Sitio web | `mindle.mx`. Meta lo tomó del portfolio y no dejó cambiarlo, igual que el país |
+| Cuenta de WhatsApp | Nueva, creada en la ventana: «Carlos Galvez Seguros», categoría Servicios profesionales |
+| Número | De EE. UU., el gratis de Kapso (*instant setup*). Llegó ya verificado: sin SMS ni llamada |
+| Resultado | Conectado en Kapso y en Meta. Meta no pidió verificar la empresa en ningún paso |
+
+Comprobado después de conectar:
+
+- Un «Hola» desde un WhatsApp personal recibió la respuesta del bot en el mismo minuto.
+- El panel de Meta avisa: «Falta un método de pago válido. Solo tus clientes podrán iniciar
+  conversaciones […] No podrás enviar mensajes a los clientes hasta que agregues un método de pago».
+  Sin tarjeta, el cliente escribe primero y el bot responde.
+- El límite del portfolio es de 250 conversaciones iniciadas por la empresa cada 24 horas.
+
+No se probó desde el portal: el enlace lo generó el panel de Kapso. El portal sí recibió el mensaje y
+respondió.
+
+## Intento 4: Carlos, portfolio nuevo, 2026-11-18
+
+Prueba hecha para separar las dos cosas que cambiaron en el intento 3: esta vez el portfolio es nuevo
+y solo se repite el número de Kapso.
+
+| | |
+|---|---|
+| Método | Número dedicado, desde el panel de una segunda cuenta de Kapso (plan Free, *instant setup*) |
+| Cuenta de Meta | Portfolio nuevo, creado dentro de la ventana: nombre, correo, categoría, país México y sitio web |
+| Sitio web | La página `/agente/carlos` del portal. Meta la aceptó |
+| Número | De EE. UU., el gratis de esa cuenta de Kapso. Llegó ya verificado |
+| Resultado | Conectado en Kapso y en Meta. Meta no pidió verificar la empresa |
+
+Comprobado después de conectar:
+
+- El panel de Meta del portfolio nuevo no muestra ninguna restricción: 0 de 250 conversaciones y 1 de 2
+  números. «Verifica tu empresa» aparece solo como forma de subir el límite. El aviso de método de pago
+  es el mismo del intento 3.
+- El portal se cambió a esa cuenta de Kapso (`KAPSO_API_KEY`) y encontró el número solo al abrir
+  `/bienvenida`. Un «Hola» desde un WhatsApp personal recibió la respuesta del bot un minuto después.
+- La pantalla del número no ofreció un número 555 de Meta en ninguno de los dos intentos de Carlos.
+
+Es una foto del mismo día: Meta puede restringir una cuenta después de revisarla.
+
+Al cambiar el portal de cuenta, el número del intento 3 dejó de responder: sigue conectado en Meta y
+en la primera cuenta de Kapso, pero el portal ya no tiene su clave.
+
+## Qué cambió entre los intentos y qué no
+
+| | César | Erick | Carlos, intento 3 | Carlos, intento 4 |
+|---|---|---|---|---|
+| Resultado | Bloqueado | Bloqueado | Conectado | Conectado |
+| Portfolio de Meta | Nuevo | Nuevo | Ya existía, con un número en uso | Nuevo |
+| Portfolio verificado | No | No | No (rechazado) | No |
+| Sitio web | Ninguno | Página `/agente/<slug>` | Dominio propio del portfolio | Página `/agente/<slug>` |
+| Número | SIM propia | EE. UU., eSIM de Tello | EE. UU., de Kapso, ya verificado | EE. UU., de Kapso, ya verificado |
+| Coexistencia | Sí | No (dedicado) | No (dedicado) | No (dedicado) |
+| Persona sin empresa registrada | Sí | Sí | Sí | Sí |
+| Cuenta de Facebook de quien conecta | No se sabe | No se sabe | Administra tres portfolios y una app publicada | La misma |
+
+Lo que descartan los cuatro juntos:
+
+- La verificación no es requisito: los dos portfolios que conectaron tampoco están verificados.
+- Un portfolio con historia no es requisito: el intento 4 conectó con uno recién creado.
+- Un dominio propio no es requisito: el intento 4 usó la página del agente, como Erick.
+- Un número de EE. UU. no basta por sí solo: el de Erick lo era.
+
+Lo que no separan: entre Erick y el intento 4 quedan dos diferencias, el número de Kapso ya verificado
+y la persona que conecta. La cuenta de Facebook de Carlos tiene historia y no se sabe si Meta la toma
+en cuenta. Meta no publica cuándo exige la verificación.
+
+## Qué dice la documentación, leída el 2026-11-18
+
+Dice que verificar no es obligatorio:
+
+- Kapso, [Business verification](https://docs.kapso.ai/docs/whatsapp/business-verification): «You can
+  keep messaging without verification» y «Meta only verifies registered businesses. If you don't have
+  one, you can still message without verification».
+- Meta, [Messaging limits](https://developers.facebook.com/documentation/business-messaging/whatsapp/messaging-limits):
+  «Newly created business portfolios have a messaging limit of 250», y verificar aparece como forma de
+  subirlo.
+- Meta, [Embedded Signup](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/overview):
+  con un Solution Partner, «the customer can begin using your or your partner's app for messaging
+  immediately».
+
+Y avisa de que Meta puede exigirlo igual:
+
+- Kapso, [Connect WhatsApp](https://docs.kapso.ai/docs/how-to/whatsapp/connect-whatsapp): «Connecting a
+  number does not bypass Meta requirements. Display-name review, business verification, WABA review […]
+  can still block production sending after the number is connected».
+- Kapso, [Account restrictions](https://docs.kapso.ai/docs/how-to/whatsapp/account-restrictions): la
+  restricción «Verify your business» se resuelve en Security Center, y cambiar a número dedicado, a un
+  número nuevo o a uno de Kapso «doesn't avoid a restriction on the same business».
+- Meta, [Website field optional](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/website-optional):
+  sin sitio web, «The customer will not be able to send messages until their business is verified».
+
+La documentación dice «se puede», no «siempre se puede». La regla de cuándo Meta lo exige no está en
+ninguna de estas páginas.
+
+## Qué no sabemos
+
+- Qué dispara el bloqueo en una cuenta nueva.
+- Si una persona sin empresa registrada puede pasarlo: Kapso dice que Meta solo verifica empresas
+  registradas.
+- Si lo que libró a los intentos 3 y 4 fue el número de Kapso o la cuenta de Facebook de Carlos.
+- Si los portfolios de los intentos 3 y 4 siguen sin restricción pasados unos días.
+- Quién puede pedir un número 555 de Meta y si la ventana de Kapso lo ofrece.
+- El texto y el código exactos del bloqueo de Erick, y en qué pantalla salió.
+
+## Para el próximo intento
+
+- Repetir con Erick o César: un portfolio nuevo y un número de Kapso. Si conecta, la diferencia era el
+  número; si Meta pide verificar, era la persona. El plan Free de Kapso permite un número por cuenta y
+  las dos cuentas ya lo usaron: hace falta plan de pago, o que la persona use su propia cuenta de Kapso
+  (prueba a Meta, no al portal).
+- Guardar captura de cada pantalla y de cada error, con su código.
+- Comprobar antes que el número no tiene cuenta de WhatsApp, aunque la línea sea nueva: buscarlo desde
+  otro celular.
+- Preguntar a soporte de Kapso qué dispara «verify your business» en cuentas nuevas y si su verificación
+  asistida sirve para personas sin empresa.

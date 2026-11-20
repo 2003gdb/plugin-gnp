@@ -1,0 +1,59 @@
+// Server configuration (coding standards §4.2.11). The whole environment is validated on first use,
+// so a missing variable fails at once with its name instead of in the middle of a conversation.
+import 'server-only';
+import { z } from 'zod';
+import { publicConfig, type PublicConfig } from './public.ts';
+
+/** An unset variable and an empty one mean the same: not configured. */
+const optional = z
+  .string()
+  .optional()
+  .transform((value) => (value === undefined || value === '' ? undefined : value));
+
+const serverSchema = z.object({
+  supabaseSecretKey: z.string().min(1),
+  appUrl: z.url(),
+  kapsoApiKey: optional,
+  kapsoWebhookSecret: optional,
+});
+
+export type ServerConfig = PublicConfig & z.infer<typeof serverSchema>;
+
+export type ServerEnv = Readonly<{
+  SUPABASE_SECRET_KEY: string | undefined;
+  APP_URL: string | undefined;
+  KAPSO_API_KEY: string | undefined;
+  KAPSO_WEBHOOK_SECRET: string | undefined;
+}>;
+
+let cached: ServerConfig | undefined;
+
+export function serverConfig(): ServerConfig {
+  cached ??= {
+    ...publicConfig(),
+    ...parseServer({
+      SUPABASE_SECRET_KEY: process.env['SUPABASE_SECRET_KEY'],
+      APP_URL: process.env['APP_URL'],
+      KAPSO_API_KEY: process.env['KAPSO_API_KEY'],
+      KAPSO_WEBHOOK_SECRET: process.env['KAPSO_WEBHOOK_SECRET'],
+    }),
+  };
+  return cached;
+}
+
+/** Exported for tests: the same validation without reading the environment. */
+export function parseServer(env: ServerEnv): z.infer<typeof serverSchema> {
+  const result = serverSchema.safeParse({
+    supabaseSecretKey: env.SUPABASE_SECRET_KEY,
+    appUrl: env.APP_URL ?? 'http://localhost:3000',
+    kapsoApiKey: env.KAPSO_API_KEY,
+    kapsoWebhookSecret: env.KAPSO_WEBHOOK_SECRET,
+  });
+  if (!result.success) {
+    const fields = result.error.issues.map((issue) => issue.path.join('.')).join(', ');
+    throw new Error(
+      `Configuración del servidor inválida o incompleta (${fields}). Revisa .env.local.`,
+    );
+  }
+  return result.data;
+}

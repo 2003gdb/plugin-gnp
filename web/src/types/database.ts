@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "agents": {
                   Row: {
-                    "bot_enabled": boolean,"created_at": string,"email": string,"id": string,"name": string,"onboarding_step": number
+                    "bot_enabled": boolean,"city": string | null,"created_at": string,"description": string | null,"email": string,"id": string,"name": string,"onboarding_step": number,"public_email": string | null,"slug": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bot_enabled"?: boolean,"created_at"?: string,"email"?: string,"id": string,"name"?: string,"onboarding_step"?: number
+                    "bot_enabled"?: boolean,"city"?: string | null,"created_at"?: string,"description"?: string | null,"email"?: string,"id": string,"name"?: string,"onboarding_step"?: number,"public_email"?: string | null,"slug"?: string | null
                   }
                   Update: {
-                    "bot_enabled"?: boolean,"created_at"?: string,"email"?: string,"id"?: string,"name"?: string,"onboarding_step"?: number
+                    "bot_enabled"?: boolean,"city"?: string | null,"created_at"?: string,"description"?: string | null,"email"?: string,"id"?: string,"name"?: string,"onboarding_step"?: number,"public_email"?: string | null,"slug"?: string | null
                   }
                   Relationships: [
                     
@@ -109,7 +109,11 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "agent_page":
+{ Args: { "p_slug": string }; Returns: {
+              "city": string,"description": string,"name": string,"public_email": string,"whatsapp_phone": string
+            }[]
+                           }
           }
           Enums: {
             "connection_status": "pending"|"connected"|"disconnected","contact_stage": "nuevo"|"en_proceso"|"listo"|"cotizado"|"cerrado","message_sender": "customer"|"bot"|"agent"

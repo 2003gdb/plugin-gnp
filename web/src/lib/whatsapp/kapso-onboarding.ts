@@ -1,13 +1,14 @@
 // Connects an agent's WhatsApp through Kapso's hosted setup link.
-// start: create Kapso customer + setup link -> agent goes to Kapso, logs in with Facebook, scans QR.
+// start: create Kapso customer + setup link -> agent goes to Kapso, logs in with Facebook, enters the SMS code.
 // complete: Kapso redirects back to /whatsapp/listo; we confirm the number with the Kapso API
 //           (query params can be forged), save it, and subscribe our webhook to it.
 // sync: if the agent never came back (closed tab, session expired), finish from the number Kapso already has.
-import "server-only";
-import { appUrl, kapsoConfigProblem, kapsoEnabled } from "@/lib/env";
-import { createAdminClient } from "@/lib/supabase/admin";
-import type { Agent } from "@/types";
-import { toE164 } from "./connection-status";
+import 'server-only';
+import { appUrl, kapsoConfigProblem, kapsoEnabled, kapsoWebhookSecret } from '@/lib/env';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { logger } from '@/platform/logger';
+import type { Agent } from '@/types';
+import { toE164 } from './connection-status';
 import {
   createCustomer,
   createSetupLink,
@@ -15,116 +16,165 @@ import {
   ensureProjectWebhook,
   KapsoError,
   listCustomerNumbers,
-} from "./kapso-api";
+} from './kapso-api';
+
+type Db = ReturnType<typeof createAdminClient>;
 
 /** A connection problem the agent can read. Anything else is shown as a generic failure. */
 export class ConnectError extends Error {}
 
+function assertKapsoConfigured(): void {
+  const problem = kapsoConfigProblem();
+  if (problem !== null) throw new ConnectError(problem);
+}
+
 /** Returns the Kapso URL to send the agent to. */
 export async function startKapsoConnection(agent: Agent): Promise<string> {
-  const problem = kapsoConfigProblem();
-  if (problem) throw new ConnectError(problem);
+  assertKapsoConfigured();
 
   const db = createAdminClient();
   const { data: conn, error } = await db
-    .from("whatsapp_connections")
-    .select("kapso_customer_id, status, display_phone")
-    .eq("agent_id", agent.id)
+    .from('whatsapp_connections')
+    .select('kapso_customer_id, status, display_phone')
+    .eq('agent_id', agent.id)
     .single();
-  if (error) throw new Error(`startKapsoConnection: ${error.message}`);
+  if (error !== null) throw new Error(`startKapsoConnection: ${error.message}`);
 
-  // Disconnect / reconnect events for every number. Not fatal: the Ajustes health check covers a missing one.
+  await subscribeProjectWebhook();
+  const saved = conn.kapso_customer_id;
+  const customerId = saved !== null && saved !== '' ? saved : await createKapsoCustomer(db, agent);
+  // A number that dropped is reconnected in place: Meta only offers that number.
+  const reconnect = conn.status === 'disconnected' ? toE164(conn.display_phone) : null;
+  return setupLinkUrl(customerId, reconnect);
+}
+
+/** Disconnect / reconnect events for every number. Not fatal: the Ajustes health check covers a missing one. */
+async function subscribeProjectWebhook(): Promise<void> {
   try {
-    await ensureProjectWebhook(`${appUrl()}/api/kapso/project-webhook`, process.env.KAPSO_WEBHOOK_SECRET ?? "");
+    await ensureProjectWebhook(`${appUrl()}/api/kapso/project-webhook`, kapsoWebhookSecret() ?? '');
   } catch (webhookError) {
-    console.error("startKapsoConnection project webhook", webhookError);
+    logger.error('kapso_project_webhook_failed', { error: webhookError });
   }
+}
 
-  let customerId = conn.kapso_customer_id;
-  if (!customerId) {
-    const customer = await createCustomer(agent.name || agent.email, agent.id);
-    customerId = customer.id;
-    const { error: saveError } = await db
-      .from("whatsapp_connections")
-      .update({ kapso_customer_id: customerId, provider: "kapso" })
-      .eq("agent_id", agent.id);
-    if (saveError) throw new Error(`startKapsoConnection save: ${saveError.message}`);
-  }
+async function createKapsoCustomer(db: Db, agent: Agent): Promise<string> {
+  const customer = await createCustomer(agent.name !== '' ? agent.name : agent.email, agent.id);
+  const { error: saveError } = await db
+    .from('whatsapp_connections')
+    .update({ kapso_customer_id: customer.id, provider: 'kapso' })
+    .eq('agent_id', agent.id);
+  if (saveError !== null) throw new Error(`startKapsoConnection save: ${saveError.message}`);
+  return customer.id;
+}
 
+/**
+ * Kapso answers 422 to a reconnect link when its config for the number is gone; then a normal link connects it
+ * again from scratch.
+ */
+async function setupLinkUrl(customerId: string, reconnect: string | null): Promise<string> {
   const setup = {
-    allowed_connection_types: ["coexistence"], // agent keeps using the WhatsApp Business app
-    language: "es",
-    // The agent pays Meta with their own payment method (Erick's ADR 0009). Fixed per number: partner_managed
+    // A number used only by the assistant (owner's decision, 2026-11-17). Kapso recommends it over
+    // coexistence for production, and it needs no WhatsApp Business app on the agent's phone.
+    allowed_connection_types: ['dedicated'],
+    // Kapso gives the agent a US number that arrives already verified: no SIM and no SMS code. The only
+    // real connection so far (2026-11-18) used one.
+    provision_phone_number: true,
+    phone_number_country_isos: ['US'],
+    language: 'es',
+    // The agent pays Meta with their own payment method (ADR 0009). Fixed per number: partner_managed
     // would tie the number to Kapso's credit line, and leaving Kapso would then need a new WABA.
-    meta_billing_mode: "customer_managed",
+    meta_billing_mode: 'customer_managed',
     success_redirect_url: `${appUrl()}/whatsapp/listo`,
     failure_redirect_url: `${appUrl()}/whatsapp/error`,
   };
-  // A number that dropped is reconnected in place: Meta only offers that number. Kapso answers 422 when its
-  // config for the number is gone; then a normal link connects it again from scratch.
-  const reconnect = conn.status === "disconnected" ? toE164(conn.display_phone) : null;
-  if (reconnect) {
+  if (reconnect !== null) {
     try {
-      return (await createSetupLink(customerId, { ...setup, reconnect_phone_number: reconnect })).url;
+      return (await createSetupLink(customerId, { ...setup, reconnect_phone_number: reconnect }))
+        .url;
     } catch (linkError) {
       if (!(linkError instanceof KapsoError && linkError.status === 422)) throw linkError;
-      console.warn("startKapsoConnection: reconnect link refused, using a new link", linkError.detail);
+      logger.warn('kapso_reconnect_link_refused', { detail: linkError.detail });
     }
   }
   return (await createSetupLink(customerId, setup)).url;
 }
 
 /** Confirms the number Kapso connected for this agent, saves it and subscribes our webhook. Returns the display phone. */
-export async function completeKapsoConnection(agent: Agent, phoneNumberId: string): Promise<string> {
-  const problem = kapsoConfigProblem();
-  if (problem) throw new ConnectError(problem);
+export async function completeKapsoConnection(
+  agent: Agent,
+  phoneNumberId: string,
+): Promise<string> {
+  assertKapsoConfigured();
 
   const db = createAdminClient();
   const { data: conn, error } = await db
-    .from("whatsapp_connections")
-    .select("kapso_customer_id")
-    .eq("agent_id", agent.id)
+    .from('whatsapp_connections')
+    .select('kapso_customer_id')
+    .eq('agent_id', agent.id)
     .single();
-  if (error) throw new Error(`completeKapsoConnection: ${error.message}`);
-  if (!conn.kapso_customer_id) throw new ConnectError("Primero inicia la conexión desde el portal.");
+  if (error !== null) throw new Error(`completeKapsoConnection: ${error.message}`);
+  if (conn.kapso_customer_id === null || conn.kapso_customer_id === '')
+    throw new ConnectError('Primero inicia la conexión desde el portal.');
 
   // Only accept a number that Kapso says belongs to this agent's customer.
   const numbers = await listCustomerNumbers(conn.kapso_customer_id);
   const number = numbers.find((n) => n.phone_number_id === phoneNumberId);
-  if (!number) throw new ConnectError("No encontramos ese número en tu cuenta. Intenta conectar de nuevo.");
+  if (number === undefined)
+    throw new ConnectError('No encontramos ese número en tu cuenta. Intenta conectar de nuevo.');
 
-  // phone_number_id is unique: one number routes to one agent.
-  const { data: owner, error: ownerError } = await db
-    .from("whatsapp_connections")
-    .select("agent_id")
-    .eq("phone_number_id", phoneNumberId)
-    .neq("agent_id", agent.id)
-    .maybeSingle();
-  if (ownerError) throw new Error(`completeKapsoConnection owner: ${ownerError.message}`);
-  if (owner) throw new ConnectError("Este número ya está conectado a otra cuenta del portal. Escríbenos si es tuyo.");
-
-  await ensureNumberWebhook(phoneNumberId, `${appUrl()}/api/kapso/webhook`, process.env.KAPSO_WEBHOOK_SECRET ?? "");
+  await assertNumberIsFree(db, agent.id, phoneNumberId);
+  await ensureNumberWebhook(
+    phoneNumberId,
+    `${appUrl()}/api/kapso/webhook`,
+    kapsoWebhookSecret() ?? '',
+  );
 
   const display = number.display_phone_number ?? phoneNumberId;
+  await saveConnection(db, agent, { phoneNumberId, display });
+  return display;
+}
+
+/** phone_number_id is unique: one number routes to one agent. */
+async function assertNumberIsFree(db: Db, agentId: string, phoneNumberId: string): Promise<void> {
+  const { data: owner, error: ownerError } = await db
+    .from('whatsapp_connections')
+    .select('agent_id')
+    .eq('phone_number_id', phoneNumberId)
+    .neq('agent_id', agentId)
+    .maybeSingle();
+  if (ownerError !== null) throw new Error(`completeKapsoConnection owner: ${ownerError.message}`);
+  if (owner !== null)
+    throw new ConnectError(
+      'Este número ya está conectado a otra cuenta del portal. Escríbenos si es tuyo.',
+    );
+}
+
+async function saveConnection(
+  db: Db,
+  agent: Agent,
+  number: { phoneNumberId: string; display: string },
+): Promise<void> {
   const { error: saveError } = await db
-    .from("whatsapp_connections")
+    .from('whatsapp_connections')
     .update({
-      provider: "kapso",
-      status: "connected",
-      phone_number_id: phoneNumberId,
-      display_phone: display,
+      provider: 'kapso',
+      status: 'connected',
+      phone_number_id: number.phoneNumberId,
+      display_phone: number.display,
       connected_at: new Date().toISOString(),
       status_reason: null,
       disconnected_at: null,
     })
-    .eq("agent_id", agent.id);
-  if (saveError) throw new Error(`completeKapsoConnection save: ${saveError.message}`);
+    .eq('agent_id', agent.id);
+  if (saveError !== null) throw new Error(`completeKapsoConnection save: ${saveError.message}`);
 
   if (agent.onboarding_step === 1) {
-    const { error: stepError } = await db.from("agents").update({ onboarding_step: 2 }).eq("id", agent.id);
-    if (stepError) throw new Error(`completeKapsoConnection step: ${stepError.message}`);
+    const { error: stepError } = await db
+      .from('agents')
+      .update({ onboarding_step: 2 })
+      .eq('id', agent.id);
+    if (stepError !== null) throw new Error(`completeKapsoConnection step: ${stepError.message}`);
   }
-  return display;
 }
 
 /**
@@ -133,22 +183,23 @@ export async function completeKapsoConnection(agent: Agent, phoneNumberId: strin
  * that dropped later is handled by the health check, not re-saved as connected. Returns true when it finished one.
  */
 export async function syncKapsoConnection(agent: Agent): Promise<boolean> {
-  if (!kapsoEnabled() || kapsoConfigProblem()) return false;
+  if (!kapsoEnabled() || kapsoConfigProblem() !== null) return false;
   try {
     const { data: conn, error } = await createAdminClient()
-      .from("whatsapp_connections")
-      .select("kapso_customer_id, status")
-      .eq("agent_id", agent.id)
+      .from('whatsapp_connections')
+      .select('kapso_customer_id, status')
+      .eq('agent_id', agent.id)
       .single();
-    if (error) throw new Error(error.message);
-    if (!conn.kapso_customer_id || conn.status !== "pending") return false;
+    if (error !== null) throw new Error(error.message);
+    const customerId = conn.kapso_customer_id;
+    if (customerId === null || customerId === '' || conn.status !== 'pending') return false;
 
-    const [number] = await listCustomerNumbers(conn.kapso_customer_id);
-    if (!number) return false;
+    const [number] = await listCustomerNumbers(customerId);
+    if (number === undefined) return false;
     await completeKapsoConnection(agent, number.phone_number_id);
     return true;
   } catch (error) {
-    console.error("syncKapsoConnection", error);
+    logger.error('kapso_sync_connection_failed', { agentId: agent.id, error });
     return false;
   }
 }

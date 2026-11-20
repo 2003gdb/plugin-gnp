@@ -2,37 +2,46 @@
 // Accepts both link styles:
 //  - ?token_hash=...&type=email  (custom email template; works when the email is opened on another device)
 //  - ?code=...                   (default template, PKCE; only works in the browser that signed up)
-import type { EmailOtpType } from "@supabase/supabase-js";
-import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { z } from 'zod';
+import { createClient } from '@/lib/supabase/server';
+import { logger } from '@/platform/logger';
 
-const OTP_TYPES: EmailOtpType[] = ["signup", "email", "invite", "magiclink", "recovery", "email_change"];
+const OtpType = z.enum(['signup', 'email', 'invite', 'magiclink', 'recovery', 'email_change']);
 
-export async function GET(request: NextRequest) {
-  const { searchParams } = request.nextUrl;
-  const tokenHash = searchParams.get("token_hash");
-  const type = searchParams.get("type") as EmailOtpType | null;
-  const code = searchParams.get("code");
-  // Only same-site paths, so the link cannot bounce agents to another website.
-  const nextParam = searchParams.get("next") ?? "/bienvenida";
-  const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/bienvenida";
+/** Signs the agent in from the link's params. Returns the error, or null when it worked. */
+async function signInFromLink(searchParams: URLSearchParams): Promise<Error | null> {
+  const tokenHash = searchParams.get('token_hash');
+  const type = OtpType.safeParse(searchParams.get('type'));
+  const code = searchParams.get('code');
 
   const supabase = await createClient();
-  let error: unknown = null;
-  if (tokenHash && type && OTP_TYPES.includes(type)) {
-    ({ error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash }));
-  } else if (code) {
-    ({ error } = await supabase.auth.exchangeCodeForSession(code));
-  } else {
-    error = new Error("link sin token");
+  if (tokenHash !== null && tokenHash !== '' && type.success) {
+    const { error } = await supabase.auth.verifyOtp({ type: type.data, token_hash: tokenHash });
+    return error;
   }
+  if (code !== null && code !== '') {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    return error;
+  }
+  return new Error('link sin token');
+}
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  const { searchParams } = request.nextUrl;
+  // Only same-site paths, so the link cannot bounce agents to another website.
+  const nextParam = searchParams.get('next') ?? '/bienvenida';
+  const next = nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/bienvenida';
+
+  const error = await signInFromLink(searchParams);
 
   const url = request.nextUrl.clone();
-  url.search = "";
-  if (error) {
-    console.error("auth/confirm", error);
-    url.pathname = "/entrar";
-    url.searchParams.set("aviso", "link");
+  url.search = '';
+  if (error !== null) {
+    logger.error('auth_confirm_failed', { error });
+    url.pathname = '/entrar';
+    url.searchParams.set('aviso', 'link');
   } else {
     url.pathname = next;
   }

@@ -1,10 +1,10 @@
-import { createBrowserClient } from "@supabase/ssr";
-import type { Database } from "@/types/database";
+import { createBrowserClient } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { publicConfig } from '@/platform/config/public';
+import type { Database } from '@/types/database';
 
 /** Supabase client for Client Components. Acts as the signed in agent (RLS applies). */
-export function createClient() {
-  return createBrowserClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-  );
+export function createClient(): SupabaseClient<Database> {
+  const { supabaseUrl, supabasePublishableKey } = publicConfig();
+  return createBrowserClient<Database>(supabaseUrl, supabasePublishableKey);
 }

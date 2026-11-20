@@ -6,6 +6,8 @@ description: plugin-gnp's source of truth for what the app is for and how it sho
 # plugin-gnp: product goal
 
 The source of truth for **what** plugin-gnp should be. Code, docs and plans follow it. It never follows them.
+From 2026-11-12 to 2026-11-19 this file lived in Erick's repository (`insurance-agent-platform`), where the
+portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that repository.
 
 ## Rules for using this file
 1. Read it before every task; judge plans, changes and tests against it.
@@ -13,7 +15,7 @@ The source of truth for **what** plugin-gnp should be. Code, docs and plans foll
 3. Only the owner's words change it: date + short quote + section.
 4. Never from assumptions, code, docs or other agents. If something seems missing, ask.
 5. Conflicts: replace the entry, keep both dates, tell the owner.
-6. Product intent only. Technical choices live in the decision log (`docs/DECISIONS.md`).
+6. Product intent only. Technical choices live in the decision log (`docs/portal/README.md`).
 7. Session-only instructions do not go here.
 
 ## North star (ideal application)
@@ -33,17 +35,28 @@ The source of truth for **what** plugin-gnp should be. Code, docs and plans foll
 - (2026-11-09) Login: ideally Google or a code by email; "por hoy" email and password.
 - (2026-11-09) No third party portals for the agent: "ningún portal de 360 Dialog". Steps on Meta's side should stay inside our app where possible ("si se puede en nuestra app mejor, que no entre a business.facebook.com").
 - (2026-11-11) Sharing old chats when connecting (Meta's "Share all chats / Don't share chats"): "Agent decides". The portal explains both and recommends neither.
+- (2026-11-17) The onboarding asks the agent about themselves and gives them their own web page: "lets create a great onboarding with a series of steps. where we say lets us know about you, we'll make you your own webpage".
+- (2026-11-17) Order of the questions: "description-> email (specify that is for public use) -> city they work on". For the description, help with the question "What do you want to transmit to your customers?" and examples. For the city, show "the top results at the top as they type" with "as few clicks as possibles".
+- (2026-11-17) Tone: "always approach the onboarding as if it was for their public benefit, dont mention is for meta verification".
+- (2026-11-17) At the end: "Congratutalte them when finishing and tell them their website is getting built while they continue with following steps".
 
 ### WhatsApp number
 - (2026-11-09) Each agent uses their own number: "que cada agente nos pase su numero". Either the agent or the owner's company can buy it ("ambas funcionan").
 - (2026-11-09) A second number kept apart from the personal one: "para que cada agente tenga separado el bot de su numero personal".
 - (2026-11-09) Customers must see the agent: "tienen que ver al agente de seguros, no a nuestra empresa".
-- (2026-11-09) Coexistence first: "We should prioritize coexistance" (the bot and the agent's WhatsApp Business app share the number).
-- (2026-11-12) César: "la idea con cesar es que tenga coexistencia con un nuevo numero que compro".
+- (2026-11-17) No coexistence: "we don't need their coexistence anymore since it proved to have problems". The number is used only by the bot.
+- Replaced (2026-11-09): Coexistence first: "We should prioritize coexistance" (the bot and the agent's WhatsApp Business app share the number).
+- Replaced (2026-11-12): César: "la idea con cesar es que tenga coexistencia con un nuevo numero que compro".
+- (2026-11-17) Ideally we buy the number: "if we could just buy the number for the agent so that they don't need to buy the number themselves, that would also be easier for them".
+- (2026-11-17) Each agent keeps their own Meta business account ("Path B"), and the portal makes their website: "Lets go with PATH B and lets make it so that when onboarded we create a website fr them in our domain". The page is "Public and indexed".
 
 ### Bot
-- (2026-11-09) Follows the question and rules spec "Carlos_WhatsApp_Auto_Preguntas_y_Reglas_v2_Condicionados.xlsx" (from the owner).
-- (2026-11-09) The bot only answers customers who write first; no templates needed for now.
+- (2026-11-12) Follows the conversation spec in `spec/` (draft v3 in markdown). Owner approved the change on 2026-11-12, after Erick's review of PR #49.
+- Replaced (2026-11-09): follows "Carlos_WhatsApp_Auto_Preguntas_y_Reglas_v2_Condicionados.xlsx" (from the owner).
+- (2026-11-09) The bot only answers customers who write first.
+- (2026-11-18) Answering is enough to start, even without Meta's business verification: "sin ella podriamos responder, lo cual es lo unico que necesitamos para empezar".
+- (2026-11-12) Approved WhatsApp templates are needed for anything sent outside the 24-hour window (`P-22`). Owner approved the change on 2026-11-12, after Erick's review of PR #49.
+- Replaced (2026-11-09): "no templates needed for now".
 - (2026-11-09) "construir la app y despues conectar el numero y poder probar todo antes de tenerla corriendo en whatsapp".
 
 ### Web portal (CRM)
@@ -71,4 +84,6 @@ The source of truth for **what** plugin-gnp should be. Code, docs and plans foll
 - 2026-11-09: owner set the new direction: WhatsApp bot for many agents through a self service portal with a CRM, César first, each agent's own number, customers see the agent, minimal onboarding for non technical users.
 - 2026-11-09: owner set coexistence as the priority way to connect numbers.
 - 2026-11-11: owner left the "share old chats" choice to each agent; bot resume and repeat-customer rules wait for the teammate's chatbot.
-- 2026-11-12: owner set César's number: coexistence on a new number.
+- 2026-11-12: owner approved two replacements from Erick's review of PR #49: the spec source is `spec/` (v3 markdown), and templates are needed outside the 24-hour window.
+- 2026-11-17: owner dropped coexistence for a number used only by the bot, chose each agent's own Meta account with a web page the portal creates on our domain, and described the profile onboarding (description, public email, city). The "share old chats" entry of 2026-11-11 only applied to coexistence.
+- 2026-11-18: owner said that answering customers is enough to start, without business verification.

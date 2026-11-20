@@ -1,0 +1,49 @@
+import { describe, expect, it, vi } from 'vitest';
+
+// server.ts imports 'server-only', which throws outside a React Server Component build.
+vi.mock('server-only', () => ({}));
+
+const { parsePublic } = await import('./public.ts');
+const { parseServer } = await import('./server.ts');
+
+describe('parsePublic', () => {
+  it('accepts a URL and a key', () => {
+    expect(
+      parsePublic({ supabaseUrl: 'http://127.0.0.1:55321', supabasePublishableKey: 'pk' }),
+    ).toEqual({ supabaseUrl: 'http://127.0.0.1:55321', supabasePublishableKey: 'pk' });
+  });
+
+  it('names what is missing', () => {
+    expect(() =>
+      parsePublic({ supabaseUrl: undefined, supabasePublishableKey: undefined }),
+    ).toThrow(/supabaseUrl, supabasePublishableKey/);
+  });
+});
+
+describe('parseServer', () => {
+  const base = {
+    SUPABASE_SECRET_KEY: 'sk',
+    APP_URL: undefined,
+    KAPSO_API_KEY: undefined,
+    KAPSO_WEBHOOK_SECRET: undefined,
+  };
+
+  it('defaults APP_URL to localhost and leaves Kapso off', () => {
+    expect(parseServer(base)).toEqual({
+      supabaseSecretKey: 'sk',
+      appUrl: 'http://localhost:3000',
+      kapsoApiKey: undefined,
+      kapsoWebhookSecret: undefined,
+    });
+  });
+
+  it('treats an empty Kapso key as not configured', () => {
+    expect(parseServer({ ...base, KAPSO_API_KEY: '' }).kapsoApiKey).toBeUndefined();
+  });
+
+  it('fails without the secret key', () => {
+    expect(() => parseServer({ ...base, SUPABASE_SECRET_KEY: undefined })).toThrow(
+      /supabaseSecretKey/,
+    );
+  });
+});

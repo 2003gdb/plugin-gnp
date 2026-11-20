@@ -1,24 +1,26 @@
-"use client";
+'use client';
 
 // Agent reply. Sending pauses the assistant for this client.
-import { useRef, type FormEvent } from "react";
-import { sendAgentMessage } from "@/app/actions/crm";
-import { Button, ErrorText } from "@/components/ui";
-import { useAction } from "./use-action";
+import { useRef } from 'react';
+import type { JSX, SubmitEvent } from 'react';
+import { sendAgentMessage } from '@/app/actions/crm';
+import { Button, ErrorText } from '@/components/ui';
+import { useAction } from './use-action';
 
-export function ReplyBox({ contactId }: { contactId: string }) {
+export function ReplyBox({ contactId }: { contactId: string }): JSX.Element {
   const { run, pending, error } = useAction();
   const formRef = useRef<HTMLFormElement>(null);
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault();
-    const text = String(new FormData(event.currentTarget).get("text") ?? "");
-    if (!text.trim()) return;
+    const value = new FormData(event.currentTarget).get('text');
+    const text = typeof value === 'string' ? value : '';
+    if (text.trim() === '') return;
     run(
       () => sendAgentMessage(contactId, text),
       (result) => {
         // Clear the box once the message is saved, even if WhatsApp did not take it.
-        if (result.ok || "stored" in result) formRef.current?.reset();
+        if (result.ok || 'stored' in result) formRef.current?.reset();
       },
     );
   }
@@ -38,7 +40,7 @@ export function ReplyBox({ contactId }: { contactId: string }) {
       </label>
       <ErrorText>{error}</ErrorText>
       <Button type="submit" disabled={pending}>
-        {pending ? "Enviando..." : "Enviar"}
+        {pending ? 'Enviando...' : 'Enviar'}
       </Button>
     </form>
   );

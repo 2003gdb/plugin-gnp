@@ -1,0 +1,100 @@
+# Portal de los agentes (`web/`)
+
+> El portal vivió del 2026-11-12 al 2026-11-19 en `apps/web` del repositorio de Erick
+> (`insurance-agent-platform`, rama `feat/web-portal`) y volvió a este repositorio el 2026-11-19. Estos
+> documentos se escribieron allá; las menciones a ADR, `P-xx`, `spec/`, `apps/server` y `packages/` son de
+> ese repositorio. El objetivo de producto del portal, con las palabras de su dueño, está en
+> [`.claude/skills/product-goal/SKILL.md`](../../.claude/skills/product-goal/SKILL.md).
+
+| Archivo | Contiene |
+|---|---|
+| Este README | Qué hace el portal, cómo circula un mensaje y su registro de decisiones |
+| [`kapso.md`](kapso.md) | Cómo se conecta el WhatsApp de cada agente con Kapso, las llamadas a su API y lo que falta probar |
+| [`connection-attempts.md`](connection-attempts.md) | Qué pasó en cada intento real de conectar un número: 2 intentos, 0 conexiones |
+| [`connection-options.md`](connection-options.md) | Caminos posibles para conectar WhatsApp, comparados. Ninguno elegido |
+| [`../AGENT-ONBOARDING.md`](../AGENT-ONBOARDING.md) | Agentes sin empresa en Meta, sitio web ni app de WhatsApp Business (la conexión fallida de César, 2026-11-12) |
+
+Mapa de fallas con cada problema conocido y su arreglo: https://claude.ai/artifact/YFY8rCgsdX7YYNZN2GRZkk
+(privado, cuenta del dueño).
+
+## Qué hace
+
+- **Alta del agente** con correo y contraseña (Supabase Auth), y un onboarding de cinco pasos: tres
+  pantallas de perfil (qué quiere transmitir a sus clientes, correo público y ciudad), conectar WhatsApp
+  y probar el bot.
+- **Página pública de cada agente** en `/agente/<slug>`, creada con ese perfil: nombre, ciudad, su
+  texto, correo público y, con un número conectado, un botón de WhatsApp. Es el sitio web que el agente
+  pega en el alta de Meta.
+- **Conexión de WhatsApp** con Kapso y un número dedicado: el número es solo del asistente y el agente
+  responde desde el portal (decisión del dueño del 2026-11-17; antes, coexistencia). Sin `KAPSO_API_KEY`
+  el portal corre en modo de prueba y finge la conexión.
+- **CRM**: clientes por etapa, la conversación de cada uno, responder desde el portal, editar los datos
+  y pausar el bot. El bot se pausa solo cuando el agente contesta.
+- **`/probar`**: un chat para probar el bot sin WhatsApp, con el mismo pipeline que WhatsApp.
+- **Varios agentes** desde el principio: cada uno con su número y sus datos, separados por RLS.
+
+No tiene todavía: importar Excel, LLM, Realtime, bandeja de avisos ni registro de propuestas.
+
+## Cómo circula un mensaje hoy
+
+```
+Cliente escribe en WhatsApp
+  -> Kapso  POST /api/kapso/webhook   (firma HMAC SHA-256 en X-Webhook-Signature)
+  -> handleInbound (src/lib/inbox)    descarta duplicados, guarda contacto y mensaje
+  -> bot de prueba (src/lib/bot)      SimpleBot: nombre, auto, año y código postal
+  -> Kapso  envía la respuesta        desde el número del agente
+El agente escribe desde la app o el portal
+  -> el bot se pausa para ese cliente
+```
+
+Esto es provisional. La propuesta del 2026-11-11 es que el webhook de Kapso lo reciba `apps/server`, con
+el motor de `packages/engine`, la cola y el outbox de los ADR 0005 y 0006; el portal se queda con la
+conexión del número y con las lecturas y acciones del contrato con el portal
+(`docs/01-architecture/portal-integration/README.md` de ese repositorio). Mientras tanto el webhook usa la clave
+secreta de Supabase (`src/lib/supabase/admin.ts`) y siempre filtra por agente.
+
+## Base de datos
+
+Supabase, esquema `public`, migraciones en `web/supabase/migrations/` (Supabase CLI). Cuatro tablas,
+todas con RLS por `agent_id = auth.uid()`:
+
+| Tabla | Para qué |
+|---|---|
+| `agents` | Un agente por usuario de Supabase Auth: nombre, paso del onboarding, bot encendido y su página pública (`slug`, `description`, `public_email`, `city`) |
+| `whatsapp_connections` | El número de cada agente: proveedor, estado, `phone_number_id` (enruta el webhook) |
+| `contacts` | Clientes del CRM: etapa, datos que recogió el bot, bot pausado |
+| `messages` | Historial: quién lo mandó, texto, id del proveedor para descartar duplicados, estado del envío |
+
+Un visitante sin sesión lee la página de un agente solo por la función `public.agent_page(p_slug)`, que
+devuelve los campos públicos y nada más. Ninguna tabla tiene política para `anon`.
+
+## Registro de decisiones
+
+Decisiones técnicas del portal: las que se tomaron en `plugin-gnp`, antes del traslado, y las
+posteriores. «Dueño» es Carlos.
+
+| Fecha | Decisión | Por qué | Quién |
+|---|---|---|---|
+| 2026-11-05 | Portal web en Next.js | El dueño lo pidió | Dueño |
+| 2026-11-09 | App nueva desde cero; el CRM con SQLite, la extensión y los ejemplos se borraron | El producto pasó a ser un portal para un bot de WhatsApp | Dueño |
+| 2026-11-09 | Supabase para base y login, Vercel para hosting | El dueño los configura | Dueño |
+| 2026-11-09 | Login con correo y contraseña hoy; Google y código por correo después | «por hoy» correo y contraseña | Dueño |
+| 2026-11-09 | WhatsApp con Kapso (Solution Partner de Meta) y coexistencia | El agente sigue usando la app en el mismo número; no hace falta ser Tech Provider para empezar; Kapso puede pagar a Meta | Dueño |
+| 2026-11-09 | El bot de prueba vive en el portal (`src/lib/bot`) detrás de la interfaz `BotEngine` | Se cambia por el bot real tocando un archivo | Dueño |
+| 2026-11-09 | Un solo pipeline (`handleInbound`) para el chat de prueba y el webhook de Kapso | Lo que se prueba en el portal es lo que corre en WhatsApp | Claude |
+| 2026-11-09 | Modo de prueba cuando `KAPSO_API_KEY` está vacía | Todo el flujo se puede probar antes de conectar Kapso | Claude |
+| 2026-11-09 | RLS en cada tabla; los webhooks usan la clave secreta y siempre filtran por agente | Muchos agentes comparten una base | Claude |
+| 2026-11-09 | `cacheComponents` apagado | Casi todas las páginas leen la cookie de sesión | Claude |
+| 2026-11-09 | Supabase local en los puertos 553xx | Los 543xx los usa otro proyecto local | Claude |
+| 2026-11-11 | El paso del bot se guarda con un bloqueo optimista (`contacts.bot_version`) y se deshace si su respuesta no salió | Dos mensajes seguidos no deben pisarse; una respuesta fallida no debe adelantar al bot | Claude |
+| 2026-11-11 | Un envío fallido queda en la conversación como `messages.status = 'failed'`, con el motivo en español | El webhook responde a Kapso antes de enviar, así que un fallo no se vería | Claude |
+| 2026-11-11 | Fotos, audios y stickers se guardan como notas y no llegan al bot; `history_sync` y reacciones se ignoran | El texto de un archivo se guardaba como respuesta; los chats viejos importados no se deben contestar | Claude |
+| 2026-11-11 | Salud del número por el webhook de proyecto de Kapso y una consulta en vivo en Ajustes | Los números con coexistencia se caen (14 días sin abrir la app, teléfono nuevo) | Claude |
+| 2026-11-12 | Traslado a `apps/web` del monorepo de Erick, bajo sus estándares de código | ADR 0011 del repositorio de Erick (`insurance-agent-platform`), propuesta | Dueño; decide Erick |
+| 2026-11-12 | El alta del número usa `meta_billing_mode: "customer_managed"`: cada agente paga a Meta. Reemplaza «Kapso puede pagar a Meta» del 2026-11-09 | Con `partner_managed` el número queda atado a la línea de crédito de Kapso y salir de Kapso exige una WABA nueva (ADR 0009 del repositorio de Erick (`insurance-agent-platform`)). Ningún número real se había conectado | Erick, en la revisión del PR #49 |
+| 2026-11-17 | Cada agente conserva su propio portfolio de Meta y conecta un número dedicado. Reemplaza la coexistencia del 2026-11-09 | La conexión real del 2026-11-12 falló en la ventana de Meta: el portfolio nuevo quedó restringido hasta verificar la empresa, y la coexistencia no intervino. Kapso recomienda el número dedicado para producción. Meter los números de todos los agentes en un portfolio nuestro se descartó: admite 2 números sin verificar y 20 verificado, y comparte límite y sanciones (Meta, `phone-numbers` y `messaging-limits`, leídos el 2026-11-17). Adelanta `P-24` | Dueño |
+| 2026-11-17 | El portal crea una página pública por agente en `/agente/<slug>`, durante el onboarding | El alta de Meta pide un sitio web del negocio, y sin él la cuenta no puede enviar hasta verificarse (Meta, «Website field optional», actualizada el 2026-05-21). La mayoría de los agentes no tiene sitio web. No está comprobado que Meta acepte una página generada | Dueño |
+| 2026-11-17 | La página del agente es pública e indexable | El dueño quiere que le sirva al agente ante sus clientes. Contradice «sin contenido público indexable» del perfil del proyecto (`CLAUDE.md` de ese repositorio) y el alcance; pendiente de que Erick lo acepte o lo cambie | Dueño; decide Erick |
+| 2026-11-17 | La página se lee por la función `public.agent_page`, con `security definer`, y no con una política para `anon` ni con la clave secreta | `agents` guarda el correo de acceso y el paso del onboarding; la función expone solo los campos públicos | Claude |
+| 2026-11-18 | El portal en producción pasó a una segunda cuenta de Kapso (`KAPSO_API_KEY`), en plan Free | Probar una conexión con portfolio nuevo y número de Kapso de punta a punta; cada cuenta Free da un solo número. El número de la primera cuenta dejó de responder ([`kapso.md`](kapso.md), [`connection-attempts.md`](connection-attempts.md)) | Dueño |
+| 2026-11-19 | El portal vuelve a `2003gdb/plugin-gnp` (`web/`) y Vercel lo despliega desde este repositorio. Reemplaza el traslado del 2026-11-12 | Tener una versión estable del portal en el repositorio del dueño, con despliegue automático | Dueño |

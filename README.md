@@ -32,7 +32,7 @@ Without `KAPSO_API_KEY` the app runs in test mode: "Conectar WhatsApp" fakes the
 - `web/src/app` pages: `(auth)` login and sign up, `(onboarding)/bienvenida`, `(app)` CRM, settings, test chat; `api/` simulator and Kapso webhook.
 - `web/src/lib/inbox` message pipeline. `web/src/lib/bot` the bot (swap in `bot/index.ts`). `web/src/lib/whatsapp` channels and Kapso.
 - `web/supabase/migrations` database schema. After changing it: `npm run db:reset` then `npm run db:types`.
-- `docs/KAPSO.md` what is left to connect real WhatsApp. `docs/DECISIONS.md` technical decisions.
+- `docs/portal/` what the portal does, its decision log and the Kapso connection (in Spanish).
 
 ## Checks
 ```bash

@@ -1,32 +1,50 @@
-import { test } from "node:test";
-import assert from "node:assert/strict";
-import { describeSendError, parseErrorBody, SEND_ERRORS } from "./send-errors.ts";
+import { describe, expect, it } from 'vitest';
+import { describeSendError, parseErrorBody, SEND_ERRORS } from './send-errors.ts';
 
-test("reads both Kapso error shapes", () => {
-  assert.deepEqual(parseErrorBody('{"error":"Cannot send non-template messages outside the 24-hour window.","next_steps":"x"}'), {
-    code: undefined,
-    detail: "Cannot send non-template messages outside the 24-hour window.",
+describe('parseErrorBody', () => {
+  it('reads both Kapso error shapes', () => {
+    expect(
+      parseErrorBody(
+        '{"error":"Cannot send non-template messages outside the 24-hour window.","next_steps":"x"}',
+      ),
+    ).toStrictEqual({
+      code: undefined,
+      detail: 'Cannot send non-template messages outside the 24-hour window.',
+    });
+    expect(parseErrorBody('{"error":"Saldo","code":"service_credits_exhausted"}')).toStrictEqual({
+      code: 'service_credits_exhausted',
+      detail: 'Saldo',
+    });
+    expect(
+      parseErrorBody('{"error":{"message":"Re-engagement","type":"MessageError","code":131047}}'),
+    ).toStrictEqual({
+      code: 131047,
+      detail: 'Re-engagement',
+    });
+    expect(parseErrorBody('<html>bad gateway</html>')).toStrictEqual({
+      detail: '<html>bad gateway</html>',
+    });
   });
-  assert.deepEqual(parseErrorBody('{"error":"Saldo","code":"service_credits_exhausted"}'), {
-    code: "service_credits_exhausted",
-    detail: "Saldo",
-  });
-  assert.deepEqual(parseErrorBody('{"error":{"message":"Re-engagement","type":"MessageError","code":131047}}'), {
-    code: 131047,
-    detail: "Re-engagement",
-  });
-  assert.deepEqual(parseErrorBody("<html>bad gateway</html>"), { detail: "<html>bad gateway</html>" });
 });
 
-test("maps failures to plain Spanish", () => {
-  assert.equal(describeSendError({ status: 422, code: 131047 }), SEND_ERRORS.window);
-  assert.equal(describeSendError({ status: 422, detail: "Cannot send non-template messages outside the 24-hour window." }), SEND_ERRORS.window);
-  assert.equal(describeSendError({ status: 402, code: "service_credits_exhausted" }), SEND_ERRORS.credits);
-  assert.equal(describeSendError({ status: 429 }), SEND_ERRORS.rate);
-  assert.equal(describeSendError({ code: "131056" }), SEND_ERRORS.rate);
-  assert.equal(describeSendError({ code: 131026 }), SEND_ERRORS.recipient);
-  assert.equal(describeSendError({ status: 0, code: "timeout" }), SEND_ERRORS.timeout);
-  assert.equal(describeSendError(new Error(SEND_ERRORS.notConnected)), SEND_ERRORS.notConnected);
-  assert.equal(describeSendError({ status: 500 }), SEND_ERRORS.other);
-  assert.equal(describeSendError("boom"), SEND_ERRORS.other);
+describe('describeSendError', () => {
+  it('maps failures to plain Spanish', () => {
+    expect(describeSendError({ status: 422, code: 131047 })).toBe(SEND_ERRORS.window);
+    expect(
+      describeSendError({
+        status: 422,
+        detail: 'Cannot send non-template messages outside the 24-hour window.',
+      }),
+    ).toBe(SEND_ERRORS.window);
+    expect(describeSendError({ status: 402, code: 'service_credits_exhausted' })).toBe(
+      SEND_ERRORS.credits,
+    );
+    expect(describeSendError({ status: 429 })).toBe(SEND_ERRORS.rate);
+    expect(describeSendError({ code: '131056' })).toBe(SEND_ERRORS.rate);
+    expect(describeSendError({ code: 131026 })).toBe(SEND_ERRORS.recipient);
+    expect(describeSendError({ status: 0, code: 'timeout' })).toBe(SEND_ERRORS.timeout);
+    expect(describeSendError(new Error(SEND_ERRORS.notConnected))).toBe(SEND_ERRORS.notConnected);
+    expect(describeSendError({ status: 500 })).toBe(SEND_ERRORS.other);
+    expect(describeSendError('boom')).toBe(SEND_ERRORS.other);
+  });
 });

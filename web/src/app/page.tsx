@@ -1,9 +1,10 @@
-import { redirect } from "next/navigation";
-import { getCurrentAgent } from "@/lib/auth";
-import { LinkButton, Narrow } from "@/components/ui";
+import { redirect } from 'next/navigation';
+import type { JSX } from 'react';
+import { getCurrentAgent } from '@/lib/auth';
+import { LinkButton, Narrow } from '@/components/ui';
 
-export default async function Home() {
-  if (await getCurrentAgent()) redirect("/clientes");
+export default async function Home(): Promise<JSX.Element> {
+  if ((await getCurrentAgent()) !== null) redirect('/clientes');
 
   return (
     <Narrow>
