@@ -6,8 +6,8 @@ dos primeros intentos reales terminaron en «verifica tu empresa». Se pidió el
 segundo. El tercero y el cuarto, ese mismo día, sí conectaron. El quinto y el sexto, el 2026-11-19, conectaron y
 quedaron restringidos.
 
-**Resultado hasta hoy: 6 intentos, 2 conexiones que funcionan. Las dos son de Carlos. Las otras tres
-personas quedaron restringidas.**
+**Resultado hasta hoy: 7 intentos, 2 conexiones que funcionan. Las dos son de Carlos. Otras tres
+personas quedaron restringidas y a una cuarta Meta no le dejó crear el portfolio.**
 
 ```
 portal ──► Kapso (setup link) ──► ventana de Meta ──► negocio ──► sitio web ──► número ──► ¿puede enviar?
@@ -172,6 +172,31 @@ ninguna historia, y no representa a un agente con una cuenta personal de años.
 
 No se anotó: en qué cuenta de Kapso quedó el número, ni si se probó enviar un mensaje. Cuando se miró, el portal
 todavía lo tenía como pendiente.
+
+## Intento 7: Javier, 2026-11-20
+
+Otra persona, esta vez con una cuenta de Facebook que sí usa. No llegó a conectar, por un motivo
+distinto a los anteriores.
+
+| | |
+|---|---|
+| Método | Número dedicado de Kapso |
+| Cuenta de Meta | La de Javier, con uso previo |
+| Dónde se detuvo | En la pantalla de datos del negocio, al crear el portfolio |
+| Resultado | Meta no le deja crear portfolios |
+
+El texto:
+
+> You're no longer allowed to use Meta technologies to advertise. You can't run ads, manage advertising
+> assets, or create new ad accounts or business portfolios. (#1404163)
+
+Es una restricción de publicidad sobre su cuenta personal de Facebook, anterior a esta prueba. No es
+el «verifica tu negocio» de los otros intentos: ni siquiera llegó al número. No se sabe por qué la
+tiene.
+
+Para la pregunta que se quería responder (¿pasa una persona con Facebook de uso normal?), este intento
+no cuenta. Sí muestra otro freno posible para un agente: una cuenta de Facebook con restricción de
+anuncios no puede crear el portfolio.
 
 ## Qué cambió entre los intentos y qué no
 
