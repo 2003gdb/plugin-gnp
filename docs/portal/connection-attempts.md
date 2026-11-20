@@ -154,7 +154,7 @@ Prueba hecha para separar lo que dejó abierto el intento 5: otra persona, que n
 | | |
 |---|---|
 | Método | Número dedicado de Kapso. Rodrigo creó su página en el portal (`/agente/rodrigo-zepeda`) y pulsó «Conectar WhatsApp» |
-| Cuenta de Meta | La de Rodrigo |
+| Cuenta de Meta | La de Rodrigo. **Su cuenta de Facebook era nueva: la creó para esta prueba** |
 | Número | De EE. UU., de Kapso |
 | Resultado | Meta desactivó la cuenta y pide verificar el negocio |
 
@@ -166,8 +166,11 @@ El texto, en «Primeros pasos con WhatsApp Business» del Administrador de Whats
 con el botón «Ir a la tarea de verificación del negocio». La misma pantalla dice, sobre el número:
 «Ponte en contacto con Kapso para resolver el problema de conexión del número de teléfono».
 
-No se anotó: si Rodrigo había intentado antes conectar WhatsApp Business, cómo es su cuenta de Facebook,
-en qué cuenta de Kapso quedó el número, ni si se probó enviar un mensaje. Cuando se miró, el portal
+Como su Facebook era nuevo, no había intentado antes conectar WhatsApp Business. Eso descarta una
+restricción anterior, pero deja otra explicación: una cuenta de Facebook recién creada no tiene
+ninguna historia, y no representa a un agente con una cuenta personal de años.
+
+No se anotó: en qué cuenta de Kapso quedó el número, ni si se probó enviar un mensaje. Cuando se miró, el portal
 todavía lo tenía como pendiente.
 
 ## Qué cambió entre los intentos y qué no
@@ -195,10 +198,12 @@ mismo tipo de portfolio, de número y de sitio web. El intento 6 (no está en la
 una tercera persona.
 
 Con seis intentos: a César, Erick y Rodrigo Meta les pide verificar; a Carlos no. La restricción
-anterior de Erick ya no alcanza como explicación, porque a Rodrigo le pasó lo mismo (falta confirmar
-que nunca lo había intentado). Lo que queda es que la cuenta de Carlos es la excepción: administra tres
-portfolios y una app publicada. Qué parte de esa historia cuenta no se sabe. Meta no publica cuándo
-exige la verificación.
+anterior de Erick ya no alcanza como explicación: Rodrigo nunca lo había intentado y le pasó lo mismo.
+Pero su Facebook era de ese mismo día, así que su caso tampoco dice qué pasa con una cuenta personal
+normal. Lo que queda es que la cuenta de Carlos es la excepción: administra tres portfolios y una app
+publicada. Qué parte de esa historia cuenta no se sabe. Meta no publica cuándo exige la verificación.
+
+No está anotado de cuándo son las cuentas de Facebook de César y de Erick ni cuánto las usan.
 
 ## Qué dice la documentación, leída el 2026-11-18
 
@@ -235,7 +240,9 @@ ninguna de estas páginas.
   registradas.
 - Qué tiene la cuenta de Facebook de Carlos que Meta deja pasar, y si otra cuenta con historia parecida
   también pasaría.
-- Si Rodrigo había intentado antes conectar WhatsApp Business.
+- Si pasa una persona con una cuenta de Facebook personal de años y uso normal, sin portfolios ni
+  anuncios, que nunca lo haya intentado. Rodrigo no sirve para saberlo: su cuenta era nueva.
+- De cuándo son las cuentas de Facebook de César y de Erick.
 - Si los portfolios de los intentos 3 y 4 siguen sin restricción pasados unos días. El número del
   intento 4 apareció en Kapso como «Payment issue» al día siguiente; no se ha vuelto a probar si envía.
 - Qué pide «Iniciar verificación» a una persona sin empresa.

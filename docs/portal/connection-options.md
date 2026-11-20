@@ -15,6 +15,7 @@ repetir la prueba con un agente real antes de darla por buena.
 nuevo y número de Kapso. La opción 1 funciona para Carlos y no para Erick; lo que cambia es la persona
 que crea la cuenta de Meta. Eso vuelve a poner sobre la mesa la opción 3. El mismo día pasó lo mismo con
 una tercera persona, Rodrigo (intento 6): tres personas restringidas, y solo la cuenta de Carlos pasa.
+La cuenta de Facebook de Rodrigo era nueva, creada para la prueba.
 
 ```
                          ¿quién es dueño de la cuenta de Meta?
