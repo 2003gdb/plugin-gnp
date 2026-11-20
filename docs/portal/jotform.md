@@ -49,6 +49,28 @@ Responde `{ "reply": "..." }`. `reply` va vacío si el bot está pausado o apaga
 - La clave vive en un archivo privado (`~/.jotform_key`) y de ahí se subió a Vercel. Pegarla desde el
   portapapeles falló tres veces: al copiar el comando de prueba, el portapapeles dejaba de tener la clave.
 
+## Prueba por WhatsApp: Meta inhabilitó la cuenta (2026-11-20)
+
+La herramienta se configuró en el agente de prueba y el botón «Test your API request» de Jotform recibió
+la respuesta del bot. La prueba real no llegó a ocurrir:
+
+| Hora (PST) | Qué pasó |
+|---|---|
+| 12:44 | Un «Hola» al número del agente. Entregado; contestó la IA de Jotform |
+| 13:18 | Prueba desde el botón de Jotform. El portal respondió bien |
+| 13:20 | Otro «Hola» por WhatsApp. Un solo check durante más de 5 minutos; no llegó a Jotform ni al portal |
+| 13:26 | El Administrador de WhatsApp muestra la cuenta inhabilitada |
+
+El texto de Meta:
+
+> Cuenta inhabilitada. Esta cuenta se ha desactivado porque no cumple la Política de comercio de WhatsApp
+> Business. Si crees que hemos cometido un error, puedes solicitar una revisión.
+
+Es otro motivo, distinto de «verifica tu negocio», y es la primera vez que Meta frena una cuenta creada
+con el Facebook de Carlos. La cuenta se había conectado ese mismo día y solo había enviado 2 mensajes.
+Jotform la seguía mostrando «Successfully Connected». No se sabe qué parte de la política aplicó Meta.
+
+## Por qué Jotform y no solo Kapso
 ## Por qué Jotform y no solo Kapso
 
 Dicho por el dueño el 2026-11-20, sin que lo viéramos en pantalla: Jotform también conecta el número
