@@ -61,3 +61,5 @@ With `KAPSO_API_KEY` empty the portal stays in test mode (fake connection, in-po
 - Whether Kapso sends `history_sync` messages as `whatsapp.message.received` (we ignore them either way).
 
 Failure map with every known problem and fix: https://claude.ai/artifact/YFY8rCgsdX7YYNZN2GRZkk (private, owner's account).
+
+Agents with no Meta business, website or WhatsApp Business app (César's failed connection, 2026-11-12): [AGENT-ONBOARDING.md](AGENT-ONBOARDING.md).
