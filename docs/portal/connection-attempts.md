@@ -3,9 +3,10 @@
 Qué pasó cada vez que una persona real intentó conectar un número de WhatsApp desde el portal. Existe
 porque la documentación de Meta y de Kapso dice que se puede conectar sin verificar la empresa, y los
 dos primeros intentos reales terminaron en «verifica tu empresa». Se pidió el 2026-11-18, tras el
-segundo. El tercero y el cuarto, ese mismo día, sí conectaron.
+segundo. El tercero y el cuarto, ese mismo día, sí conectaron. El quinto, el 2026-11-19, conectó y quedó
+restringido.
 
-**Resultado hasta hoy: 4 intentos, 2 conexiones.**
+**Resultado hasta hoy: 5 intentos, 2 conexiones que funcionan. Las dos son de Carlos.**
 
 ```
 portal ──► Kapso (setup link) ──► ventana de Meta ──► negocio ──► sitio web ──► número ──► ¿puede enviar?
@@ -13,6 +14,7 @@ César   ✅        ✅                    ✅              ✅        (sin siti
 Erick   ✅        ✅                    ✅              ✅            ✅          ✅ tras 1 error  ❌ verifica tu empresa
 Carlos  (panel de Kapso)                ✅          ya existía    el del negocio  ✅ de Kapso    ✅ el bot respondió
 Carlos  (panel de Kapso)                ✅            nuevo           ✅          ✅ de Kapso    ✅ el bot respondió
+Erick   ✅        ✅                    ✅            nuevo           ✅          ✅ de Kapso    ❌ verifica tu empresa
 ```
 
 En los dos primeros el portal y Kapso respondieron bien. Lo que falló pasó dentro de la ventana de Meta,
@@ -104,29 +106,72 @@ Es una foto del mismo día: Meta puede restringir una cuenta después de revisar
 Al cambiar el portal de cuenta, el número del intento 3 dejó de responder: sigue conectado en Meta y
 en la primera cuenta de Kapso, pero el portal ya no tiene su clave.
 
+## Intento 5: Erick, número de Kapso, 2026-11-19
+
+Prueba hecha para separar lo que quedaba: mismo camino que el intento 4, con otra persona.
+
+| | |
+|---|---|
+| Método | Número dedicado, **desde el portal**. El enlace ya pide a Kapso un número (`provision_phone_number`, PR #99 del repositorio de Erick) |
+| Cuenta de Kapso | Una tercera, en plan Free. El número gratis sí se dio por un enlace del portal |
+| Cuenta de Meta | Portfolio nuevo, «Erick Morales Seguros1», creado dentro de la ventana |
+| Número | De EE. UU., de Kapso, ya verificado |
+| Resultado | Conectado en el portal. Meta restringió la cuenta: el bot recibe y no puede responder |
+
+Lo que pasó, en orden:
+
+1. El portal guardó el número como conectado cuando Erick volvió a `/bienvenida`. Es la primera conexión
+   iniciada desde el portal.
+2. Un «Hola» desde un WhatsApp personal llegó al portal. La respuesta del bot quedó como fallida, igual
+   que otra respuesta 30 segundos antes. El portal solo guarda «No se pudo enviar»; los registros de
+   Vercel no traen el motivo.
+3. En Meta, «Estado de la cuenta: Restringida. Tu cuenta se ha restringido».
+
+El texto exacto, en el detalle de la cuenta (Inicio de ayuda para empresas):
+
+> Before you can begin messaging, you will need to verify your business.
+>
+> Restrictions. Duración: Permanente
+> - You can't start conversations with customers
+> - You can't respond to messages from customers
+> - You can't have phone numbers added to it
+
+Y a la derecha: «Antes de poder empezar a enviar mensajes, tendrás que verificar tu negocio», con el
+botón «Iniciar verificación». La restricción está sobre la cuenta de mensajes «Default project - Kapso».
+
+Es la primera vez que se guarda el texto. Coincide con los errores del intento 1 (`2655121`, restringida;
+`2388386`, no puede agregar números).
+
+Las recomendaciones de seguridad que muestra el portfolio (dominios de confianza, passkeys) no son la
+restricción.
+
 ## Qué cambió entre los intentos y qué no
 
-| | César | Erick | Carlos, intento 3 | Carlos, intento 4 |
-|---|---|---|---|---|
-| Resultado | Bloqueado | Bloqueado | Conectado | Conectado |
-| Portfolio de Meta | Nuevo | Nuevo | Ya existía, con un número en uso | Nuevo |
-| Portfolio verificado | No | No | No (rechazado) | No |
-| Sitio web | Ninguno | Página `/agente/<slug>` | Dominio propio del portfolio | Página `/agente/<slug>` |
-| Número | SIM propia | EE. UU., eSIM de Tello | EE. UU., de Kapso, ya verificado | EE. UU., de Kapso, ya verificado |
-| Coexistencia | Sí | No (dedicado) | No (dedicado) | No (dedicado) |
-| Persona sin empresa registrada | Sí | Sí | Sí | Sí |
-| Cuenta de Facebook de quien conecta | No se sabe | No se sabe | Administra tres portfolios y una app publicada | La misma |
+| | César | Erick, intento 2 | Carlos, intento 3 | Carlos, intento 4 | Erick, intento 5 |
+|---|---|---|---|---|---|
+| Resultado | Bloqueado | Bloqueado | Conectado | Conectado | Conecta, restringido |
+| Portfolio de Meta | Nuevo | Nuevo | Ya existía, con un número en uso | Nuevo | Nuevo |
+| Portfolio verificado | No | No | No (rechazado) | No | No |
+| Sitio web | Ninguno | Página `/agente/<slug>` | Dominio propio del portfolio | Página `/agente/<slug>` | Página `/agente/<slug>` |
+| Número | SIM propia | EE. UU., eSIM de Tello | EE. UU., de Kapso, ya verificado | EE. UU., de Kapso, ya verificado | EE. UU., de Kapso, ya verificado |
+| Coexistencia | Sí | No (dedicado) | No (dedicado) | No (dedicado) | No (dedicado) |
+| Persona sin empresa registrada | Sí | Sí | Sí | Sí | Sí |
+| Cuenta de Facebook de quien conecta | No se sabe | No se sabe | Administra tres portfolios y una app publicada | La misma | La de Erick, que ya tenía un portfolio restringido (intento 2) |
 
-Lo que descartan los cuatro juntos:
+Lo que descartan los cinco juntos:
 
-- La verificación no es requisito: los dos portfolios que conectaron tampoco están verificados.
+- La verificación no es requisito para todos: los dos portfolios de Carlos funcionan sin ella.
 - Un portfolio con historia no es requisito: el intento 4 conectó con uno recién creado.
-- Un dominio propio no es requisito: el intento 4 usó la página del agente, como Erick.
-- Un número de EE. UU. no basta por sí solo: el de Erick lo era.
+- Un dominio propio no es requisito: el intento 4 usó la página del agente.
+- **El número de Kapso no basta:** el intento 5 lo usó y Meta restringió la cuenta.
 
-Lo que no separan: entre Erick y el intento 4 quedan dos diferencias, el número de Kapso ya verificado
-y la persona que conecta. La cuenta de Facebook de Carlos tiene historia y no se sabe si Meta la toma
-en cuenta. Meta no publica cuándo exige la verificación.
+Entre el intento 4 y el 5 cambia una sola cosa: la persona que entra a la ventana de Meta. Mismo camino,
+mismo tipo de portfolio, de número y de sitio web.
+
+Lo que no separan: qué tiene distinto la persona. Erick ya tenía un portfolio restringido desde el
+intento 2, y Kapso avisa de que cambiar de número no evita una restricción «on the same business». La
+cuenta de Facebook de Carlos administra tres portfolios y una app publicada. Cualquiera de las dos cosas
+explica el resultado. Meta no publica cuándo exige la verificación.
 
 ## Qué dice la documentación, leída el 2026-11-18
 
@@ -161,17 +206,21 @@ ninguna de estas páginas.
 - Qué dispara el bloqueo en una cuenta nueva.
 - Si una persona sin empresa registrada puede pasarlo: Kapso dice que Meta solo verifica empresas
   registradas.
-- Si lo que libró a los intentos 3 y 4 fue el número de Kapso o la cuenta de Facebook de Carlos.
-- Si los portfolios de los intentos 3 y 4 siguen sin restricción pasados unos días.
+- Si Meta restringió a Erick por su restricción anterior o porque su cuenta de Facebook no tiene
+  historia. Lo separa una persona que nunca lo haya intentado.
+- Si los portfolios de los intentos 3 y 4 siguen sin restricción pasados unos días. El número del
+  intento 4 apareció en Kapso como «Payment issue» al día siguiente; no se ha vuelto a probar si envía.
+- Qué pide «Iniciar verificación» a una persona sin empresa.
 - Quién puede pedir un número 555 de Meta y si la ventana de Kapso lo ofrece.
 - El texto y el código exactos del bloqueo de Erick, y en qué pantalla salió.
 
 ## Para el próximo intento
 
-- Repetir con Erick o César: un portfolio nuevo y un número de Kapso. Si conecta, la diferencia era el
-  número; si Meta pide verificar, era la persona. El plan Free de Kapso permite un número por cuenta y
-  las dos cuentas ya lo usaron: hace falta plan de pago, o que la persona use su propia cuenta de Kapso
-  (prueba a Meta, no al portal).
+- Una persona que nunca lo haya intentado: portfolio nuevo y número de Kapso, desde el portal.
+- Que Carlos termine la ventana de Meta por un agente: el agente genera el enlace en el portal y Carlos
+  lo abre con su Facebook. Prueba si basta con que la cuenta la cree alguien a quien Meta deja pasar
+  ([`connection-options.md`](connection-options.md), opción 3).
+- Las tres cuentas Free de Kapso ya usaron su número: hace falta plan de pago o borrar un número.
 - Guardar captura de cada pantalla y de cada error, con su código.
 - Comprobar antes que el número no tiene cuenta de WhatsApp, aunque la línea sea nueva: buscarlo desde
   otro celular.

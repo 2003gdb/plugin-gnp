@@ -11,6 +11,10 @@ personas de un grupo de tecnología en CDMX y lo que dice la documentación, le�
 la empresa. Las otras opciones se escribieron antes de esas pruebas, cuando la 1 estaba bloqueada. Falta
 repetir la prueba con un agente real antes de darla por buena.
 
+**Cambio del 2026-11-19:** se repitió con Erick (intento 5) y Meta restringió su cuenta, con portfolio
+nuevo y número de Kapso. La opción 1 funciona para Carlos y no para Erick; lo que cambia es la persona
+que crea la cuenta de Meta. Eso vuelve a poner sobre la mesa la opción 3.
+
 ```
                          ¿quién es dueño de la cuenta de Meta?
                     ┌──────────────────┴──────────────────┐
@@ -28,7 +32,7 @@ repetir la prueba con un agente real antes de darla por buena.
 
 | Opción | ¿Quita el bloqueo? | Tiempo | Riesgo principal |
 |---|---|---|---|
-| 1. Como hoy | Con número propio, no (2 de 2 bloqueados). Con número de Kapso, sí (2 de 2 conectados, los dos de Carlos) | Ya está hecho | Que a un agente real Meta sí le pida verificar; una restricción tardía |
+| 1. Como hoy | Con número propio, no (2 de 2 bloqueados). Con número de Kapso: sí para Carlos (2 de 2), no para Erick (1 de 1 restringido) | Ya está hecho | No sabemos a qué agentes deja pasar Meta |
 | 2. Tech Provider | No se sabe. La documentación no lo dice | «Algunas semanas» según el grupo; Meta no da plazo | Hacer el trámite y que el agente siga bloqueado |
 | 3. Números bajo nuestra empresa | Sí para el agente: ya no crea cuenta de Meta | Verificar nuestra empresa, y subir el tope de números | No está comprobado que Meta lo permita; todos comparten la misma cuenta |
 | 4. Alianza con Meta | No por sí sola | Largo; pide volumen que no tenemos | No aplica todavía |
@@ -58,15 +62,16 @@ Lo que se vio:
 
 Lo que falta:
 
-- **Repetirlo con un agente real.** La cuenta de Facebook de Carlos administra tres portfolios y una app
-  publicada. No se sabe si Meta mira eso.
+- **Se repitió con Erick el 2026-11-19 y Meta lo restringió**: «Before you can begin messaging, you will
+  need to verify your business», sin poder iniciar ni responder. Falta saber si fue por su restricción
+  anterior o porque su cuenta de Facebook no tiene la historia de la de Carlos.
 - Volver a mirar los dos portfolios pasados unos días, por si Meta los restringe después de revisarlos.
 - El cliente ve un número de EE. UU. (+1). No se ha preguntado a ningún agente si le sirve.
 - Costo: el plan Free de Kapso permite un número. Pro son 25 USD al mes con 3 números y 10 USD por cada
   uno más ([`kapso.md`](kapso.md)). Un número mexicano comprado por Kapso exige un complemento de 400 USD
   al mes.
-- El portal todavía pide al agente su propio número: falta mandar `provision_phone_number` en el enlace
-  de conexión.
+- El portal ya pide el número a Kapso (`provision_phone_number`, PR #99 del repositorio de Erick). El número gratis del plan
+  Free sí se dio por un enlace del portal.
 
 ## 2. Ser Tech Provider
 
@@ -128,6 +133,19 @@ Los 4,000 del grupo no están comprobados, pero encajan con que 20 no es el tech
     afecta a todos.
   - Nosotros pagamos los mensajes y somos responsables ante Meta.
   - Contradice lo decidido el 2026-11-17 (cada agente con su propia cuenta).
+
+### Versión chica, sin verificar nada: Carlos crea la cuenta de cada agente
+
+Idea del 2026-11-19, sin probar. La ventana de Meta liga el número a quien entra con su Facebook, no a
+quien generó el enlace. El agente pulsa «Conectar WhatsApp» en el portal y le manda el enlace a Carlos;
+Carlos lo abre con su Facebook, crea el portfolio y la cuenta de WhatsApp con el nombre del agente, y
+elige el número de Kapso. El agente abre `/bienvenida` y el portal encuentra el número. No pide cambios
+de código.
+
+- A favor: los dos intentos en que Carlos creó la cuenta funcionaron, uno con portfolio nuevo.
+- En contra: Carlos queda como dueño de todas las cuentas y, si Meta restringe su Facebook, se caen
+  todas. No se sabe cuántos portfolios deja crear Meta por persona. Sigue sin encontrarse una página de
+  Meta que diga si se permite. Dos conexiones no son una regla.
 
 ## 4. Alianza con Meta y certificaciones
 
@@ -248,7 +266,8 @@ Lo que encontré:
 
 Primero, lo que decide si la opción 1 basta:
 
-- ¿Conecta un agente real (Erick o César) con portfolio nuevo y número de Kapso?
+- ¿Conecta una persona que nunca lo haya intentado, con portfolio nuevo y número de Kapso? Erick no
+  conectó (intento 5), pero ya tenía una restricción anterior.
 - ¿Siguen sin restricción los dos portfolios de Carlos pasados unos días?
 
 Si la respuesta es sí, las preguntas de abajo dejan de ser urgentes.

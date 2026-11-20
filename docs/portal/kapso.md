@@ -5,7 +5,7 @@ Cómo conecta el portal el WhatsApp de cada agente con Kapso. Los datos salen de
 la coexistencia (visto en el panel).
 
 Desde el 2026-11-18 el portal en producción usa otra cuenta de Kapso, también en plan Free, con el
-proyecto «Default project». Se cambió para probar una conexión con portfolio nuevo; el porqué y los
+proyecto «Default project»; el 2026-11-19 pasó a una tercera, para la prueba de Erick. Se cambió para probar una conexión con portfolio nuevo; el porqué y los
 pasos están en [Cambiar el portal de cuenta de Kapso](#cambiar-el-portal-de-cuenta-de-kapso).
 
 Soporte de Kapso: por WhatsApp, en el enlace «Support» de docs.kapso.ai. Ventas: «Talk to sales» en
@@ -28,11 +28,12 @@ describe cómo lo usa el portal hoy, mientras su pipeline recibe el webhook.
   tras 30 días sin mensajes de producción. De pago: Pro a 25 USD al mes con 3 números, y 10 USD cada uno
   más (kapso.com/pricing, 2026-11-09). Que Kapso compre números de otro país, México incluido, exige el
   complemento «Custom telephony», de 400 USD al mes, y una cuenta propia de Twilio o Telnyx.
-  **Es la única opción que ha conectado** (2026-11-18, dos veces, desde el panel de Kapso): llega ya
-  verificado, sin SMS. El número gratis se da una sola vez por usuario; si se borra, no vuelve, y el
+  **Es la única opción que ha conectado**: llega ya verificado, sin SMS. Funcionó dos veces para Carlos
+  (2026-11-18); a Erick, Meta le restringió la cuenta igual (2026-11-19). El número gratis se da una sola vez por usuario; si se borra, no vuelve, y el
   siguiente puede pedir depósito ([Instant setup](https://docs.kapso.ai/docs/platform/phone-numbers/instant-setup)).
-  El plan Free admite un número (el panel muestra «1 / 1 phone numbers»). Desde el portal haría falta mandar
-  `provision_phone_number: true` en el setup link; no se ha probado.
+  El plan Free admite un número (el panel muestra «1 / 1 phone numbers»). El portal manda
+  `provision_phone_number: true` en el setup link (PR #99 del repositorio de Erick); probado el 2026-11-19, y el número gratis
+  sí se dio por ese enlace.
 - **Sandbox (solo pruebas).** Un número compartido de Kapso, ya en el proyecto. Se le escribe desde un
   WhatsApp personal registrado; sin plantillas; las respuestas gastan créditos de Kapso.
 
@@ -123,7 +124,7 @@ number does not bypass Meta requirements».
 | Una cuenta personal de Facebook | Solo el agente. Con ella entra a la ventana de Meta y crea su portfolio |
 | Un número sin WhatsApp | Una SIM nueva, del agente o comprada por nosotros |
 | Un sitio web del negocio | Su página `/agente/<slug>`. Si marca «mi negocio no tiene sitio web», la cuenta no puede enviar hasta verificar la empresa (Meta, «Website field optional») |
-| Verificar la empresa | La documentación dice que no hace falta para empezar. Meta la exigió en los dos intentos con número propio y no la pidió en los dos con número de Kapso ([`connection-attempts.md`](connection-attempts.md)). Meta solo verifica empresas registradas |
+| Verificar la empresa | La documentación dice que no hace falta para empezar. Meta la exigió en los dos intentos con número propio y a Erick con número de Kapso; no la pidió en los dos de Carlos ([`connection-attempts.md`](connection-attempts.md)). Meta solo verifica empresas registradas |
 | Un método de pago en Meta | Solo para escribir primero. Sin él, el panel de Meta dice «Solo tus clientes podrán iniciar conversaciones»: el cliente escribe y el bot responde (visto el 2026-11-18) |
 
 ## Llamadas a la API (`src/lib/whatsapp/kapso-api.ts`, cabecera `X-API-Key`)
@@ -146,11 +147,11 @@ number does not bypass Meta requirements».
 
 ## Falta comprobar con un número real
 
-- Una conexión completa **iniciada desde el portal**. Las dos que funcionan (2026-11-18) se iniciaron
-  en el panel de Kapso con su número de EE. UU.; el portal recibe y contesta bien por ellas. Los dos
-  intentos desde el portal, con número propio, acabaron en «verifica tu empresa»
-  ([`connection-attempts.md`](connection-attempts.md)).
-- Una conexión de un agente real con número de Kapso: las dos que funcionan son de Carlos.
+- Una conexión iniciada desde el portal **que pueda enviar**. La de Erick (2026-11-19) se inició en el
+  portal y conectó, pero Meta restringió su cuenta y el bot no responde. Las dos que funcionan son de
+  Carlos y se iniciaron en el panel de Kapso ([`connection-attempts.md`](connection-attempts.md)).
+- Cuando Meta restringe la cuenta, el portal muestra el número como conectado y guarda cada respuesta
+  como «No se pudo enviar», sin el motivo. Falta mostrarle al agente que su cuenta está restringida.
 - Números de México: ¿`message.from` llega como `52` + 10 dígitos o `521` + 10? Si llega `521`, se
   normaliza en `parseKapsoEvent`.
 - Las respuestas después de 24 horas sin mensaje del cliente fallan: hace falta una plantilla aprobada
