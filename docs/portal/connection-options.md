@@ -136,6 +136,40 @@ Los 4,000 del grupo no están comprobados, pero encajan con que 20 no es el tech
   - Nosotros pagamos los mensajes y somos responsables ante Meta.
   - Contradice lo decidido el 2026-11-17 (cada agente con su propia cuenta).
 
+### Cómo se pasa de 2 a 20 números (leído el 2026-11-20)
+
+Meta da tres caminos; basta uno ([Scale your account][scale]):
+
+| Camino | Qué pide | Tiempo |
+|---|---|---|
+| Verificación de Meta | Documentos de la empresa | 10 minutos a 14 días hábiles |
+| Verificación por el partner | Un Solution Partner Select o Premier manda los documentos por nosotros. No pide sitio web en la ventana de conexión ([Partner-led][plbv]) | Minutos; hasta 24 horas |
+| Mensajes de calidad | 1,000 conversaciones en 30 días seguidos. Sin documentos | 30 días |
+
+Los documentos son los mismos en los dos primeros: acta constitutiva, registro o licencia del negocio,
+constancia fiscal emitida por el gobierno o estado de cuenta bancario del negocio. No sabemos si Kapso
+tiene el nivel Select o Premier.
+
+Más de 20: sigue sin respuesta oficial. En el foro de Meta, un proveedor preguntó cómo registrar 1,000
+números, uno por vendedor, en un portfolio verificado; lleva 6 meses sin respuesta ([foro][forum-1000]).
+Otro hilo: a un desarrollador sin empresa le rechazaron la verificación con su estado de cuenta personal
+([foro][forum-tp]).
+
+Los 4,000 números del grupo pueden ser de dos formas, y no sabemos cuál:
+
+```
+A) un portfolio suyo ── 4,000 números           (Meta les subió el tope)
+B) su app ── 4,000 portfolios de clientes ── 1 número cada uno   (Tech Provider)
+```
+
+En B cada cliente pasa por la ventana de Meta con su propia cuenta: es lo que les falló a Erick, César y
+Rodrigo. Solo A nos quita ese paso.
+
+### Decisión del 2026-11-20: el número de César en el portfolio de Carlos
+
+Carlos: «Vamos a usar el numero de Cesar con mi portafolio». Es la versión chica de abajo. Un portfolio
+sin verificar admite 2 números.
+
 ### Versión chica, sin verificar nada: Carlos crea la cuenta de cada agente
 
 Idea del 2026-11-19, sin probar. La ventana de Meta liga el número a quien entra con su Facebook, no a
@@ -301,6 +335,10 @@ Leídas el 2026-11-18.
 [evo]: https://docs.evolutionfoundation.com.br/es/evolution-api
 [muse]: https://about.fb.com/news/2026/09/introducing-muse-personal-ai-agent/
 [omago]: https://www.omago.ai/blog/meta-whatsapp-ai-chatbot-policy-2026-what-changed
+[scale]: https://www.facebook.com/business/help/595597942906808
+[plbv]: https://www.facebook.com/business/help/995114135706133
+[forum-1000]: https://developers.facebook.com/community/threads/1420153059835641/
+[forum-tp]: https://developers.facebook.com/community/threads/2179585512974874/
 [verify-docs]: https://www.facebook.com/business/help/159334372093366
 [wati-555]: https://support.wati.io/en/articles/11463159-getting-a-free-whatsapp-business-phone-number-from-meta
 [zernio]: https://zernio.com/whatsapp
