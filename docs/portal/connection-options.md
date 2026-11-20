@@ -13,7 +13,8 @@ repetir la prueba con un agente real antes de darla por buena.
 
 **Cambio del 2026-11-19:** se repitió con Erick (intento 5) y Meta restringió su cuenta, con portfolio
 nuevo y número de Kapso. La opción 1 funciona para Carlos y no para Erick; lo que cambia es la persona
-que crea la cuenta de Meta. Eso vuelve a poner sobre la mesa la opción 3.
+que crea la cuenta de Meta. Eso vuelve a poner sobre la mesa la opción 3. El mismo día pasó lo mismo con
+una tercera persona, Rodrigo (intento 6): tres personas restringidas, y solo la cuenta de Carlos pasa.
 
 ```
                          ¿quién es dueño de la cuenta de Meta?
@@ -32,7 +33,7 @@ que crea la cuenta de Meta. Eso vuelve a poner sobre la mesa la opción 3.
 
 | Opción | ¿Quita el bloqueo? | Tiempo | Riesgo principal |
 |---|---|---|---|
-| 1. Como hoy | Con número propio, no (2 de 2 bloqueados). Con número de Kapso: sí para Carlos (2 de 2), no para Erick (1 de 1 restringido) | Ya está hecho | No sabemos a qué agentes deja pasar Meta |
+| 1. Como hoy | Con número propio, no (2 de 2 bloqueados). Con número de Kapso: sí para Carlos (2 de 2), no para Erick ni Rodrigo (2 de 2 restringidos) | Ya está hecho | No sabemos a qué agentes deja pasar Meta |
 | 2. Tech Provider | No se sabe. La documentación no lo dice | «Algunas semanas» según el grupo; Meta no da plazo | Hacer el trámite y que el agente siga bloqueado |
 | 3. Números bajo nuestra empresa | Sí para el agente: ya no crea cuenta de Meta | Verificar nuestra empresa, y subir el tope de números | No está comprobado que Meta lo permita; todos comparten la misma cuenta |
 | 4. Alianza con Meta | No por sí sola | Largo; pide volumen que no tenemos | No aplica todavía |
@@ -266,8 +267,8 @@ Lo que encontré:
 
 Primero, lo que decide si la opción 1 basta:
 
-- ¿Conecta una persona que nunca lo haya intentado, con portfolio nuevo y número de Kapso? Erick no
-  conectó (intento 5), pero ya tenía una restricción anterior.
+- ¿Funciona que Carlos cree la cuenta de Meta de un agente? Es la versión chica de la opción 3 y no se
+  ha probado para un tercero. Rodrigo, una tercera persona, quedó restringido igual que Erick (intento 6).
 - ¿Siguen sin restricción los dos portfolios de Carlos pasados unos días?
 
 Si la respuesta es sí, las preguntas de abajo dejan de ser urgentes.
