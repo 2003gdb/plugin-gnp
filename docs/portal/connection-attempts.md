@@ -194,6 +194,9 @@ Es una restricción de publicidad sobre su cuenta personal de Facebook, anterior
 el «verifica tu negocio» de los otros intentos: ni siquiera llegó al número. No se sabe por qué la
 tiene.
 
+Se intentó ver el motivo y no se pudo: `facebook.com/accountquality` no le cargó, aunque el resto de
+Facebook sí, y tampoco se encontró por los menús de ayuda. El motivo quedó sin saberse.
+
 Para la pregunta que se quería responder (¿pasa una persona con Facebook de uso normal?), este intento
 no cuenta. Sí muestra otro freno posible para un agente: una cuenta de Facebook con restricción de
 anuncios no puede crear el portfolio.
