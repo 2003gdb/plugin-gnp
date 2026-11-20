@@ -10,6 +10,8 @@ export const supabaseSecretKey = (): string => serverConfig().supabaseSecretKey;
 export const appUrl = (): string => serverConfig().appUrl;
 export const kapsoApiKey = (): string | undefined => serverConfig().kapsoApiKey;
 export const kapsoWebhookSecret = (): string | undefined => serverConfig().kapsoWebhookSecret;
+/** Unset = the Jotform bridge (/api/jotform/message) is off. */
+export const jotformApiKey = (): string | undefined => serverConfig().jotformApiKey;
 
 /** Without a Kapso key the app runs in test mode: WhatsApp connection is simulated. */
 export const kapsoEnabled = (): boolean => kapsoApiKey() !== undefined;

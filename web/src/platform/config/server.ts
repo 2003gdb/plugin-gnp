@@ -15,6 +15,7 @@ const serverSchema = z.object({
   appUrl: z.url(),
   kapsoApiKey: optional,
   kapsoWebhookSecret: optional,
+  jotformApiKey: optional,
 });
 
 export type ServerConfig = PublicConfig & z.infer<typeof serverSchema>;
@@ -24,6 +25,7 @@ export type ServerEnv = Readonly<{
   APP_URL: string | undefined;
   KAPSO_API_KEY: string | undefined;
   KAPSO_WEBHOOK_SECRET: string | undefined;
+  JOTFORM_API_KEY: string | undefined;
 }>;
 
 let cached: ServerConfig | undefined;
@@ -36,6 +38,7 @@ export function serverConfig(): ServerConfig {
       APP_URL: process.env['APP_URL'],
       KAPSO_API_KEY: process.env['KAPSO_API_KEY'],
       KAPSO_WEBHOOK_SECRET: process.env['KAPSO_WEBHOOK_SECRET'],
+      JOTFORM_API_KEY: process.env['JOTFORM_API_KEY'],
     }),
   };
   return cached;
@@ -48,6 +51,7 @@ export function parseServer(env: ServerEnv): z.infer<typeof serverSchema> {
     appUrl: env.APP_URL ?? 'http://localhost:3000',
     kapsoApiKey: env.KAPSO_API_KEY,
     kapsoWebhookSecret: env.KAPSO_WEBHOOK_SECRET,
+    jotformApiKey: env.JOTFORM_API_KEY,
   });
   if (!result.success) {
     const fields = result.error.issues.map((issue) => issue.path.join('.')).join(', ');

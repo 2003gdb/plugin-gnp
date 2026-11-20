@@ -10,6 +10,7 @@
 |---|---|
 | Este README | Qué hace el portal, cómo circula un mensaje y su registro de decisiones |
 | [`kapso.md`](kapso.md) | Cómo se conecta el WhatsApp de cada agente con Kapso, las llamadas a su API y lo que falta probar |
+| [`jotform.md`](jotform.md) | Prueba: un agente de Jotform tiene el número de WhatsApp y el bot del portal contesta a través de él |
 | [`connection-attempts.md`](connection-attempts.md) | Qué pasó en cada intento real de conectar un número: 2 intentos, 0 conexiones |
 | [`connection-options.md`](connection-options.md) | Caminos posibles para conectar WhatsApp, comparados. Ninguno elegido |
 | [`../AGENT-ONBOARDING.md`](../AGENT-ONBOARDING.md) | Agentes sin empresa en Meta, sitio web ni app de WhatsApp Business (la conexión fallida de César, 2026-11-12) |
@@ -99,3 +100,4 @@ posteriores. «Dueño» es Carlos.
 | 2026-11-18 | El portal en producción pasó a una segunda cuenta de Kapso (`KAPSO_API_KEY`), en plan Free | Probar una conexión con portfolio nuevo y número de Kapso de punta a punta; cada cuenta Free da un solo número. El número de la primera cuenta dejó de responder ([`kapso.md`](kapso.md), [`connection-attempts.md`](connection-attempts.md)) | Dueño |
 | 2026-11-19 | El portal vuelve a `2003gdb/plugin-gnp` (`web/`) y Vercel lo despliega desde este repositorio. Reemplaza el traslado del 2026-11-12 | Tener una versión estable del portal en el repositorio del dueño, con despliegue automático | Dueño |
 | 2026-11-19 | El enlace de conexión pide a Kapso un número de EE. UU. (`provision_phone_number`), y el portal pasó a una tercera cuenta de Kapso en plan Free | Las dos conexiones que funcionaban usaron un número de Kapso; la tercera cuenta dio otro número gratis para probar con Erick. Meta restringió su cuenta igual ([`connection-attempts.md`](connection-attempts.md), intento 5) | Dueño |
+| 2026-11-20 | Puente con Jotform: `/api/jotform/message` recibe cada mensaje de un agente de Jotform y devuelve la respuesta del bot | Probar el bot con clientes reales mientras ningún agente puede conectar su número por Meta ([`jotform.md`](jotform.md)) | Dueño |

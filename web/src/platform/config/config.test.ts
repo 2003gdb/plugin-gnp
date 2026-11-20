@@ -26,6 +26,7 @@ describe('parseServer', () => {
     APP_URL: undefined,
     KAPSO_API_KEY: undefined,
     KAPSO_WEBHOOK_SECRET: undefined,
+    JOTFORM_API_KEY: undefined,
   };
 
   it('defaults APP_URL to localhost and leaves Kapso off', () => {
@@ -34,6 +35,7 @@ describe('parseServer', () => {
       appUrl: 'http://localhost:3000',
       kapsoApiKey: undefined,
       kapsoWebhookSecret: undefined,
+      jotformApiKey: undefined,
     });
   });
 
