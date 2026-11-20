@@ -66,20 +66,35 @@ El texto de Meta:
 > Cuenta inhabilitada. Esta cuenta se ha desactivado porque no cumple la Política de comercio de WhatsApp
 > Business. Si crees que hemos cometido un error, puedes solicitar una revisión.
 
-Es otro motivo, distinto de «verifica tu negocio», y es la primera vez que Meta frena una cuenta creada
-con el Facebook de Carlos. La cuenta se había conectado ese mismo día y solo había enviado 2 mensajes.
-Jotform la seguía mostrando «Successfully Connected». No se sabe qué parte de la política aplicó Meta.
+Y en el detalle de la cuenta (Inicio de ayuda para empresas):
+
+> Desactivamos Erick Morales aseguradora y sus cuentas de WhatsApp Business porque una actividad no
+> cumple la Condiciones del servicio de WhatsApp Business: incumplimiento de las Condiciones de uso
+> aceptable.
+
+Duración «Permanente»: no puede recibir, responder ni iniciar mensajes, ni agregar números. Meta ofrece
+«Solicitar revisión».
+
+La cuenta era de **Erick**, no de Carlos: la creó con su Facebook, en un portfolio nuevo llamado «Erick
+Morales aseguradora», con su página del portal como sitio web. Es el número que se creía que había
+funcionado en Jotform. Funcionó unas horas y envió 2 mensajes.
+
+Es un motivo distinto y más grave que «verifica tu negocio»: Meta desactivó el negocio entero. No dice
+qué actividad incumple. Era el tercer portfolio que Erick creaba en cuatro días, después de dos
+restringidos; que eso lo haya disparado es una hipótesis. Jotform seguía mostrando el número como
+«Successfully Connected».
 
 ## Por qué Jotform y no solo Kapso
 ## Por qué Jotform y no solo Kapso
 
-Dicho por el dueño el 2026-11-20, sin que lo viéramos en pantalla: Jotform también conecta el número
-con la ventana de Meta (Embedded Signup). Carlos conectó así el número del agente de prueba. **Erick
-conectó en Jotform y funcionó; con Kapso su cuenta había quedado restringida** (intentos 2 y 5 de
-[`connection-attempts.md`](connection-attempts.md)).
+Jotform también conecta el número con la ventana de Meta (Embedded Signup). Erick conectó así el número
+del agente de prueba y funcionó al principio, cuando con Kapso su cuenta había quedado restringida al
+momento (intentos 2 y 5 de [`connection-attempts.md`](connection-attempts.md)). Por eso se construyó el
+puente.
 
-Si se confirma, la misma persona pasa con un proveedor y no con el otro. No se sabe por qué. Falta
-anotar con qué portfolio y qué número conectó Erick en Jotform, y si su bot pudo responder.
+No duró: Meta desactivó esa cuenta el mismo día (sección anterior). Con Jotform la cuenta de Erick
+tardó más en caer que con Kapso, y cayó con una sanción más fuerte. No hay todavía ninguna cuenta de
+alguien que no sea Carlos que siga funcionando, con ningún proveedor.
 
 ## Sin comprobar
 

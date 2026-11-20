@@ -203,10 +203,13 @@ anuncios no puede crear el portfolio.
 
 ## Fuera de Kapso: Jotform, 2026-11-20
 
-No es un intento desde el portal, pero cambia la lectura de los anteriores. Lo contó el dueño; no se vio
-en pantalla. Erick conectó un número en Jotform, que también usa la ventana de Meta, y funcionó. Con
-Kapso, la cuenta de Erick había quedado restringida dos veces. Detalle y lo que falta confirmar en
-[`jotform.md`](jotform.md).
+No es un intento desde el portal. Erick conectó un número en Jotform, que también usa la ventana de
+Meta, con un tercer portfolio nuevo («Erick Morales aseguradora»). Funcionó unas horas y envió 2
+mensajes. El mismo día Meta desactivó el negocio entero por «incumplimiento de las Condiciones de uso
+aceptable», con duración permanente. Texto completo en [`jotform.md`](jotform.md).
+
+Con esto, las tres cuentas de Meta que creó Erick están frenadas: dos restringidas (Kapso) y una
+desactivada (Jotform).
 
 ## Qué cambió entre los intentos y qué no
 
