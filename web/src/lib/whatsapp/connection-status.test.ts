@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { connectionReasonText, parseKapsoProjectEvent, toE164 } from './connection-status.ts';
+import {
+  canStartConnection,
+  connectionReasonText,
+  parseKapsoProjectEvent,
+  toE164,
+} from './connection-status.ts';
+
+describe('canStartConnection', () => {
+  it('hides the connect buttons while the number works', () => {
+    expect(canStartConnection('connected')).toBe(false);
+  });
+
+  it.each([['pending'], ['disconnected'], [null], [undefined]])(
+    'offers them when the status is %s',
+    (status) => {
+      expect(canStartConnection(status)).toBe(true);
+    },
+  );
+});
 
 describe('parseKapsoProjectEvent', () => {
   it("disconnected event carries Meta's reason", () => {

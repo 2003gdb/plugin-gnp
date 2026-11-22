@@ -93,6 +93,15 @@ export function connectionReasonText(reason: string | null | undefined): string 
   return REASONS.get(reason) ?? null;
 }
 
+/**
+ * "Conectar" and "Reconectar" show only while the agent has no working number. Both send the agent to
+ * Meta's window, and an agent whose number we connected for them (2026-11-21, César) must not start a
+ * second connection with their own Facebook.
+ */
+export function canStartConnection(status: string | null | undefined): boolean {
+  return status !== 'connected';
+}
+
 /** E.164 for Kapso's reconnect link ("+52 55 1234 5678" -> "+525512345678"), or null if it is not a phone number. */
 export function toE164(display: string | null | undefined): string | null {
   const digits = (display ?? '').replace(/\D/g, '');

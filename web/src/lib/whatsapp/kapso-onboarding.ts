@@ -167,30 +167,38 @@ async function saveConnection(
     })
     .eq('agent_id', agent.id);
   if (saveError !== null) throw new Error(`completeKapsoConnection save: ${saveError.message}`);
+  await leaveConnectStep(db, agent);
+}
 
-  if (agent.onboarding_step === 1) {
-    const { error: stepError } = await db
-      .from('agents')
-      .update({ onboarding_step: 2 })
-      .eq('id', agent.id);
-    if (stepError !== null) throw new Error(`completeKapsoConnection step: ${stepError.message}`);
-  }
+/** Onboarding moves on to "Pruébalo" once the agent has a number. */
+async function leaveConnectStep(db: Db, agent: Agent): Promise<void> {
+  if (agent.onboarding_step !== 1) return;
+  const { error } = await db.from('agents').update({ onboarding_step: 2 }).eq('id', agent.id);
+  if (error !== null) throw new Error(`leaveConnectStep: ${error.message}`);
 }
 
 /**
  * Finishes a first connection the portal never heard about: the agent completed Kapso's page but did not
  * come back (tab closed, phone browser, session expired). Only for numbers never connected here; a number
- * that dropped later is handled by the health check, not re-saved as connected. Returns true when it finished one.
+ * that dropped later is handled by the health check, not re-saved as connected.
+ * Also moves on an agent still in onboarding whose number is already connected, because we connected it
+ * for them: they never see the connect step. Returns true when it changed something.
  */
 export async function syncKapsoConnection(agent: Agent): Promise<boolean> {
   if (!kapsoEnabled() || kapsoConfigProblem() !== null) return false;
   try {
-    const { data: conn, error } = await createAdminClient()
+    const db = createAdminClient();
+    const { data: conn, error } = await db
       .from('whatsapp_connections')
       .select('kapso_customer_id, status')
       .eq('agent_id', agent.id)
       .single();
     if (error !== null) throw new Error(error.message);
+    if (conn.status === 'connected') {
+      if (agent.onboarding_step !== 1) return false;
+      await leaveConnectStep(db, agent);
+      return true;
+    }
     const customerId = conn.kapso_customer_id;
     if (customerId === null || customerId === '' || conn.status !== 'pending') return false;
 

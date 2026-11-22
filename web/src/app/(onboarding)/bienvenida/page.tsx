@@ -18,9 +18,10 @@ export default async function BienvenidaPage({
     if (agent.slug === null) return <ProfileWizard email={agent.email} />;
     const { pagina, paso } = await searchParams;
     if (pagina === 'lista') return <ProfileDone name={agent.name} />;
-    if (paso === 'guia') return <GuideStep agent={agent} />;
-    // The agent may have finished Kapso's page without coming back here (closed tab, session expired).
+    // Before the Facebook guide and the connect button: the agent may have finished Kapso's page without
+    // coming back here (closed tab, session expired), or we connected a number for them.
     if (await syncKapsoConnection(agent)) redirect('/bienvenida');
+    if (paso === 'guia') return <GuideStep agent={agent} />;
     return <ConnectStep pageUrl={`${appUrl()}/agente/${agent.slug}`} />;
   }
   return <TryStep />;

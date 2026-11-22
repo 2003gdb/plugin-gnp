@@ -8,7 +8,7 @@ import { requireAgent } from '@/lib/auth';
 import { appUrl, kapsoConfigProblem } from '@/lib/env';
 import { createClient } from '@/lib/supabase/server';
 import { refreshConnectionHealth } from '@/lib/whatsapp/connection-health';
-import { connectionReasonText } from '@/lib/whatsapp/connection-status';
+import { canStartConnection, connectionReasonText } from '@/lib/whatsapp/connection-status';
 import { syncKapsoConnection } from '@/lib/whatsapp/kapso-onboarding';
 import { logger } from '@/platform/logger';
 import type { WhatsappConnection } from '@/types';
@@ -103,11 +103,11 @@ export default async function AjustesPage(): Promise<JSX.Element> {
         ) : null}
         {problem !== null ? (
           <ErrorText>{problem}</ErrorText>
-        ) : (
+        ) : canStartConnection(connection?.status) ? (
           <form action={connectWhatsapp}>
             <PendingButton pendingText="Abriendo...">Reconectar</PendingButton>
           </form>
-        )}
+        ) : null}
         <WhatsappHelpLinks />
       </Card>
 
