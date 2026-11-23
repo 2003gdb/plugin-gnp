@@ -35,7 +35,7 @@ function FilterLink({ href, active, children }: FilterLinkProps): JSX.Element {
 type ContactRowData = Pick<
   Contact,
   'id' | 'name' | 'wa_id' | 'stage' | 'bot_paused' | 'last_message_at'
-> & { last_agent_message: { created_at: string }[] };
+> & { last_sent_message: { created_at: string }[] };
 
 function DateCell({ iso }: { iso: string | null | undefined }): JSX.Element {
   return (
@@ -68,7 +68,7 @@ function ContactRow({ contact: c }: { contact: ContactRowData }): JSX.Element {
         )}
       </td>
       <DateCell iso={c.last_message_at} />
-      <DateCell iso={c.last_agent_message[0]?.created_at} />
+      <DateCell iso={c.last_sent_message[0]?.created_at} />
     </tr>
   );
 }
@@ -80,13 +80,13 @@ export default async function ClientesPage({
 }: PageProps<'/clientes'>): Promise<JSX.Element> {
   const stage = parseStage((await searchParams)['etapa']);
   const supabase = await createClient();
-  // last_agent_message: newest message the agent sent by hand (one per contact).
+  // last_sent_message: newest message we sent, by the bot or the agent (one per contact).
   let query = supabase
     .from('contacts')
     .select(
-      'id, name, wa_id, stage, bot_paused, last_message_at, created_at, last_agent_message:messages(created_at)',
+      'id, name, wa_id, stage, bot_paused, last_message_at, created_at, last_sent_message:messages(created_at)',
     )
-    .eq('messages.sender', 'agent')
+    .in('messages.sender', ['bot', 'agent'])
     .order('created_at', { referencedTable: 'messages', ascending: false })
     .limit(1, { referencedTable: 'messages' })
     .order('last_message_at', { ascending: false, nullsFirst: false })

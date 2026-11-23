@@ -63,7 +63,7 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - (2026-11-09) "Dentro de la plataforma debe haber un CRM. Poco a poco vamos a ir añadiendo cosas."
 - (2026-11-05) "a portal web portal ... very simple where he logs in and it works as a crm".
 - (2026-11-05) "it should be a web app, not matter window or mac".
-- (2026-11-23) Clients shown as a table, not a list ("en forma de tabla en lugar de forma de lista"), with the filters on the left ("donde los filtros esten a la izquierda") and when we last contacted each client ("cuando fue la ultima vez que lo contactamos").
+- (2026-11-23) Clients shown as a table, not a list ("en forma de tabla en lugar de forma de lista"), with the filters on the left ("donde los filtros esten a la izquierda") and when we last contacted each client ("cuando fue la ultima vez que lo contactamos"). Messages from the bot count as contact too ("si", asked whether to include them).
 
 ### Importing clients from Excel
 - (2026-11-05) "ones he logs in he just needs to upload his excel, it should not matter how its organized a tool should detect and organize it for us, so he confirms everything".
