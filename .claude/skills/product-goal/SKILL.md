@@ -63,6 +63,7 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - (2026-11-09) "Dentro de la plataforma debe haber un CRM. Poco a poco vamos a ir añadiendo cosas."
 - (2026-11-05) "a portal web portal ... very simple where he logs in and it works as a crm".
 - (2026-11-05) "it should be a web app, not matter window or mac".
+- (2026-11-23) Clients shown as a table, not a list ("en forma de tabla en lugar de forma de lista"), with the filters on the left ("donde los filtros esten a la izquierda") and when we last contacted each client ("cuando fue la ultima vez que lo contactamos").
 
 ### Importing clients from Excel
 - (2026-11-05) "ones he logs in he just needs to upload his excel, it should not matter how its organized a tool should detect and organize it for us, so he confirms everything".
@@ -87,3 +88,4 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - 2026-11-12: owner approved two replacements from Erick's review of PR #49: the spec source is `spec/` (v3 markdown), and templates are needed outside the 24-hour window.
 - 2026-11-17: owner dropped coexistence for a number used only by the bot, chose each agent's own Meta account with a web page the portal creates on our domain, and described the profile onboarding (description, public email, city). The "share old chats" entry of 2026-11-11 only applied to coexistence.
 - 2026-11-18: owner said that answering customers is enough to start, without business verification.
+- 2026-11-23: owner asked for the clients CRM as a table with filters on the left and the last contact date.
