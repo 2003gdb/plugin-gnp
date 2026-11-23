@@ -46,7 +46,7 @@ export default async function ClientePage({
   const phone = formatPhone(contact.wa_id);
 
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-3xl space-y-5">
       <Link
         href="/clientes"
         className="inline-block py-2 text-sm text-neutral-600 hover:text-neutral-900"

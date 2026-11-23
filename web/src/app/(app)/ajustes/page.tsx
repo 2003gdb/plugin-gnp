@@ -92,7 +92,7 @@ export default async function AjustesPage(): Promise<JSX.Element> {
   const problem = kapsoConfigProblem();
 
   return (
-    <div className="space-y-5">
+    <div className="mx-auto max-w-3xl space-y-5">
       <h1 className="text-2xl font-semibold">Ajustes</h1>
 
       <Card className="space-y-3">

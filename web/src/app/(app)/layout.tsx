@@ -23,7 +23,7 @@ export default async function AppLayout({ children }: LayoutProps<'/'>): Promise
   const disconnected = connection?.provider === 'kapso' && connection.status === 'disconnected';
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-3xl flex-col">
+    <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col">
       <header className="flex items-center justify-between gap-4 border-b border-neutral-200 px-5 py-4">
         <nav className="flex gap-5 text-sm font-medium">
           <Link href="/clientes" className="hover:underline">
