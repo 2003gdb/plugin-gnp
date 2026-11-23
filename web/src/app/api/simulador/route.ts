@@ -17,7 +17,10 @@ const simWaId = (agentId: string): string => `sim-${agentId}`;
 const error = (message: string, status: number): Response =>
   Response.json({ error: message }, { status });
 
-/** Simulated conversation, oldest first. */
+/**
+ * Simulated conversation, oldest first, plus the contact row as stored. The chat reads the messages;
+ * /probar?datos=1 also shows the contact and each message's send status.
+ */
 export async function GET(): Promise<Response> {
   const agent = await getCurrentAgent();
   if (agent === null) return error('Inicia sesión para continuar', 401);
@@ -26,7 +29,7 @@ export async function GET(): Promise<Response> {
   const supabase = await createClient();
   const { data: contact, error: contactError } = await supabase
     .from('contacts')
-    .select('id')
+    .select('id, name, stage, data, bot_paused, bot_version, created_at, last_message_at')
     .eq('agent_id', agent.id)
     .eq('wa_id', simWaId(agent.id))
     .maybeSingle();
@@ -34,11 +37,11 @@ export async function GET(): Promise<Response> {
     logger.error('simulador_get_contact_failed', { error: contactError });
     return error('No pudimos cargar la conversación', 500);
   }
-  if (contact === null) return Response.json({ messages: [] });
+  if (contact === null) return Response.json({ messages: [], contact: null });
 
   const { data: messages, error: messagesError } = await supabase
     .from('messages')
-    .select('sender, body, created_at')
+    .select('sender, body, created_at, status, error')
     .eq('agent_id', agent.id)
     .eq('contact_id', contact.id)
     .order('created_at', { ascending: true });
@@ -46,7 +49,7 @@ export async function GET(): Promise<Response> {
     logger.error('simulador_get_messages_failed', { error: messagesError });
     return error('No pudimos cargar la conversación', 500);
   }
-  return Response.json({ messages });
+  return Response.json({ messages, contact });
 }
 
 /** Deletes the simulated contact; its messages go with it (on delete cascade). */

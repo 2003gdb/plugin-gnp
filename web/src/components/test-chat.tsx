@@ -76,7 +76,7 @@ function useLoadHistory(
   return loading;
 }
 
-function useTestChat(): TestChatState {
+function useTestChat(onUpdate: (() => void) | undefined): TestChatState {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -114,6 +114,7 @@ function useTestChat(): TestChatState {
       await fetchHistory().then(setMessages, () => undefined);
     } finally {
       setBusy(false);
+      onUpdate?.();
     }
   }
 
@@ -128,14 +129,16 @@ function useTestChat(): TestChatState {
       setError(err instanceof Error ? err.message : 'No se pudo reiniciar');
     } finally {
       setBusy(false);
+      onUpdate?.();
     }
   }
 
   return { messages, text, setText, loading, busy, error, scrollRef, send, reset };
 }
 
-export function TestChat(): JSX.Element {
-  const chat = useTestChat();
+/** `onUpdate` runs after each message and each reset, once the stored conversation changed. */
+export function TestChat({ onUpdate }: { onUpdate?: () => void } = {}): JSX.Element {
+  const chat = useTestChat(onUpdate);
   const { messages, text, loading, busy, error } = chat;
 
   return (
