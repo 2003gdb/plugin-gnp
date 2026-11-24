@@ -18,7 +18,6 @@ const StoredContact = z.object({
   name: z.string().nullable(),
   stage: z.string(),
   data: z.unknown(),
-  bot_paused: z.boolean(),
   bot_version: z.unknown(),
   created_at: z.string(),
   last_message_at: z.string().nullable(),

@@ -1,0 +1,183 @@
+'use client';
+
+// Property rows for the client panel: label on the left, an editable value on the right that looks
+// like text until hovered or focused. Each one autosaves (see use-autosave.ts).
+import { useState } from 'react';
+import type { JSX, ReactNode } from 'react';
+import { useAutosave } from './use-autosave';
+
+type Result = { ok: true } | { ok: false; error: string };
+
+const EDITABLE =
+  'w-full rounded-md bg-transparent px-2 py-1.5 text-[14px] text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 hover:bg-neutral-100/80 focus:bg-white focus:ring-1 focus:ring-neutral-300';
+
+export function PropRow({ label, children }: { label: string; children: ReactNode }): JSX.Element {
+  return (
+    <div className="grid grid-cols-[112px_minmax(0,1fr)] items-start gap-2">
+      <span className="pt-2 text-[13px] text-neutral-500">{label}</span>
+      <div className="min-w-0">{children}</div>
+    </div>
+  );
+}
+
+export function PropSection({ title, children }: { title: string; children: ReactNode }): JSX.Element {
+  return (
+    <section className="space-y-0.5">
+      <h3 className="label-caps px-0 pb-1.5 font-medium text-neutral-400">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+interface TextPropProps {
+  label: string;
+  value: string;
+  commit: (value: string) => Promise<Result>;
+  placeholder?: string;
+  multiline?: boolean;
+  inputMode?: 'numeric' | undefined;
+  maxLength?: number;
+}
+
+export function TextProp(props: TextPropProps): JSX.Element {
+  const [value, setValue] = useState(props.value);
+  const autosave = useAutosave(props.commit);
+  const common = {
+    'aria-label': props.label,
+    value,
+    placeholder: props.placeholder ?? 'Vacío',
+    maxLength: props.maxLength ?? 200,
+    onBlur: autosave.flush,
+    className: EDITABLE,
+  };
+  return (
+    <PropRow label={props.label}>
+      {props.multiline === true ? (
+        <textarea
+          {...common}
+          rows={1}
+          className={`${EDITABLE} field-sizing-content min-h-9 resize-none`}
+          onChange={(e) => {
+            setValue(e.target.value);
+            autosave.schedule(e.target.value);
+          }}
+        />
+      ) : (
+        <input
+          {...common}
+          inputMode={props.inputMode}
+          autoComplete="off"
+          onChange={(e) => {
+            setValue(e.target.value);
+            autosave.schedule(e.target.value);
+          }}
+        />
+      )}
+    </PropRow>
+  );
+}
+
+interface SelectPropProps<T extends string> {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  commit: (value: T) => Promise<Result>;
+}
+
+export function SelectProp<T extends string>(props: SelectPropProps<T>): JSX.Element {
+  const [value, setValue] = useState(props.value);
+  const autosave = useAutosave(props.commit);
+  return (
+    <PropRow label={props.label}>
+      <select
+        aria-label={props.label}
+        value={value}
+        onChange={(e) => {
+          const next = props.options.find((o) => o.value === e.target.value)?.value;
+          if (next === undefined) return;
+          setValue(next);
+          autosave.now(next);
+        }}
+        className={`${EDITABLE} cursor-pointer appearance-none`}
+      >
+        {props.options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </PropRow>
+  );
+}
+
+export function DateProp({
+  label,
+  value: initial,
+  commit,
+}: {
+  label: string;
+  value: string | null;
+  commit: (value: string) => Promise<Result>;
+}): JSX.Element {
+  const [value, setValue] = useState(initial ?? '');
+  const autosave = useAutosave(commit);
+  return (
+    <PropRow label={label}>
+      <input
+        type="date"
+        aria-label={label}
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value);
+          autosave.now(e.target.value);
+        }}
+        className={`${EDITABLE} ${value === '' ? 'text-neutral-400' : ''}`}
+      />
+    </PropRow>
+  );
+}
+
+export function ChipsProp<T extends string>({
+  label,
+  value: initial,
+  options,
+  commit,
+}: {
+  label: string;
+  value: readonly string[];
+  options: readonly { value: T; label: string }[];
+  commit: (value: T[]) => Promise<Result>;
+}): JSX.Element {
+  const [selected, setSelected] = useState(
+    options.filter((o) => initial.includes(o.value)).map((o) => o.value),
+  );
+  const autosave = useAutosave(commit);
+  return (
+    <PropRow label={label}>
+      <div className="flex flex-wrap gap-1.5 px-1 py-1.5" role="group" aria-label={label}>
+        {options.map((o) => {
+          const on = selected.includes(o.value);
+          return (
+            <button
+              key={o.value}
+              type="button"
+              aria-pressed={on}
+              onClick={() => {
+                const next = on ? selected.filter((v) => v !== o.value) : [...selected, o.value];
+                setSelected(next);
+                autosave.now(next);
+              }}
+              className={`press rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset transition-colors ${
+                on
+                  ? 'bg-neutral-900 text-white ring-neutral-900'
+                  : 'bg-white text-neutral-600 ring-neutral-200 hover:bg-neutral-50'
+              }`}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+    </PropRow>
+  );
+}

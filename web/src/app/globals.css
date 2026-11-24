@@ -1,50 +1,92 @@
 @import 'tailwindcss';
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', var(--font-inter), 'Segoe UI', system-ui,
+    sans-serif;
+  /* Apple-style easing: quick start, soft settle, no overshoot. */
+  --ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 body {
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  letter-spacing: -0.006em;
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Rolling placeholder: the old text goes up and out, the new one rises from below. */
-@keyframes roll-in {
+/* Tracking follows size: large text tighter, small labels slightly open. */
+h1 {
+  letter-spacing: -0.022em;
+  line-height: 1.15;
+}
+h2,
+h3 {
+  letter-spacing: -0.014em;
+}
+.label-caps {
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Feedback on press, not on release. */
+.press {
+  transition: transform 100ms ease-out;
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Client panel: enters from the right and leaves the same way; the scrim fades. */
+@keyframes panel-in {
   from {
-    transform: translateY(100%);
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes scrim-in {
+  from {
     opacity: 0;
   }
   to {
-    transform: translateY(0);
     opacity: 1;
   }
 }
-
-@keyframes roll-out {
+@keyframes fade-out {
   from {
-    transform: translateY(0);
     opacity: 1;
   }
   to {
-    transform: translateY(-100%);
     opacity: 0;
   }
 }
-
-.roll-in {
-  animation: roll-in 0.5s ease-out both;
+.panel-in {
+  animation: panel-in 360ms var(--ease-fluid) both;
 }
-
-.roll-out {
-  animation: roll-out 0.5s ease-out both;
+.scrim-in {
+  animation: scrim-in 240ms ease-out both;
+}
+.saved-fade {
+  animation: fade-out 400ms ease-out 1600ms both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .roll-in {
-    animation: none;
+  .panel-in {
+    animation: scrim-in 200ms ease both;
   }
+  .press:active:not(:disabled) {
+    transform: none;
+  }
+}
 
-  .roll-out {
-    display: none;
+@media (prefers-reduced-transparency: reduce) {
+  .material {
+    background: white !important;
+    backdrop-filter: none !important;
   }
 }

@@ -86,7 +86,7 @@ export async function handleInbound(msg: InboundMessage): Promise<{ replies: str
   return processInbound(connection.agent_id, connection.provider, msg);
 }
 
-/** The agent answered from the WhatsApp Business app: store it and pause the bot for that contact. */
+/** The agent answered from the WhatsApp Business app: store it. The bot keeps answering. */
 export async function handleAgentEcho(echo: AgentEcho): Promise<void> {
   try {
     const db = createAdminClient();
@@ -110,7 +110,7 @@ export async function handleAgentEcho(echo: AgentEcho): Promise<void> {
     await updateContact(
       db,
       { agentId, contactId: contact.id },
-      { bot_paused: true, last_message_at: new Date().toISOString() },
+      { last_message_at: new Date().toISOString() },
     );
   } catch (error) {
     logger.error('agent_echo_failed', { phoneNumberId: echo.phoneNumberId, error });
@@ -145,7 +145,6 @@ async function runBotStep(db: Db, { agent, first, text }: BotTurn): Promise<BotS
   let contact = first;
   for (let attempt = 0; attempt < MAX_BOT_TRIES; attempt++) {
     if (attempt > 0) contact = await loadContact(db, agent.id, contact.id);
-    if (contact.bot_paused) return null;
 
     const out = await bot.reply({
       agent: { id: agent.id, name: agent.name },

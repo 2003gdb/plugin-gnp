@@ -1,14 +1,13 @@
-// Minimal shared UI. Plain Tailwind, big touch targets, works on phones first.
-// Keep this small; styling will be redone later.
+// Shared UI primitives: quiet, precise, comfortable touch targets. Feedback on press (.press).
 import Link from 'next/link';
 import type { ComponentProps, JSX, ReactNode } from 'react';
 
 const base =
-  'inline-flex w-full items-center justify-center rounded-xl px-5 py-3 text-base font-medium transition disabled:opacity-50 disabled:cursor-not-allowed';
+  'press inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/20';
 const variants = {
-  primary: 'bg-neutral-900 text-white hover:bg-neutral-700',
-  secondary: 'border border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-50',
-  ghost: 'text-neutral-600 hover:text-neutral-900',
+  primary: 'bg-neutral-900 text-white shadow-sm hover:bg-neutral-800',
+  secondary: 'border border-neutral-200 bg-white text-neutral-900 shadow-xs hover:bg-neutral-50',
+  ghost: 'text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900',
 } as const;
 type Variant = keyof typeof variants;
 
@@ -35,9 +34,9 @@ export function Field({
 }: ComponentProps<'input'> & { label: string; error?: string }): JSX.Element {
   return (
     <label className="block space-y-1">
-      <span className="text-sm text-neutral-600">{label}</span>
+      <span className="text-[13px] font-medium text-neutral-700">{label}</span>
       <input
-        className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-base outline-none focus:border-neutral-900"
+        className="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-[15px] shadow-xs outline-none transition-shadow placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-900/5"
         {...props}
       />
       {error !== undefined && error !== '' ? (
@@ -55,7 +54,7 @@ export function Card({
   className?: string;
 }): JSX.Element {
   return (
-    <div className={`rounded-2xl border border-neutral-200 bg-white p-5 ${className}`}>
+    <div className={`rounded-xl border border-neutral-200/80 bg-white p-5 ${className}`}>
       {children}
     </div>
   );
@@ -72,7 +71,7 @@ export function ErrorText({ children }: { children?: ReactNode }): JSX.Element |
   )
     return null;
   return (
-    <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+    <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-700">
       {children}
     </p>
   );

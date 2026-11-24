@@ -1,13 +1,12 @@
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { JSX } from 'react';
 import { requireAgent } from '@/lib/auth';
-import { signOut } from '@/app/actions/session';
 import { ConnectionBanner } from '@/components/crm/connection-banner';
+import { Sidebar } from '@/components/shell/sidebar';
 import { createClient } from '@/lib/supabase/server';
 import { logger } from '@/platform/logger';
 
-// Shell for signed in agents who finished onboarding: top bar with the two main sections.
+// Shell for signed in agents who finished onboarding: menu on the left, the page in a white panel.
 export default async function AppLayout({ children }: LayoutProps<'/'>): Promise<JSX.Element> {
   const agent = await requireAgent();
   if (agent.onboarding_step < 3) redirect('/bienvenida');
@@ -23,25 +22,14 @@ export default async function AppLayout({ children }: LayoutProps<'/'>): Promise
   const disconnected = connection?.provider === 'kapso' && connection.status === 'disconnected';
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col">
-      <header className="flex items-center justify-between gap-4 border-b border-neutral-200 px-5 py-4">
-        <nav className="flex gap-5 text-sm font-medium">
-          <Link href="/clientes" className="hover:underline">
-            Clientes
-          </Link>
-          <Link href="/probar" className="hover:underline">
-            Probar
-          </Link>
-          <Link href="/ajustes" className="hover:underline">
-            Ajustes
-          </Link>
-        </nav>
-        <form action={signOut}>
-          <button className="text-sm text-neutral-500 hover:text-neutral-900">Salir</button>
-        </form>
-      </header>
-      {disconnected ? <ConnectionBanner reason={connection.status_reason} /> : null}
-      <main className="flex-1 px-5 py-6">{children}</main>
+    <div className="flex min-h-dvh flex-col md:h-dvh md:flex-row">
+      <Sidebar name={agent.name} email={agent.email} />
+      <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white md:rounded-xl md:border md:border-neutral-200/80 md:shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+          {disconnected ? <ConnectionBanner reason={connection.status_reason} /> : null}
+          <main className="relative min-h-0 flex-1 overflow-y-auto">{children}</main>
+        </div>
+      </div>
     </div>
   );
 }

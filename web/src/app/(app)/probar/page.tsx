@@ -8,10 +8,10 @@ export default async function ProbarPage({ searchParams }: PageProps<'/probar'>)
   const { datos } = await searchParams;
   const withData = datos === '1';
   return (
-    <div className={`mx-auto space-y-4 ${withData ? 'max-w-5xl' : 'max-w-md'}`}>
+    <div className={`mx-auto space-y-5 px-5 py-8 ${withData ? 'max-w-5xl' : 'max-w-md'}`}>
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Prueba tu asistente</h1>
-        <p className="text-neutral-600">Así le contesta a tus clientes por WhatsApp.</p>
+        <h1 className="text-[22px] font-semibold">Probar asistente</h1>
+        <p className="text-neutral-500">Escribe como si fueras tu cliente.</p>
       </div>
       {withData ? <ChatWithStoredData /> : <TestChat />}
     </div>

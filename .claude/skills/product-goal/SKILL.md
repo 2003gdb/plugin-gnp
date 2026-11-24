@@ -62,7 +62,11 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - (2026-11-09) "Dentro de la plataforma debe haber un CRM. Poco a poco vamos a ir añadiendo cosas."
 - (2026-11-05) "a portal web portal ... very simple where he logs in and it works as a crm".
 - (2026-11-05) "it should be a web app, not matter window or mac".
-- (2026-11-23) Clients shown as a table, not a list ("en forma de tabla en lugar de forma de lista"), with the filters on the left ("donde los filtros esten a la izquierda") and when we last contacted each client ("cuando fue la ultima vez que lo contactamos"). Messages from the bot count as contact too ("si", asked whether to include them).
+- (2026-11-23) Clients shown as a table, not a list ("en forma de tabla en lugar de forma de lista"), with when we last contacted each client ("cuando fue la ultima vez que lo contactamos"). Messages from the bot count as contact too ("si", asked whether to include them).
+- (2026-11-23, later) Design: "very clean", like the reference screenshot (sidebar menu, white panel, quiet table); "move from looking dumb and simple into simple and proffesional", with better fonts following Apple's design guidance (ui-skills.com, emilkowalski/apple-design). Few columns on the main table; the rest "should show as a card when you click on it". Filters go in a bar above the table (owner chose it), the client card opens as a side panel (owner chose it), no metrics row.
+- (2026-11-23) "remove the pause asistant on a person": the bot never pauses (owner chose "Nunca pausar"). The conversation is "a second tab on the detail of the person"; the detail is ordered and short in height.
+- (2026-11-23) "Every thing should have autosave ... every second they change something with the best ux experience possible".
+- Replaced (2026-11-23): filters on the left of the table ("donde los filtros esten a la izquierda").
 - (2026-11-23) The clients table has: name; client type ("prospecto / cliente / antiguo cliente"); stage of the process and whether it is quoted or pending a quote; last contact; next planned contact; insurance line with several tags per client ("Autos, Vida, etc."); policy number; start date; coverages or needs. "Tipo de cliente y etapa tienen que ser campos separados: un cliente actual también puede estar en proceso de contratar otra póliza."
 - (2026-11-23) Next: a fuller client card when clicking a client, with the file data (coordinated with Erick) and a section for personal and sales notes.
 
@@ -90,4 +94,5 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - 2026-11-17: owner dropped coexistence for a number used only by the bot, chose each agent's own Meta account with a web page the portal creates on our domain, and described the profile onboarding (description, public email, city). The "share old chats" entry of 2026-11-11 only applied to coexistence.
 - 2026-11-18: owner said that answering customers is enough to start, without business verification.
 - 2026-11-23: owner asked for the clients CRM as a table with filters on the left and the last contact date.
+- 2026-11-23: owner asked for a clean, professional redesign (sidebar, few columns, side panel with Datos and Conversación tabs, Apple-style type), no bot pause, and autosave everywhere.
 - 2026-11-23: owner dropped the agent web page and the description; setup asks name and agent or broker. Owner listed the CRM table fields (client type apart from stage) and the fuller client card as next.

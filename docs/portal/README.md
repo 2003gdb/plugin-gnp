@@ -27,7 +27,7 @@ Mapa de fallas con cada problema conocido y su arreglo: https://claude.ai/artifa
   el portal corre en modo de prueba y finge la conexión.
 - **CRM**: tabla de clientes con filtros por etapa y tipo de cliente; ramo, póliza, fecha de inicio,
   coberturas, último y próximo contacto. La conversación de cada uno, responder desde el portal, editar
-  los datos y pausar el bot. El bot se pausa solo cuando el agente contesta.
+  los datos. Todo se guarda solo, 1 s después de cada cambio. El bot nunca se pausa.
 - **`/probar`**: un chat para probar el bot sin WhatsApp, con el mismo pipeline que WhatsApp.
 - **Varios agentes** desde el principio: cada uno con su número y sus datos, separados por RLS.
 
@@ -42,7 +42,7 @@ Cliente escribe en WhatsApp
   -> bot de prueba (src/lib/bot)      SimpleBot: nombre, auto, año y código postal
   -> Kapso  envía la respuesta        desde el número del agente
 El agente escribe desde la app o el portal
-  -> el bot se pausa para ese cliente
+  -> el bot sigue contestando (nunca se pausa, decisión del 2026-11-23)
 ```
 
 Esto es provisional. La propuesta del 2026-11-11 es que el webhook de Kapso lo reciba `apps/server`, con
@@ -60,7 +60,7 @@ todas con RLS por `agent_id = auth.uid()`:
 |---|---|
 | `agents` | Un agente por usuario de Supabase Auth: nombre, agente o corredor (`agent_type`), paso del onboarding, bot encendido. `slug` enruta el puente de Jotform; `description`, `public_email` y `city` quedaron de la página pública quitada |
 | `whatsapp_connections` | El número de cada agente: proveedor, estado, `phone_number_id` (enruta el webhook) |
-| `contacts` | Clientes del CRM: tipo de cliente, etapa, ramos, póliza, fechas, coberturas, datos que recogió el bot, bot pausado |
+| `contacts` | Clientes del CRM: tipo de cliente, etapa, ramos, póliza, fechas, coberturas, datos que recogió el bot. `bot_paused` ya no se usa |
 | `messages` | Historial: quién lo mandó, texto, id del proveedor para descartar duplicados, estado del envío |
 
 Ninguna tabla ni función está abierta a `anon`.
@@ -101,3 +101,6 @@ posteriores. «Dueño» es Carlos.
 | 2026-11-23 | `/probar?datos=1` muestra junto al chat de prueba lo que se guarda: la fila del contacto, `contacts.data` y cada mensaje con su estado | Que el equipo vea qué anota el bot en cada paso. Solo por enlace: los agentes ven `/probar` como siempre | Dueño |
 | 2026-11-23 | El onboarding pide solo nombre y si es agente o corredor (`agents.agent_type`). Se quitan la página pública `/agente/<slug>`, la función `agent_page` y las pantallas de descripción, correo público y ciudad. Las columnas `slug`, `description`, `public_email` y `city` se quedan | Pedido del dueño. `slug` aún enruta el puente de Jotform; borrar la función cierra la única lectura para `anon` | Dueño |
 | 2026-11-23 | Clientes: `client_type` (prospecto, cliente, antiguo cliente) aparte de `stage`; ramos en `contacts.lines` con lista fija (Autos, Vida, Gastos médicos, Hogar, Daños, Otro); próximo contacto, póliza, fecha de inicio y coberturas en columnas. La etapa «Listo para cotizar» se llama «Pendiente de cotizar» | Pedido del dueño: un cliente actual puede estar contratando otra póliza. Lista fija para poder filtrar; se amplía con una migración | Dueño; lista de ramos, Claude |
+| 2026-11-23 | Rediseño: barra lateral, tabla de 5 columnas (nombre, etapa, tipo, ramo, último contacto), filtros y búsqueda arriba, ficha en panel lateral (`/clientes?cliente=<id>`, pestañas Datos y Conversación). Fuente del sistema de Apple (SF Pro) con Inter de respaldo | Pedido del dueño: diseño limpio y profesional, guía «apple-design» de ui-skills.com | Dueño |
+| 2026-11-23 | Autoguardado: texto 1 s después de la última tecla (y al salir del campo o cerrar el panel); listas, ramos y fechas al instante. Un solo aviso «Guardando… / Guardado / Reintentar» por panel | Pedido del dueño: guardar cada segundo sin botón | Dueño |
+| 2026-11-23 | El bot nunca se pausa: se quitan el botón y la pausa automática al contestar el agente. La columna `contacts.bot_paused` queda sin uso | Respuesta del dueño al quitar «pausar asistente» | Dueño |

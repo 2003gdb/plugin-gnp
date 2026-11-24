@@ -1,8 +1,8 @@
 import Link from 'next/link';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { connectWhatsapp } from '@/app/actions/whatsapp';
 import { AgentNameForm, BotEnabledToggle, PendingButton } from '@/components/crm/settings-forms';
-import { Card, ErrorText } from '@/components/ui';
+import { ErrorText } from '@/components/ui';
 import { requireAgent } from '@/lib/auth';
 import { kapsoConfigProblem } from '@/lib/env';
 import { createClient } from '@/lib/supabase/server';
@@ -37,24 +37,18 @@ function connectionText(connection: ConnectionView): ConnectionText {
 }
 
 const HELP_LINKS = [
-  { href: '/whatsapp/guia', text: '¿Qué pongo en Facebook?' },
-  { href: '/whatsapp/ayuda', text: '¿Facebook no aceptó tu número?' },
+  { href: '/whatsapp/guia', text: 'Qué poner en Facebook' },
+  { href: '/whatsapp/ayuda', text: 'Facebook no aceptó mi número' },
 ] as const;
 
-function WhatsappHelpLinks(): JSX.Element {
+function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
   return (
-    <ul className="space-y-1">
-      {HELP_LINKS.map((link) => (
-        <li key={link.href}>
-          <Link
-            href={link.href}
-            className="inline-block text-sm text-neutral-600 underline hover:text-neutral-900"
-          >
-            {link.text}
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <section className="space-y-2">
+      <h2 className="label-caps px-1 font-medium text-neutral-400">{title}</h2>
+      <div className="divide-y divide-neutral-100 rounded-xl border border-neutral-200/80 bg-white">
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -78,35 +72,53 @@ export default async function AjustesPage(): Promise<JSX.Element> {
   const status = connectionText(connection);
   const problem = kapsoConfigProblem();
 
+  const connected = connection?.status === 'connected' || connection?.provider === 'test';
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <h1 className="text-2xl font-semibold">Ajustes</h1>
+    <div className="mx-auto max-w-xl space-y-8 px-5 py-8">
+      <h1 className="text-[22px] font-semibold">Ajustes</h1>
 
-      <Card className="space-y-3">
-        <h2 className="text-sm font-medium text-neutral-500">WhatsApp</h2>
-        <p className="text-base font-medium">{status.title}</p>
-        {status.detail !== undefined && status.detail !== '' ? (
-          <p className="text-sm text-neutral-600">{status.detail}</p>
-        ) : null}
+      <Section title="WhatsApp">
+        <div className="flex items-center gap-3 px-4 py-3">
+          <span
+            aria-hidden
+            className={`h-2 w-2 shrink-0 rounded-full ${connected ? 'bg-emerald-500' : 'bg-red-500'}`}
+          />
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">{status.title}</p>
+            {status.detail !== undefined && status.detail !== '' ? (
+              <p className="text-[13px] text-neutral-500">{status.detail}</p>
+            ) : null}
+          </div>
+          {problem === null && canStartConnection(connection?.status) ? (
+            <form action={connectWhatsapp}>
+              <PendingButton pendingText="Abriendo...">Reconectar</PendingButton>
+            </form>
+          ) : null}
+        </div>
         {problem !== null ? (
-          <ErrorText>{problem}</ErrorText>
-        ) : canStartConnection(connection?.status) ? (
-          <form action={connectWhatsapp}>
-            <PendingButton pendingText="Abriendo...">Reconectar</PendingButton>
-          </form>
+          <div className="px-4 py-3">
+            <ErrorText>{problem}</ErrorText>
+          </div>
         ) : null}
-        <WhatsappHelpLinks />
-      </Card>
+        {HELP_LINKS.map((link) => (
+          <Link
+            key={link.href}
+            href={link.href}
+            className="flex items-center justify-between px-4 py-3 text-neutral-700 transition-colors hover:bg-neutral-50"
+          >
+            {link.text}
+            <span aria-hidden className="text-neutral-300">›</span>
+          </Link>
+        ))}
+      </Section>
 
-      <Card className="space-y-3">
-        <h2 className="text-sm font-medium text-neutral-500">Asistente</h2>
+      <Section title="Asistente">
         <BotEnabledToggle enabled={agent.bot_enabled} />
-      </Card>
+      </Section>
 
-      <Card className="space-y-3">
-        <h2 className="text-sm font-medium text-neutral-500">Tu perfil</h2>
+      <Section title="Tu perfil">
         <AgentNameForm name={agent.name} />
-      </Card>
+      </Section>
     </div>
   );
 }

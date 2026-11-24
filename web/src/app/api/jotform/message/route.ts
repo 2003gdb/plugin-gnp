@@ -36,7 +36,7 @@ export async function POST(request: Request): Promise<Response> {
       ...(message.name === undefined ? {} : { contactName: message.name }),
       text: message.text,
     });
-    // Jotform shows one message: the bot's replies go together. Empty when the bot is paused or off.
+    // Jotform shows one message: the bot's replies go together. Empty when the bot is off.
     return Response.json({ reply: replies.join('\n\n') });
   } catch (cause) {
     logger.error('jotform_message_failed', { agent: message.agent, error: cause });

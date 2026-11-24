@@ -4,12 +4,12 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getCurrentAgent } from '@/lib/auth';
+import { fieldPatch, fieldSchema } from '@/lib/crm/field';
 import { createClient } from '@/lib/supabase/server';
 import { getChannel } from '@/lib/whatsapp/channel';
 import { describeSendError, SEND_ERRORS } from '@/lib/whatsapp/send-errors';
 import { logger } from '@/platform/logger';
-import { STAGES } from '@/types';
-import type { ActionResult, ContactData, Stage } from '@/types';
+import type { ActionResult, ContactData } from '@/types';
 
 /** Send result: when the message was stored but WhatsApp failed, `stored` tells the form to clear the box. */
 export type SendResult = ActionResult | { ok: false; error: string; stored: true };
@@ -49,19 +49,21 @@ function revalidateContact(contactId: string): void {
   revalidatePath(`/clientes/${contactId}`);
 }
 
-export async function updateStage(contactId: string, stage: Stage): Promise<ActionResult> {
+/** Autosave of one client field from the client panel: name, stage, type, lines, dates, policy. */
+export async function updateContactField(contactId: string, input: unknown): Promise<ActionResult> {
   if (!isText(contactId) || !UUID.test(contactId)) return fail(NOT_FOUND);
-  if (!STAGES.some((s) => s.value === stage)) return fail('Etapa no válida.');
+  const parsed = fieldSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? INVALID_DATA);
   if ((await getCurrentAgent()) === null) return fail(SESSION_ERROR);
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from('contacts')
-    .update({ stage })
+    .update(fieldPatch(parsed.data))
     .eq('id', contactId)
     .select('id');
   if (error !== null) {
-    logger.error('update_stage_failed', { error });
+    logger.error('update_contact_field_failed', { error, field: parsed.data.field });
     return fail(SAVE_ERROR);
   }
   if (data.length === 0) return fail(NOT_FOUND);
@@ -141,33 +143,13 @@ export async function updateContactData(
   return { ok: true };
 }
 
-export async function toggleBotPaused(contactId: string, paused: boolean): Promise<ActionResult> {
-  if (!isText(contactId) || !UUID.test(contactId)) return fail(NOT_FOUND);
-  if (typeof paused !== 'boolean') return fail(INVALID_DATA);
-  if ((await getCurrentAgent()) === null) return fail(SESSION_ERROR);
-
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('contacts')
-    .update({ bot_paused: paused })
-    .eq('id', contactId)
-    .select('id');
-  if (error !== null) {
-    logger.error('toggle_bot_paused_failed', { error });
-    return fail(SAVE_ERROR);
-  }
-  if (data.length === 0) return fail(NOT_FOUND);
-  revalidateContact(contactId);
-  return { ok: true };
-}
-
 interface NewAgentMessage {
   agentId: string;
   contactId: string;
   body: string;
 }
 
-/** Stores the agent's message and pauses the bot for the contact. Returns the message id, or null if not stored. */
+/** Stores the agent's message. Returns the message id, or null if not stored. The bot never pauses. */
 async function storeAgentMessage(supabase: Supabase, msg: NewAgentMessage): Promise<string | null> {
   const { data: message, error: insertError } = await supabase
     .from('messages')
@@ -180,7 +162,7 @@ async function storeAgentMessage(supabase: Supabase, msg: NewAgentMessage): Prom
   }
   const { error: contactError } = await supabase
     .from('contacts')
-    .update({ bot_paused: true, last_message_at: new Date().toISOString() })
+    .update({ last_message_at: new Date().toISOString() })
     .eq('id', msg.contactId);
   if (contactError !== null)
     logger.error('send_agent_message_contact_failed', { error: contactError });
@@ -236,7 +218,7 @@ function messageBody(contactId: string, text: string): { ok: true; body: string 
   return { ok: true, body };
 }
 
-/** Stores the agent's reply, pauses the bot for this contact, then sends it through the agent's channel. */
+/** Stores the agent's reply, then sends it through the agent's channel. */
 export async function sendAgentMessage(contactId: string, text: string): Promise<SendResult> {
   const checked = messageBody(contactId, text);
   if (!checked.ok) return checked;

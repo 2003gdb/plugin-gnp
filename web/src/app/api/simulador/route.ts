@@ -29,7 +29,7 @@ export async function GET(): Promise<Response> {
   const supabase = await createClient();
   const { data: contact, error: contactError } = await supabase
     .from('contacts')
-    .select('id, name, stage, data, bot_paused, bot_version, created_at, last_message_at')
+    .select('id, name, stage, data, bot_version, created_at, last_message_at')
     .eq('agent_id', agent.id)
     .eq('wa_id', simWaId(agent.id))
     .maybeSingle();
