@@ -2,7 +2,6 @@ import type { JSX } from 'react';
 import { MetaGuide } from '@/components/onboarding/meta-guide';
 import { Narrow } from '@/components/ui';
 import { requireAgent } from '@/lib/auth';
-import { appUrl } from '@/lib/env';
 import { guideValues } from '@/lib/onboarding/meta-guide';
 
 /** The Facebook screens and what to put in each field: a page to come back to when in doubt. */
@@ -16,7 +15,7 @@ export default async function WhatsappGuiaPage(): Promise<JSX.Element> {
           Así se ven las pantallas al conectar tu WhatsApp, y qué escribir en cada dato.
         </p>
       </div>
-      <MetaGuide values={guideValues(agent, appUrl())} />
+      <MetaGuide values={guideValues(agent)} />
     </Narrow>
   );
 }

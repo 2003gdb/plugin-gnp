@@ -63,3 +63,15 @@ export function formatMessageTime(iso: string): string {
     minute: '2-digit',
   }).format(new Date(iso));
 }
+
+/** A calendar date with no time ("2026-12-01") -> "1 dic 2026". Read as is, never shifted by time zone. */
+export function formatDay(day: string): string {
+  const [year, month, date] = day.split('-').map(Number);
+  if (year === undefined || month === undefined || date === undefined) return day;
+  return new Intl.DateTimeFormat('es-MX', {
+    timeZone: 'UTC',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(Date.UTC(year, month - 1, date)));
+}

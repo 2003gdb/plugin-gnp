@@ -1,11 +1,10 @@
 import Link from 'next/link';
 import type { JSX } from 'react';
 import { connectWhatsapp } from '@/app/actions/whatsapp';
-import { CopyLink } from '@/components/crm/copy-link';
 import { AgentNameForm, BotEnabledToggle, PendingButton } from '@/components/crm/settings-forms';
-import { Card, ErrorText, LinkButton } from '@/components/ui';
+import { Card, ErrorText } from '@/components/ui';
 import { requireAgent } from '@/lib/auth';
-import { appUrl, kapsoConfigProblem } from '@/lib/env';
+import { kapsoConfigProblem } from '@/lib/env';
 import { createClient } from '@/lib/supabase/server';
 import { refreshConnectionHealth } from '@/lib/whatsapp/connection-health';
 import { canStartConnection, connectionReasonText } from '@/lib/whatsapp/connection-status';
@@ -59,18 +58,6 @@ function WhatsappHelpLinks(): JSX.Element {
   );
 }
 
-function PageCard({ url }: { url: string }): JSX.Element {
-  return (
-    <Card className="space-y-3">
-      <h2 className="text-sm font-medium text-neutral-500">Tu página web</h2>
-      <CopyLink url={url} />
-      <LinkButton href={url} target="_blank" rel="noreferrer" variant="secondary">
-        Ver mi página
-      </LinkButton>
-    </Card>
-  );
-}
-
 export default async function AjustesPage(): Promise<JSX.Element> {
   const agent = await requireAgent();
   // Bring the stored status up to date before showing it: a connection Kapso finished without us,
@@ -110,8 +97,6 @@ export default async function AjustesPage(): Promise<JSX.Element> {
         ) : null}
         <WhatsappHelpLinks />
       </Card>
-
-      {agent.slug === null ? null : <PageCard url={`${appUrl()}/agente/${agent.slug}`} />}
 
       <Card className="space-y-3">
         <h2 className="text-sm font-medium text-neutral-500">Asistente</h2>

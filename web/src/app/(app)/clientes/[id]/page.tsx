@@ -6,6 +6,7 @@ import { BotPauseToggle, StageSelect } from '@/components/crm/contact-controls';
 import { toContactData } from '@/components/crm/contact-data';
 import { formatPhone } from '@/components/crm/format';
 import { MessageThread } from '@/components/crm/message-thread';
+import { PolicyForm } from '@/components/crm/policy-form';
 import { ReplyBox } from '@/components/crm/reply-box';
 import { Card } from '@/components/ui';
 import { createClient } from '@/lib/supabase/server';
@@ -24,7 +25,9 @@ export default async function ClientePage({
   const [contactRes, messagesRes] = await Promise.all([
     supabase
       .from('contacts')
-      .select('id, name, wa_id, stage, data, bot_paused')
+      .select(
+        'id, name, wa_id, stage, data, bot_paused, client_type, lines, next_contact_on, policy_number, policy_start_on, coverage',
+      )
       .eq('id', id)
       .maybeSingle(),
     supabase
@@ -64,6 +67,11 @@ export default async function ClientePage({
       <Card className="space-y-5">
         <StageSelect contactId={contact.id} stage={contact.stage} />
         <BotPauseToggle contactId={contact.id} paused={contact.bot_paused} />
+      </Card>
+
+      <Card className="space-y-3">
+        <h2 className="text-sm font-medium text-neutral-500">Cliente y póliza</h2>
+        <PolicyForm contactId={contact.id} values={contact} />
       </Card>
 
       <Card className="space-y-3">

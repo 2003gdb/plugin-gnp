@@ -9,7 +9,7 @@ import { retryHref } from '@/lib/whatsapp/retry-href';
 const CASES: { says: string; todo: string }[] = [
   {
     says: 'Te pide verificar tu empresa antes de enviar mensajes.',
-    todo: 'Falta el sitio web de tu negocio. En Facebook, entra a Configuración del negocio, luego a Información del negocio, y pega el enlace de tu página. Lo encuentras en Ajustes.',
+    todo: 'Falta el sitio web de tu negocio. En Facebook, entra a Configuración del negocio, luego a Información del negocio, y pega el enlace del sitio web o de la página de tu negocio en redes sociales.',
   },
   {
     // A line bought new can carry the account of whoever had the number before (first seen 2026-11-17).

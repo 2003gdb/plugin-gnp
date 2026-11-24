@@ -7,8 +7,6 @@ export interface GuideValues {
   /** The agent's name, for the business name and the display name. */
   name: string;
   email: string;
-  /** Address of the agent's public page; undefined until the agent has one. */
-  website: string | undefined;
 }
 
 export interface GuideField {
@@ -109,7 +107,7 @@ const DONE: GuideScreen = {
   tip: 'Pulsa Finalizar: así Facebook te regresa aquí para terminar.',
 };
 
-function companyScreen({ name, email, website }: GuideValues): GuideScreen {
+function companyScreen({ name, email }: GuideValues): GuideScreen {
   return {
     id: 'empresa',
     title: 'Crea tu empresa',
@@ -119,12 +117,6 @@ function companyScreen({ name, email, website }: GuideValues): GuideScreen {
       { label: 'Correo', value: email, copy: email },
       { label: 'Categoría', value: 'La más parecida a seguros' },
       { label: 'País', value: 'México' },
-      {
-        label: 'Sitio web',
-        value: website ?? 'El enlace de tu página (está en Ajustes)',
-        ...(website === undefined ? {} : { copy: website }),
-        note: 'Pega tu enlace. No marques «mi negocio no tiene sitio web»: sin sitio, la cuenta no puede enviar mensajes.',
-      },
       { label: 'Zona horaria', value: 'La de tu ciudad' },
     ],
     button: 'Siguiente',
@@ -162,13 +154,6 @@ export function guideScreens(values: GuideValues): GuideScreen[] {
 }
 
 /** The agent's own data for the guide: what they will copy into Facebook's fields. */
-export function guideValues(
-  agent: { name: string; email: string; public_email: string | null; slug: string | null },
-  siteUrl: string,
-): GuideValues {
-  return {
-    name: agent.name,
-    email: agent.public_email ?? agent.email,
-    website: agent.slug === null ? undefined : `${siteUrl}/agente/${agent.slug}`,
-  };
+export function guideValues(agent: { name: string; email: string }): GuideValues {
+  return { name: agent.name, email: agent.email };
 }

@@ -25,28 +25,28 @@ export type Database = {
           Tables: {
             "agents": {
                   Row: {
-                    "bot_enabled": boolean,"city": string | null,"created_at": string,"description": string | null,"email": string,"id": string,"name": string,"onboarding_step": number,"public_email": string | null,"slug": string | null
+                    "agent_type": string | null,"bot_enabled": boolean,"city": string | null,"created_at": string,"description": string | null,"email": string,"id": string,"name": string,"onboarding_step": number,"public_email": string | null,"slug": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "bot_enabled"?: boolean,"city"?: string | null,"created_at"?: string,"description"?: string | null,"email"?: string,"id": string,"name"?: string,"onboarding_step"?: number,"public_email"?: string | null,"slug"?: string | null
+                    "agent_type"?: string | null,"bot_enabled"?: boolean,"city"?: string | null,"created_at"?: string,"description"?: string | null,"email"?: string,"id": string,"name"?: string,"onboarding_step"?: number,"public_email"?: string | null,"slug"?: string | null
                   }
                   Update: {
-                    "bot_enabled"?: boolean,"city"?: string | null,"created_at"?: string,"description"?: string | null,"email"?: string,"id"?: string,"name"?: string,"onboarding_step"?: number,"public_email"?: string | null,"slug"?: string | null
+                    "agent_type"?: string | null,"bot_enabled"?: boolean,"city"?: string | null,"created_at"?: string,"description"?: string | null,"email"?: string,"id"?: string,"name"?: string,"onboarding_step"?: number,"public_email"?: string | null,"slug"?: string | null
                   }
                   Relationships: [
                     
                   ]
                 },"contacts": {
                   Row: {
-                    "agent_id": string,"bot_paused": boolean,"bot_version": number,"created_at": string,"data": NonNullable<Json>,"id": string,"last_message_at": string | null,"name": string,"stage": Database["public"]['Enums']["contact_stage"],"updated_at": string,"wa_id": string
+                    "agent_id": string,"bot_paused": boolean,"bot_version": number,"client_type": Database["public"]['Enums']["client_type"],"coverage": string | null,"created_at": string,"data": NonNullable<Json>,"id": string,"last_message_at": string | null,"lines": string[],"name": string,"next_contact_on": string | null,"policy_number": string | null,"policy_start_on": string | null,"stage": Database["public"]['Enums']["contact_stage"],"updated_at": string,"wa_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"bot_paused"?: boolean,"bot_version"?: number,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_message_at"?: string | null,"name"?: string,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"wa_id": string
+                    "agent_id": string,"bot_paused"?: boolean,"bot_version"?: number,"client_type"?: Database["public"]['Enums']["client_type"],"coverage"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_message_at"?: string | null,"lines"?: string[],"name"?: string,"next_contact_on"?: string | null,"policy_number"?: string | null,"policy_start_on"?: string | null,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"wa_id": string
                   }
                   Update: {
-                    "agent_id"?: string,"bot_paused"?: boolean,"bot_version"?: number,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_message_at"?: string | null,"name"?: string,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"wa_id"?: string
+                    "agent_id"?: string,"bot_paused"?: boolean,"bot_version"?: number,"client_type"?: Database["public"]['Enums']["client_type"],"coverage"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_message_at"?: string | null,"lines"?: string[],"name"?: string,"next_contact_on"?: string | null,"policy_number"?: string | null,"policy_start_on"?: string | null,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"wa_id"?: string
                   }
                   Relationships: [
                     {
@@ -109,14 +109,10 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            "agent_page":
-{ Args: { "p_slug": string }; Returns: {
-              "city": string,"description": string,"name": string,"public_email": string,"whatsapp_phone": string
-            }[]
-                           }
+            [_ in never]: never
           }
           Enums: {
-            "connection_status": "pending"|"connected"|"disconnected","contact_stage": "nuevo"|"en_proceso"|"listo"|"cotizado"|"cerrado","message_sender": "customer"|"bot"|"agent"
+            "client_type": "prospecto"|"cliente"|"antiguo_cliente","connection_status": "pending"|"connected"|"disconnected","contact_stage": "nuevo"|"en_proceso"|"listo"|"cotizado"|"cerrado","message_sender": "customer"|"bot"|"agent"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -236,7 +232,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "connection_status": ["pending", "connected", "disconnected"],"contact_stage": ["nuevo", "en_proceso", "listo", "cotizado", "cerrado"],"message_sender": ["customer", "bot", "agent"]
+            "client_type": ["prospecto", "cliente", "antiguo_cliente"],"connection_status": ["pending", "connected", "disconnected"],"contact_stage": ["nuevo", "en_proceso", "listo", "cotizado", "cerrado"],"message_sender": ["customer", "bot", "agent"]
           }
         }
 } as const

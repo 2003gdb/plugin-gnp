@@ -35,10 +35,8 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - (2026-11-09) Login: ideally Google or a code by email; "por hoy" email and password.
 - (2026-11-09) No third party portals for the agent: "ningún portal de 360 Dialog". Steps on Meta's side should stay inside our app where possible ("si se puede en nuestra app mejor, que no entre a business.facebook.com").
 - (2026-11-11) Sharing old chats when connecting (Meta's "Share all chats / Don't share chats"): "Agent decides". The portal explains both and recommends neither.
-- (2026-11-17) The onboarding asks the agent about themselves and gives them their own web page: "lets create a great onboarding with a series of steps. where we say lets us know about you, we'll make you your own webpage".
-- (2026-11-17) Order of the questions: "description-> email (specify that is for public use) -> city they work on". For the description, help with the question "What do you want to transmit to your customers?" and examples. For the city, show "the top results at the top as they type" with "as few clicks as possibles".
-- (2026-11-17) Tone: "always approach the onboarding as if it was for their public benefit, dont mention is for meta verification".
-- (2026-11-17) At the end: "Congratutalte them when finishing and tell them their website is getting built while they continue with following steps".
+- (2026-11-23) The first setup asks only the person's name and whether they are an agent or a broker, and saves it: "quitar el campo de descripcion quitar la funcionalidad de la pagina web y simplemente pedir el nombre de la persona y pedir si es agente o corredor y guardar eso en db".
+- Replaced (2026-11-17): a profile onboarding that built the agent's own web page (description, public email, city, congratulations while "their website is getting built").
 
 ### WhatsApp number
 - (2026-11-09) Each agent uses their own number: "que cada agente nos pase su numero". Either the agent or the owner's company can buy it ("ambas funcionan").
@@ -48,7 +46,8 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - Replaced (2026-11-09): Coexistence first: "We should prioritize coexistance" (the bot and the agent's WhatsApp Business app share the number).
 - Replaced (2026-11-12): César: "la idea con cesar es que tenga coexistencia con un nuevo numero que compro".
 - (2026-11-17) Ideally we buy the number: "if we could just buy the number for the agent so that they don't need to buy the number themselves, that would also be easier for them".
-- (2026-11-17) Each agent keeps their own Meta business account ("Path B"), and the portal makes their website: "Lets go with PATH B and lets make it so that when onboarded we create a website fr them in our domain". The page is "Public and indexed".
+- (2026-11-17) Each agent keeps their own Meta business account ("Path B"): "Lets go with PATH B".
+- Replaced (2026-11-17, dropped 2026-11-23): the portal makes each agent a public, indexed website on our domain.
 
 ### Bot
 - (2026-11-12) Follows the conversation spec in `spec/` (draft v3 in markdown). Owner approved the change on 2026-11-12, after Erick's review of PR #49.
@@ -64,6 +63,8 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - (2026-11-05) "a portal web portal ... very simple where he logs in and it works as a crm".
 - (2026-11-05) "it should be a web app, not matter window or mac".
 - (2026-11-23) Clients shown as a table, not a list ("en forma de tabla en lugar de forma de lista"), with the filters on the left ("donde los filtros esten a la izquierda") and when we last contacted each client ("cuando fue la ultima vez que lo contactamos"). Messages from the bot count as contact too ("si", asked whether to include them).
+- (2026-11-23) The clients table has: name; client type ("prospecto / cliente / antiguo cliente"); stage of the process and whether it is quoted or pending a quote; last contact; next planned contact; insurance line with several tags per client ("Autos, Vida, etc."); policy number; start date; coverages or needs. "Tipo de cliente y etapa tienen que ser campos separados: un cliente actual también puede estar en proceso de contratar otra póliza."
+- (2026-11-23) Next: a fuller client card when clicking a client, with the file data (coordinated with Erick) and a section for personal and sales notes.
 
 ### Importing clients from Excel
 - (2026-11-05) "ones he logs in he just needs to upload his excel, it should not matter how its organized a tool should detect and organize it for us, so he confirms everything".
@@ -89,3 +90,4 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - 2026-11-17: owner dropped coexistence for a number used only by the bot, chose each agent's own Meta account with a web page the portal creates on our domain, and described the profile onboarding (description, public email, city). The "share old chats" entry of 2026-11-11 only applied to coexistence.
 - 2026-11-18: owner said that answering customers is enough to start, without business verification.
 - 2026-11-23: owner asked for the clients CRM as a table with filters on the left and the last contact date.
+- 2026-11-23: owner dropped the agent web page and the description; setup asks name and agent or broker. Owner listed the CRM table fields (client type apart from stage) and the fuller client card as next.

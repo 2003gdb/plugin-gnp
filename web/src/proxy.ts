@@ -17,11 +17,8 @@ const PUBLIC_PATHS = [
   '/robots.txt',
 ];
 const AUTH_PAGES = ['/entrar', '/registro', '/confirma-correo'];
-// Each agent's public page: /agente/<slug>.
-const PUBLIC_PREFIX = '/agente/';
-
 function isPublicPath(path: string): boolean {
-  return PUBLIC_PATHS.includes(path) || path.startsWith(PUBLIC_PREFIX);
+  return PUBLIC_PATHS.includes(path);
 }
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {

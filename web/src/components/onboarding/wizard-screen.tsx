@@ -4,7 +4,7 @@ import type { JSX, ReactNode, SubmitEvent } from 'react';
 import { Button, ErrorText, Narrow } from '@/components/ui';
 import { StepIndicator } from './step-indicator';
 
-export const TOTAL_STEPS = 7;
+export const TOTAL_STEPS = 4;
 
 interface WizardScreenProps {
   step: number;

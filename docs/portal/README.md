@@ -20,17 +20,14 @@ Mapa de fallas con cada problema conocido y su arreglo: https://claude.ai/artifa
 
 ## Qué hace
 
-- **Alta del agente** con correo y contraseña (Supabase Auth), y un onboarding de cinco pasos: tres
-  pantallas de perfil (qué quiere transmitir a sus clientes, correo público y ciudad), conectar WhatsApp
-  y probar el bot.
-- **Página pública de cada agente** en `/agente/<slug>`, creada con ese perfil: nombre, ciudad, su
-  texto, correo público y, con un número conectado, un botón de WhatsApp. Es el sitio web que el agente
-  pega en el alta de Meta.
+- **Alta del agente** con correo y contraseña (Supabase Auth), y un onboarding de cuatro pasos: nombre y
+  si es agente o corredor, guía de Facebook, conectar WhatsApp y probar el bot.
 - **Conexión de WhatsApp** con Kapso y un número dedicado: el número es solo del asistente y el agente
   responde desde el portal (decisión del dueño del 2026-11-17; antes, coexistencia). Sin `KAPSO_API_KEY`
   el portal corre en modo de prueba y finge la conexión.
-- **CRM**: clientes por etapa, la conversación de cada uno, responder desde el portal, editar los datos
-  y pausar el bot. El bot se pausa solo cuando el agente contesta.
+- **CRM**: tabla de clientes con filtros por etapa y tipo de cliente; ramo, póliza, fecha de inicio,
+  coberturas, último y próximo contacto. La conversación de cada uno, responder desde el portal, editar
+  los datos y pausar el bot. El bot se pausa solo cuando el agente contesta.
 - **`/probar`**: un chat para probar el bot sin WhatsApp, con el mismo pipeline que WhatsApp.
 - **Varios agentes** desde el principio: cada uno con su número y sus datos, separados por RLS.
 
@@ -61,13 +58,12 @@ todas con RLS por `agent_id = auth.uid()`:
 
 | Tabla | Para qué |
 |---|---|
-| `agents` | Un agente por usuario de Supabase Auth: nombre, paso del onboarding, bot encendido y su página pública (`slug`, `description`, `public_email`, `city`) |
+| `agents` | Un agente por usuario de Supabase Auth: nombre, agente o corredor (`agent_type`), paso del onboarding, bot encendido. `slug` enruta el puente de Jotform; `description`, `public_email` y `city` quedaron de la página pública quitada |
 | `whatsapp_connections` | El número de cada agente: proveedor, estado, `phone_number_id` (enruta el webhook) |
-| `contacts` | Clientes del CRM: etapa, datos que recogió el bot, bot pausado |
+| `contacts` | Clientes del CRM: tipo de cliente, etapa, ramos, póliza, fechas, coberturas, datos que recogió el bot, bot pausado |
 | `messages` | Historial: quién lo mandó, texto, id del proveedor para descartar duplicados, estado del envío |
 
-Un visitante sin sesión lee la página de un agente solo por la función `public.agent_page(p_slug)`, que
-devuelve los campos públicos y nada más. Ninguna tabla tiene política para `anon`.
+Ninguna tabla ni función está abierta a `anon`.
 
 ## Registro de decisiones
 
@@ -103,3 +99,5 @@ posteriores. «Dueño» es Carlos.
 | 2026-11-20 | Puente con Jotform: `/api/jotform/message` recibe cada mensaje de un agente de Jotform y devuelve la respuesta del bot | Probar el bot con clientes reales mientras ningún agente puede conectar su número por Meta ([`jotform.md`](jotform.md)) | Dueño |
 | 2026-11-22 | Con un número ya conectado, el onboarding salta la guía de Facebook y «Conectar», y Ajustes oculta «Reconectar» | César usará un número que Carlos conectó con su Facebook; esos botones lo mandarían a la ventana de Meta con su cuenta restringida | Dueño |
 | 2026-11-23 | `/probar?datos=1` muestra junto al chat de prueba lo que se guarda: la fila del contacto, `contacts.data` y cada mensaje con su estado | Que el equipo vea qué anota el bot en cada paso. Solo por enlace: los agentes ven `/probar` como siempre | Dueño |
+| 2026-11-23 | El onboarding pide solo nombre y si es agente o corredor (`agents.agent_type`). Se quitan la página pública `/agente/<slug>`, la función `agent_page` y las pantallas de descripción, correo público y ciudad. Las columnas `slug`, `description`, `public_email` y `city` se quedan | Pedido del dueño. `slug` aún enruta el puente de Jotform; borrar la función cierra la única lectura para `anon` | Dueño |
+| 2026-11-23 | Clientes: `client_type` (prospecto, cliente, antiguo cliente) aparte de `stage`; ramos en `contacts.lines` con lista fija (Autos, Vida, Gastos médicos, Hogar, Daños, Otro); próximo contacto, póliza, fecha de inicio y coberturas en columnas. La etapa «Listo para cotizar» se llama «Pendiente de cotizar» | Pedido del dueño: un cliente actual puede estar contratando otra póliza. Lista fija para poder filtrar; se amplía con una migración | Dueño; lista de ramos, Claude |
