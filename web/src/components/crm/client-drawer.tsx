@@ -33,6 +33,8 @@ interface Props {
 export function ClientDrawer(props: Props): JSX.Element {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(props.initialTab);
+  // Lives here so it survives switching tabs.
+  const [paused, setPaused] = useState(props.contact.bot_paused);
   const { closeHref } = props;
 
   useEffect(() => {
@@ -76,6 +78,7 @@ export function ClientDrawer(props: Props): JSX.Element {
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col">
+              <BotPauseBar contactId={props.contact.id} paused={paused} onChange={setPaused} />
               <MessageThread messages={props.messages} />
               <ReplyBox contactId={props.contact.id} />
             </div>
@@ -88,8 +91,6 @@ export function ClientDrawer(props: Props): JSX.Element {
 
 function Header({ contact, closeHref }: Props): JSX.Element {
   const [name, setName] = useState(contact.name);
-  const [paused, setPaused] = useState(contact.bot_paused);
-  const save = useSave();
   const autosave = useAutosave((value: string) =>
     updateContactField(contact.id, { field: 'name', value }),
   );
@@ -113,24 +114,6 @@ function Header({ contact, closeHref }: Props): JSX.Element {
         <div className="flex h-5 items-center gap-3">
           <p className="text-[13px] text-neutral-500">{phone}</p>
           <SaveIndicator />
-        </div>
-        <div className="mt-2.5 flex items-center gap-2">
-          <Switch
-            size="sm"
-            checked={!paused}
-            label="El asistente responde a este cliente"
-            onChange={(on) => {
-              setPaused(!on);
-              void save(async () => {
-                const result = await updateContactField(contact.id, { field: 'botPaused', value: !on });
-                if (!result.ok) setPaused(on);
-                return result;
-              });
-            }}
-          />
-          <span className={`text-[13px] ${paused ? 'font-medium text-amber-700' : 'text-neutral-600'}`}>
-            {paused ? 'Asistente en pausa: tú respondes' : 'El asistente responde'}
-          </span>
         </div>
       </div>
       <Link
@@ -180,6 +163,43 @@ function Tabs({
           {item.label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Top of the conversation: whether the assistant answers this client. Saves at once. */
+function BotPauseBar({
+  contactId,
+  paused,
+  onChange,
+}: {
+  contactId: string;
+  paused: boolean;
+  onChange: (paused: boolean) => void;
+}): JSX.Element {
+  const save = useSave();
+  return (
+    <div
+      className={`flex items-center gap-2.5 border-b px-5 py-2 transition-colors ${
+        paused ? 'border-amber-100 bg-amber-50/60' : 'border-neutral-100'
+      }`}
+    >
+      <Switch
+        size="sm"
+        checked={!paused}
+        label="El asistente responde a este cliente"
+        onChange={(on) => {
+          onChange(!on);
+          void save(async () => {
+            const result = await updateContactField(contactId, { field: 'botPaused', value: !on });
+            if (!result.ok) onChange(on);
+            return result;
+          });
+        }}
+      />
+      <span className={`text-[13px] ${paused ? 'font-medium text-amber-800' : 'text-neutral-600'}`}>
+        {paused ? 'Asistente en pausa: tú respondes a este cliente' : 'El asistente responde a este cliente'}
+      </span>
     </div>
   );
 }
