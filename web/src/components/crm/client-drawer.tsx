@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { updateContactField } from '@/app/actions/crm';
+import { Switch } from '@/components/ui';
 import type { ContactData } from '@/types';
 import { Avatar } from './avatar';
 import { ClientDetails } from './client-details';
@@ -15,13 +16,13 @@ import { formatPhone } from './format';
 import { MessageThread } from './message-thread';
 import type { ThreadMessage } from './message-thread';
 import { ReplyBox } from './reply-box';
-import { SaveIndicator, SaveStatusProvider } from './save-status';
+import { SaveIndicator, SaveStatusProvider, useSave } from './save-status';
 import { useAutosave } from './use-autosave';
 
 export type Tab = 'datos' | 'conversacion';
 
 interface Props {
-  contact: DetailContact & { name: string; wa_id: string };
+  contact: DetailContact & { name: string; wa_id: string; bot_paused: boolean };
   data: ContactData;
   lastContact: string | null;
   messages: ThreadMessage[];
@@ -87,6 +88,8 @@ export function ClientDrawer(props: Props): JSX.Element {
 
 function Header({ contact, closeHref }: Props): JSX.Element {
   const [name, setName] = useState(contact.name);
+  const [paused, setPaused] = useState(contact.bot_paused);
+  const save = useSave();
   const autosave = useAutosave((value: string) =>
     updateContactField(contact.id, { field: 'name', value }),
   );
@@ -110,6 +113,24 @@ function Header({ contact, closeHref }: Props): JSX.Element {
         <div className="flex h-5 items-center gap-3">
           <p className="text-[13px] text-neutral-500">{phone}</p>
           <SaveIndicator />
+        </div>
+        <div className="mt-2.5 flex items-center gap-2">
+          <Switch
+            size="sm"
+            checked={!paused}
+            label="El asistente responde a este cliente"
+            onChange={(on) => {
+              setPaused(!on);
+              void save(async () => {
+                const result = await updateContactField(contact.id, { field: 'botPaused', value: !on });
+                if (!result.ok) setPaused(on);
+                return result;
+              });
+            }}
+          />
+          <span className={`text-[13px] ${paused ? 'font-medium text-amber-700' : 'text-neutral-600'}`}>
+            {paused ? 'Asistente en pausa: tú respondes' : 'El asistente responde'}
+          </span>
         </div>
       </div>
       <Link

@@ -145,6 +145,8 @@ async function runBotStep(db: Db, { agent, first, text }: BotTurn): Promise<BotS
   let contact = first;
   for (let attempt = 0; attempt < MAX_BOT_TRIES; attempt++) {
     if (attempt > 0) contact = await loadContact(db, agent.id, contact.id);
+    // The agent paused the assistant for this client from the client panel.
+    if (contact.bot_paused) return null;
 
     const out = await bot.reply({
       agent: { id: agent.id, name: agent.name },

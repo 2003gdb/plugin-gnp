@@ -42,7 +42,7 @@ async function loadClient(supabase: Supabase, id: string) {
     supabase
       .from('contacts')
       .select(
-        'id, name, wa_id, stage, data, client_type, lines, next_contact_on, policy_number, policy_start_on, coverage',
+        'id, name, wa_id, stage, data, bot_paused, client_type, lines, next_contact_on, policy_number, policy_start_on, coverage',
       )
       .eq('id', id)
       .maybeSingle(),
@@ -85,11 +85,8 @@ export default async function ClientesPage({
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="flex items-end justify-between gap-4 border-b border-neutral-200/80 px-5 pt-3">
+      <header className="border-b border-neutral-200/80 px-5 pt-3">
         <TypeTabs query={query} />
-        <p className="hidden pb-3 text-[13px] text-neutral-400 tabular-nums sm:block">
-          {clients.length} {clients.length === 1 ? 'cliente' : 'clientes'}
-        </p>
       </header>
       <FilterBar query={query} />
 

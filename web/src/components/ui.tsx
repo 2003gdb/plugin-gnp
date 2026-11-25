@@ -101,3 +101,40 @@ export function Narrow({
     </main>
   );
 }
+
+/** iOS-style switch. `size="sm"` for inline use (the client panel). */
+export function Switch({
+  checked,
+  onChange,
+  label,
+  size = 'md',
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+  size?: 'sm' | 'md';
+}): JSX.Element {
+  const track = size === 'sm' ? 'h-[18px] w-[30px]' : 'h-[26px] w-[44px]';
+  const knob = size === 'sm' ? 'h-3.5 w-3.5 top-[2px] left-[2px]' : 'h-5 w-5 top-[3px] left-[3px]';
+  const shift = size === 'sm' ? 'translate-x-[12px]' : 'translate-x-[18px]';
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => {
+        onChange(!checked);
+      }}
+      className={`relative shrink-0 rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900/20 ${track} ${
+        checked ? 'bg-emerald-500' : 'bg-neutral-200'
+      }`}
+    >
+      <span
+        className={`absolute rounded-full bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] ${knob} ${
+          checked ? shift : ''
+        }`}
+      />
+    </button>
+  );
+}

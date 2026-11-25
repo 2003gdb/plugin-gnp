@@ -42,6 +42,7 @@ export const fieldSchema = z.discriminatedUnion('field', [
       .array(z.enum(['autos', 'vida', 'gastos_medicos', 'hogar', 'danos', 'otro'], 'Ramo no válido.'))
       .transform((lines) => [...new Set(lines)]),
   }),
+  z.object({ field: z.literal('botPaused'), value: z.boolean('Valor no válido.') }),
   z.object({ field: z.literal('nextContactOn'), value: optionalDate }),
   z.object({ field: z.literal('policyStartOn'), value: optionalDate }),
   z.object({
@@ -69,6 +70,8 @@ export function fieldPatch(f: Field): ContactUpdate {
       return { client_type: f.value };
     case 'lines':
       return { lines: f.value };
+    case 'botPaused':
+      return { bot_paused: f.value };
     case 'nextContactOn':
       return { next_contact_on: f.value };
     case 'policyStartOn':

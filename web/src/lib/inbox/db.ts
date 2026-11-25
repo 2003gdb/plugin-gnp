@@ -7,7 +7,7 @@ import type { Database, Json } from '@/types/database';
 export type Db = ReturnType<typeof createAdminClient>;
 export type ContactRow = Pick<
   Contact,
-  'id' | 'name' | 'stage' | 'data' | 'bot_version'
+  'id' | 'name' | 'stage' | 'data' | 'bot_paused' | 'bot_version'
 >;
 export type ContactUpdate = Database['public']['Tables']['contacts']['Update'];
 type MessageInsert = Database['public']['Tables']['messages']['Insert'];
@@ -18,7 +18,7 @@ export interface ContactRef {
   contactId: string;
 }
 
-const CONTACT_COLUMNS = 'id, name, stage, data, bot_version';
+const CONTACT_COLUMNS = 'id, name, stage, data, bot_paused, bot_version';
 const HISTORY_LIMIT = 30;
 const UNIQUE_VIOLATION = '23505';
 

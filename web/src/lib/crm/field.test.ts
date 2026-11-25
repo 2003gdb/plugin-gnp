@@ -16,6 +16,7 @@ describe('fieldSchema + fieldPatch', () => {
       next_contact_on: '2026-12-01',
     });
     expect(patch({ field: 'policyNumber', value: ' GNP-1 ' })).toEqual({ policy_number: 'GNP-1' });
+    expect(patch({ field: 'botPaused', value: true })).toEqual({ bot_paused: true });
   });
 
   it('turns empty dates and text into null', () => {
@@ -25,6 +26,7 @@ describe('fieldSchema + fieldPatch', () => {
 
   it('refuses unknown fields and values, bad dates and long text', () => {
     expect(ok({ field: 'bot_paused', value: true })).toBe(false);
+    expect(ok({ field: 'botPaused', value: 'yes' })).toBe(false);
     expect(ok({ field: 'clientType', value: 'vip' })).toBe(false);
     expect(ok({ field: 'lines', value: ['barcos'] })).toBe(false);
     expect(ok({ field: 'nextContactOn', value: '01/12/2026' })).toBe(false);
