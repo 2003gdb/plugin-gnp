@@ -1,20 +1,17 @@
 'use client';
 
-// Client panel: slides in from the right over the table and leaves the same way. Closes with ✕,
-// Esc or a click on the dimmed table. Two tabs: «Datos» and «Conversación».
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+// Client panel: slides in from the right over the table and leaves the same way. It opens in the same
+// frame as the click with what the row already knows; the rest fills in when the detail arrives
+// (usually prefetched on hover). Closes with ✕, Esc or a click on the dimmed table.
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { updateContactField } from '@/app/actions/crm';
 import { Switch } from '@/components/ui';
-import type { ContactData } from '@/types';
+import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import { Avatar } from './avatar';
-import { ClientDetails } from './client-details';
-import type { DetailContact } from './client-details';
+import { ClientDetails, DetailsSkeleton } from './client-details';
 import { formatPhone } from './format';
 import { MessageThread } from './message-thread';
-import type { ThreadMessage } from './message-thread';
 import { ReplyBox } from './reply-box';
 import { SaveIndicator, SaveStatusProvider, useSave } from './save-status';
 import { useAutosave } from './use-autosave';
@@ -22,65 +19,84 @@ import { useAutosave } from './use-autosave';
 export type Tab = 'datos' | 'conversacion';
 
 interface Props {
-  contact: DetailContact & { name: string; wa_id: string; bot_paused: boolean };
-  data: ContactData;
-  lastContact: string | null;
-  messages: ThreadMessage[];
-  closeHref: string;
+  summary: ClientRow;
+  detail: ClientDetail | undefined;
+  error: string | undefined;
   initialTab: Tab;
+  onClose: () => void;
+  /** An edit was made: keep the table row and the cached detail in step. */
+  onChange: (patch: Partial<ClientDetail>) => void;
+  /** A message was sent: load the conversation again. */
+  onReload: () => void;
 }
 
 export function ClientDrawer(props: Props): JSX.Element {
-  const router = useRouter();
   const [tab, setTab] = useState<Tab>(props.initialTab);
-  // Lives here so it survives switching tabs.
-  const [paused, setPaused] = useState(props.contact.bot_paused);
-  const { closeHref } = props;
+  const { onClose } = props;
 
   useEffect(() => {
     function onKey(e: KeyboardEvent): void {
-      if (e.key === 'Escape') router.push(closeHref, { scroll: false });
+      if (e.key === 'Escape') onClose();
     }
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
     };
-  }, [router, closeHref]);
+  }, [onClose]);
 
   function pick(next: Tab): void {
     setTab(next);
     const url = new URL(window.location.href);
     if (next === 'datos') url.searchParams.delete('tab');
     else url.searchParams.set('tab', next);
-    window.history.replaceState(null, '', url);
+    window.history.replaceState(window.history.state, '', url);
   }
 
+  const { detail } = props;
   return (
     <SaveStatusProvider>
       <div className="fixed inset-0 z-40">
-        <Link
-          href={closeHref}
-          scroll={false}
-          aria-label="Cerrar ficha"
-          className="scrim-in absolute inset-0 block bg-neutral-900/15"
-        />
+        <div aria-hidden onClick={onClose} className="scrim-in absolute inset-0 bg-neutral-900/15" />
         <aside
           role="dialog"
           aria-modal="true"
           aria-label="Ficha del cliente"
           className="panel-in absolute inset-y-0 right-0 flex w-full flex-col bg-white shadow-[-12px_0_40px_rgba(0,0,0,0.08)] sm:inset-y-2 sm:right-2 sm:w-[440px] sm:rounded-xl sm:border sm:border-neutral-200/80"
         >
-          <Header {...props} />
-          <Tabs tab={tab} count={props.messages.length} onPick={pick} />
-          {tab === 'datos' ? (
+          <Header summary={props.summary} onClose={onClose} onChange={props.onChange} />
+          <Tabs tab={tab} count={detail?.messages.length} onPick={pick} />
+          {props.error !== undefined && detail === undefined ? (
+            <p role="alert" className="px-5 py-6 text-[13px] text-red-600">
+              {props.error}
+            </p>
+          ) : tab === 'datos' ? (
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-              <ClientDetails contact={props.contact} data={props.data} lastContact={props.lastContact} />
+              {detail === undefined ? (
+                <DetailsSkeleton />
+              ) : (
+                <ClientDetails key={detail.id} detail={detail} onChange={props.onChange} />
+              )}
             </div>
           ) : (
             <div className="flex min-h-0 flex-1 flex-col">
-              <BotPauseBar contactId={props.contact.id} paused={paused} onChange={setPaused} />
-              <MessageThread messages={props.messages} />
-              <ReplyBox contactId={props.contact.id} />
+              {detail === undefined ? (
+                <div className="flex-1 px-5 py-5">
+                  <DetailsSkeleton />
+                </div>
+              ) : (
+                <>
+                  <BotPauseBar
+                    key={detail.id}
+                    contactId={detail.id}
+                    initial={detail.bot_paused}
+                    onChange={(paused) => {
+                      props.onChange({ bot_paused: paused });
+                    }}
+                  />
+                  <MessageThread messages={detail.messages} />
+                </>
+              )}
+              <ReplyBox contactId={props.summary.id} onSent={props.onReload} />
             </div>
           )}
         </aside>
@@ -89,15 +105,25 @@ export function ClientDrawer(props: Props): JSX.Element {
   );
 }
 
-function Header({ contact, closeHref }: Props): JSX.Element {
-  const [name, setName] = useState(contact.name);
-  const autosave = useAutosave((value: string) =>
-    updateContactField(contact.id, { field: 'name', value }),
-  );
-  const phone = formatPhone(contact.wa_id);
+function Header({
+  summary,
+  onClose,
+  onChange,
+}: {
+  summary: ClientRow;
+  onClose: () => void;
+  onChange: (patch: Partial<ClientDetail>) => void;
+}): JSX.Element {
+  const [name, setName] = useState(summary.name);
+  const autosave = useAutosave(async (value: string) => {
+    const result = await updateContactField(summary.id, { field: 'name', value });
+    if (result.ok) onChange({ name: value.trim() });
+    return result;
+  });
+  const phone = formatPhone(summary.wa_id);
   return (
     <header className="flex items-start gap-3 px-5 pt-5 pb-3">
-      <Avatar name={name} fallback={contact.wa_id} size="lg" />
+      <Avatar name={name} fallback={summary.wa_id} size="lg" />
       <div className="min-w-0 flex-1">
         <input
           aria-label="Nombre"
@@ -116,16 +142,16 @@ function Header({ contact, closeHref }: Props): JSX.Element {
           <SaveIndicator />
         </div>
       </div>
-      <Link
-        href={closeHref}
-        scroll={false}
+      <button
+        type="button"
+        onClick={onClose}
         aria-label="Cerrar"
         className="press -mr-1.5 grid h-8 w-8 place-items-center rounded-lg text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
         </svg>
-      </Link>
+      </button>
     </header>
   );
 }
@@ -136,12 +162,15 @@ function Tabs({
   onPick,
 }: {
   tab: Tab;
-  count: number;
+  count: number | undefined;
   onPick: (tab: Tab) => void;
 }): JSX.Element {
   const items: { id: Tab; label: string }[] = [
     { id: 'datos', label: 'Datos' },
-    { id: 'conversacion', label: count > 0 ? `Conversación · ${String(count)}` : 'Conversación' },
+    {
+      id: 'conversacion',
+      label: count !== undefined && count > 0 ? `Conversación · ${String(count)}` : 'Conversación',
+    },
   ];
   return (
     <div role="tablist" className="flex gap-5 border-b border-neutral-200/80 px-5">
@@ -170,13 +199,14 @@ function Tabs({
 /** Top of the conversation: whether the assistant answers this client. Saves at once. */
 function BotPauseBar({
   contactId,
-  paused,
+  initial,
   onChange,
 }: {
   contactId: string;
-  paused: boolean;
+  initial: boolean;
   onChange: (paused: boolean) => void;
 }): JSX.Element {
+  const [paused, setPaused] = useState(initial);
   const save = useSave();
   return (
     <div
@@ -189,10 +219,14 @@ function BotPauseBar({
         checked={!paused}
         label="El asistente responde a este cliente"
         onChange={(on) => {
+          setPaused(!on);
           onChange(!on);
           void save(async () => {
             const result = await updateContactField(contactId, { field: 'botPaused', value: !on });
-            if (!result.ok) onChange(on);
+            if (!result.ok) {
+              setPaused(on);
+              onChange(on);
+            }
             return result;
           });
         }}

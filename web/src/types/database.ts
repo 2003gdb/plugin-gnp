@@ -39,14 +39,14 @@ export type Database = {
                   ]
                 },"contacts": {
                   Row: {
-                    "agent_id": string,"bot_paused": boolean,"bot_version": number,"client_type": Database["public"]['Enums']["client_type"],"coverage": string | null,"created_at": string,"data": NonNullable<Json>,"id": string,"last_message_at": string | null,"lines": string[],"name": string,"next_contact_on": string | null,"policy_number": string | null,"policy_start_on": string | null,"stage": Database["public"]['Enums']["contact_stage"],"updated_at": string,"wa_id": string
+                    "agent_id": string,"bot_paused": boolean,"bot_version": number,"client_type": Database["public"]['Enums']["client_type"],"coverage": string | null,"created_at": string,"last_contact_at": string | null,"data": NonNullable<Json>,"id": string,"last_message_at": string | null,"lines": string[],"name": string,"next_contact_on": string | null,"plates": string | null,"policy_number": string | null,"policy_start_on": string | null,"rfc": string | null,"search_text": string | null,"stage": Database["public"]['Enums']["contact_stage"],"updated_at": string,"vin": string | null,"wa_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"bot_paused"?: boolean,"bot_version"?: number,"client_type"?: Database["public"]['Enums']["client_type"],"coverage"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_message_at"?: string | null,"lines"?: string[],"name"?: string,"next_contact_on"?: string | null,"policy_number"?: string | null,"policy_start_on"?: string | null,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"wa_id": string
+                    "agent_id": string,"bot_paused"?: boolean,"bot_version"?: number,"client_type"?: Database["public"]['Enums']["client_type"],"coverage"?: string | null,"created_at"?: string,"last_contact_at"?: string | null,"data"?: NonNullable<Json>,"id"?: string,"last_message_at"?: string | null,"lines"?: string[],"name"?: string,"next_contact_on"?: string | null,"plates"?: string | null,"policy_number"?: string | null,"policy_start_on"?: string | null,"rfc"?: string | null,"vin"?: string | null,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"wa_id": string
                   }
                   Update: {
-                    "agent_id"?: string,"bot_paused"?: boolean,"bot_version"?: number,"client_type"?: Database["public"]['Enums']["client_type"],"coverage"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_message_at"?: string | null,"lines"?: string[],"name"?: string,"next_contact_on"?: string | null,"policy_number"?: string | null,"policy_start_on"?: string | null,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"wa_id"?: string
+                    "agent_id"?: string,"bot_paused"?: boolean,"bot_version"?: number,"client_type"?: Database["public"]['Enums']["client_type"],"coverage"?: string | null,"created_at"?: string,"last_contact_at"?: string | null,"data"?: NonNullable<Json>,"id"?: string,"last_message_at"?: string | null,"lines"?: string[],"name"?: string,"next_contact_on"?: string | null,"plates"?: string | null,"policy_number"?: string | null,"policy_start_on"?: string | null,"rfc"?: string | null,"vin"?: string | null,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"wa_id"?: string
                   }
                   Relationships: [
                     {
@@ -109,7 +109,9 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "search_norm":
+{ Args: { "t": string }; Returns: string
+                           }
           }
           Enums: {
             "client_type": "prospecto"|"cliente"|"antiguo_cliente","connection_status": "pending"|"connected"|"disconnected","contact_stage": "nuevo"|"en_proceso"|"listo"|"cotizado"|"cerrado","message_sender": "customer"|"bot"|"agent"

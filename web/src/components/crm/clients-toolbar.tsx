@@ -3,13 +3,13 @@
 // Above the clients table: tabs by client type, the stage filter and a search that updates as you type.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import type { JSX } from 'react';
 import { listHref } from '@/lib/crm/list-query';
 import type { ListQuery } from '@/lib/crm/list-query';
 import { CLIENT_TYPES, STAGES } from '@/types';
 
-const SEARCH_DELAY = 300;
+const SEARCH_DELAY = 200;
 const TABS = [{ value: null, label: 'Todos' }, ...CLIENT_TYPES.map((t) => ({ ...t, label: plural(t.label) }))];
 
 function plural(label: string): string {
@@ -90,6 +90,8 @@ function StageMenu({ query }: { query: ListQuery }): JSX.Element {
 function Search({ query }: { query: ListQuery }): JSX.Element {
   const router = useRouter();
   const [value, setValue] = useState(query.q);
+  // In a transition the current list stays on screen until the new one is ready: no flash.
+  const [searching, startSearch] = useTransition();
   const latest = useRef(query);
   useEffect(() => {
     latest.current = query;
@@ -98,7 +100,9 @@ function Search({ query }: { query: ListQuery }): JSX.Element {
   useEffect(() => {
     if (value.trim() === latest.current.q) return;
     const timer = setTimeout(() => {
-      router.replace(listHref({ ...latest.current, q: value.trim() }), { scroll: false });
+      startSearch(() => {
+        router.replace(listHref({ ...latest.current, q: value.trim() }), { scroll: false });
+      });
     }, SEARCH_DELAY);
     return () => {
       clearTimeout(timer);
@@ -115,12 +119,15 @@ function Search({ query }: { query: ListQuery }): JSX.Element {
       <input
         type="search"
         value={value}
-        placeholder="Buscar por nombre o teléfono"
+        placeholder="Buscar por nombre, teléfono, RFC, serie, placas o póliza"
         onChange={(e) => {
           setValue(e.target.value);
         }}
         className="min-w-0 flex-1 bg-transparent text-[13px] text-neutral-900 outline-none placeholder:text-neutral-400"
       />
+      {searching ? (
+        <span role="status" aria-label="Buscando" className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-neutral-300 border-t-neutral-600" />
+      ) : null}
     </label>
   );
 }

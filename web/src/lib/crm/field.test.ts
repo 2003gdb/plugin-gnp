@@ -19,6 +19,20 @@ describe('fieldSchema + fieldPatch', () => {
     expect(patch({ field: 'botPaused', value: true })).toEqual({ bot_paused: true });
   });
 
+  it('cleans RFC, serial number and plates to uppercase without spaces', () => {
+    expect(patch({ field: 'rfc', value: 'gamc 900101 ab1' })).toEqual({ rfc: 'GAMC900101AB1' });
+    expect(patch({ field: 'rfc', value: 'ABC900101AB1' })).toEqual({ rfc: 'ABC900101AB1' });
+    expect(patch({ field: 'vin', value: '3n1cn7ad5kl812345' })).toEqual({ vin: '3N1CN7AD5KL812345' });
+    expect(patch({ field: 'plates', value: 'abc-123-d' })).toEqual({ plates: 'ABC-123-D' });
+    expect(patch({ field: 'rfc', value: '' })).toEqual({ rfc: null });
+  });
+
+  it('refuses a malformed RFC or serial number', () => {
+    expect(ok({ field: 'rfc', value: 'GAMC9001' })).toBe(false);
+    expect(ok({ field: 'vin', value: '3N1CN7AD5KL81234' })).toBe(false); // 16
+    expect(ok({ field: 'vin', value: '3N1CN7AD5KL81234O' })).toBe(false); // has O
+  });
+
   it('turns empty dates and text into null', () => {
     expect(patch({ field: 'policyStartOn', value: '' })).toEqual({ policy_start_on: null });
     expect(patch({ field: 'coverage', value: '  ' })).toEqual({ coverage: null });

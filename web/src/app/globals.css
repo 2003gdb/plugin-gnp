@@ -66,10 +66,10 @@ h3 {
   }
 }
 .panel-in {
-  animation: panel-in 360ms var(--ease-fluid) both;
+  animation: panel-in 220ms var(--ease-fluid) both;
 }
 .scrim-in {
-  animation: scrim-in 240ms ease-out both;
+  animation: scrim-in 160ms ease-out both;
 }
 .saved-fade {
   animation: fade-out 400ms ease-out 1600ms both;

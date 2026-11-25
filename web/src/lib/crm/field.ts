@@ -23,7 +23,28 @@ function optionalText(max: number, tooLong: string): z.ZodType<string | null, st
     .transform((v) => (v === '' ? null : v));
 }
 
+/** An uppercase code with no spaces, checked against `pattern`; "" means none. */
+function optionalCode(pattern: RegExp, message: string): z.ZodType<string | null, string> {
+  return z
+    .string()
+    .transform((v) => v.replace(/\s+/g, '').toUpperCase())
+    .refine((v) => v === '' || pattern.test(v), message)
+    .transform((v) => (v === '' ? null : v));
+}
+
+// RFC: 3 letters (company) or 4 (person), birth or founding date, 3 characters of homoclave.
+const RFC = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/;
+// VIN: 17 characters; I, O and Q are never used.
+const VIN = /^[A-HJ-NPR-Z0-9]{17}$/;
+const PLATES = /^[A-Z0-9-]{5,10}$/;
+
 export const fieldSchema = z.discriminatedUnion('field', [
+  z.object({ field: z.literal('rfc'), value: optionalCode(RFC, 'Revisa el RFC: 12 o 13 caracteres.') }),
+  z.object({
+    field: z.literal('vin'),
+    value: optionalCode(VIN, 'El número de serie tiene 17 caracteres, sin I, O ni Q.'),
+  }),
+  z.object({ field: z.literal('plates'), value: optionalCode(PLATES, 'Revisa las placas.') }),
   z.object({
     field: z.literal('name'),
     value: z.string().trim().max(80, 'El nombre es muy largo.'),
@@ -64,6 +85,12 @@ export function fieldPatch(f: Field): ContactUpdate {
   switch (f.field) {
     case 'name':
       return { name: f.value };
+    case 'rfc':
+      return { rfc: f.value };
+    case 'vin':
+      return { vin: f.value };
+    case 'plates':
+      return { plates: f.value };
     case 'stage':
       return { stage: f.value };
     case 'clientType':

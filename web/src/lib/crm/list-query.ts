@@ -29,8 +29,18 @@ export function listHref(query: ListQuery, cliente?: string): string {
   return s === '' ? '/clientes' : `/clientes?${s}`;
 }
 
-/** A search term safe inside a PostgREST `or=(…ilike…)` filter: no commas, parentheses or wildcards. */
+/**
+ * The `ilike` pattern for `contacts.search_text`, normalized the same way the database builds that
+ * column: lowercase, no accents, no dashes (plates). Wildcards and PostgREST separators are dropped.
+ */
 export function searchPattern(q: string): string | null {
-  const clean = q.replace(/[,()%_*\\:."']/g, ' ').trim();
+  const clean = q
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/-/g, '')
+    .replace(/[,()%_*\\:."']/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return clean === '' ? null : `%${clean}%`;
 }

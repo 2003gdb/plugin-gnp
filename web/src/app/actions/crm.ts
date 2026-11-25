@@ -1,6 +1,8 @@
 'use server';
 
 // CRM server actions for the signed in agent. RLS keeps every query inside the agent's own rows.
+// Client edits do not revalidate /clientes: the page keeps its rows in memory and patches them, so a
+// save never re-reads the whole list.
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { getCurrentAgent } from '@/lib/auth';
@@ -44,10 +46,6 @@ function isText(value: unknown): value is string {
   return typeof value === 'string';
 }
 
-function revalidateContact(contactId: string): void {
-  revalidatePath('/clientes');
-  revalidatePath(`/clientes/${contactId}`);
-}
 
 /** Autosave of one client field from the client panel: name, stage, type, lines, dates, policy. */
 export async function updateContactField(contactId: string, input: unknown): Promise<ActionResult> {
@@ -67,7 +65,6 @@ export async function updateContactField(contactId: string, input: unknown): Pro
     return fail(SAVE_ERROR);
   }
   if (data.length === 0) return fail(NOT_FOUND);
-  revalidateContact(contactId);
   return { ok: true };
 }
 
@@ -139,7 +136,6 @@ export async function updateContactData(
     logger.error('update_contact_data_failed', { error });
     return fail(SAVE_ERROR);
   }
-  revalidateContact(contactId);
   return { ok: true };
 }
 
@@ -166,7 +162,6 @@ async function storeAgentMessage(supabase: Supabase, msg: NewAgentMessage): Prom
     .eq('id', msg.contactId);
   if (contactError !== null)
     logger.error('send_agent_message_contact_failed', { error: contactError });
-  revalidateContact(msg.contactId);
   return message.id;
 }
 
@@ -203,7 +198,6 @@ async function deliver(supabase: Supabase, delivery: Delivery): Promise<SendResu
       .update({ status: 'failed', error: reason })
       .eq('id', messageId);
     if (error !== null) logger.error('send_agent_message_mark_failed', { error });
-    revalidateContact(contact.id);
     return { ok: false, stored: true, error: `No se envió. ${reason}` };
   }
   return { ok: true };

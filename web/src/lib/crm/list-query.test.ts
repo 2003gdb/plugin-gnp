@@ -25,6 +25,9 @@ describe('searchPattern', () => {
   it('wraps the term and strips characters that would break the filter', () => {
     expect(searchPattern('ana')).toBe('%ana%');
     expect(searchPattern('a,b)(%_')).toBe('%a b%');
+    expect(searchPattern('Méndez')).toBe('%mendez%');
+    expect(searchPattern('ABC-123-D')).toBe('%abc123d%');
+    expect(searchPattern('GAMC900101AB1')).toBe('%gamc900101ab1%');
     expect(searchPattern(' , ')).toBeNull();
   });
 });

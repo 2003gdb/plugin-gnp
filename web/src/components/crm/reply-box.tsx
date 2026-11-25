@@ -6,7 +6,14 @@ import type { JSX, SubmitEvent } from 'react';
 import { sendAgentMessage } from '@/app/actions/crm';
 import { useAction } from './use-action';
 
-export function ReplyBox({ contactId }: { contactId: string }): JSX.Element {
+export function ReplyBox({
+  contactId,
+  onSent,
+}: {
+  contactId: string;
+  /** The message was stored (sent or not): the thread should show it. */
+  onSent?: () => void;
+}): JSX.Element {
   const { run, pending, error } = useAction();
   const [text, setText] = useState('');
 
@@ -17,7 +24,10 @@ export function ReplyBox({ contactId }: { contactId: string }): JSX.Element {
       () => sendAgentMessage(contactId, body),
       (result) => {
         // Clear the box once the message is saved, even if WhatsApp did not take it.
-        if (result.ok || 'stored' in result) setText('');
+        if (result.ok || 'stored' in result) {
+          setText('');
+          onSent?.();
+        }
       },
     );
   }

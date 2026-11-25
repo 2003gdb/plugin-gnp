@@ -1,17 +1,14 @@
-// The clients table: five columns. Everything else is in the panel that opens on click.
-import Link from 'next/link';
-import type { JSX } from 'react';
-import { listHref } from '@/lib/crm/list-query';
-import type { ListQuery } from '@/lib/crm/list-query';
+'use client';
+
+// The clients table: five columns. Everything else is in the panel that opens on click. A row is a real
+// link (cmd+click opens a tab) but a plain click opens the panel at once, and hovering prefetches it.
+import type { JSX, MouseEvent } from 'react';
+import type { ClientRow } from '@/lib/crm/clients-data';
 import { CLIENT_TYPES, LINES } from '@/types';
-import type { ClientType, Contact, Stage } from '@/types';
+import type { ClientType, Stage } from '@/types';
 import { Avatar, Pill } from './avatar';
 import type { Tone } from './avatar';
 import { formatPhone, formatShortDate, stageLabel } from './format';
-
-export type ClientRow = Pick<Contact, 'id' | 'name' | 'wa_id' | 'stage' | 'client_type' | 'lines'> & {
-  last_sent_message: { created_at: string }[];
-};
 
 const STAGE_TONE: Record<Stage, Tone> = {
   nuevo: 'blue',
@@ -26,22 +23,43 @@ const lineLabel = (l: string): string => LINES.find((x) => x.value === l)?.label
 
 const COLUMNS = ['Nombre', 'Etapa', 'Tipo', 'Ramo', 'Último contacto'];
 
-function Row({ client: c, href, open }: { client: ClientRow; href: string; open: boolean }): JSX.Element {
-  const last = c.last_sent_message[0]?.created_at;
+interface RowProps {
+  client: ClientRow;
+  href: string;
+  open: boolean;
+  onOpen: (id: string) => void;
+  onPrefetch: (id: string) => void;
+}
+
+function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Element {
+  const last = c.last_contact_at;
+  function click(e: MouseEvent<HTMLAnchorElement>): void {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // new tab: let the browser do it
+    e.preventDefault();
+    onOpen(c.id);
+  }
   const phone = formatPhone(c.wa_id);
   return (
-    <tr className={`relative transition-colors ${open ? 'bg-neutral-50' : 'hover:bg-neutral-50/70'}`}>
+    <tr
+      onPointerEnter={() => {
+        onPrefetch(c.id);
+      }}
+      className={`relative transition-colors active:bg-neutral-100 ${open ? 'bg-neutral-50' : 'hover:bg-neutral-50/70'}`}
+    >
       <td className="py-2.5 pr-4 pl-5">
         <div className="flex items-center gap-3">
           <Avatar name={c.name} fallback={c.wa_id} />
           <div className="min-w-0">
-            <Link
+            <a
               href={href}
-              scroll={false}
+              onClick={click}
+              onFocus={() => {
+                onPrefetch(c.id);
+              }}
               className="block truncate font-medium text-neutral-900 outline-none after:absolute after:inset-0 focus-visible:underline"
             >
               {c.name !== '' ? c.name : phone}
-            </Link>
+            </a>
             {c.name !== '' ? <p className="truncate text-xs text-neutral-500">{phone}</p> : null}
           </div>
         </div>
@@ -58,7 +76,7 @@ function Row({ client: c, href, open }: { client: ClientRow; href: string; open:
         )}
       </td>
       <td className="whitespace-nowrap py-2.5 pr-5 pl-4 text-neutral-500 tabular-nums">
-        {last !== undefined ? formatShortDate(last) : <span className="text-neutral-300">—</span>}
+        {last !== null ? formatShortDate(last) : <span className="text-neutral-300">—</span>}
       </td>
     </tr>
   );
@@ -66,12 +84,16 @@ function Row({ client: c, href, open }: { client: ClientRow; href: string; open:
 
 export function ClientsTable({
   clients,
-  query,
+  hrefFor,
   openId,
+  onOpen,
+  onPrefetch,
 }: {
   clients: ClientRow[];
-  query: ListQuery;
+  hrefFor: (id: string) => string;
   openId: string | null;
+  onOpen: (id: string) => void;
+  onPrefetch: (id: string) => void;
 }): JSX.Element {
   return (
     <table className="w-full text-left text-[14px]">
@@ -92,7 +114,14 @@ export function ClientsTable({
       </thead>
       <tbody className="divide-y divide-neutral-100">
         {clients.map((c) => (
-          <Row key={c.id} client={c} href={listHref(query, c.id)} open={openId === c.id} />
+          <Row
+            key={c.id}
+            client={c}
+            href={hrefFor(c.id)}
+            open={openId === c.id}
+            onOpen={onOpen}
+            onPrefetch={onPrefetch}
+          />
         ))}
       </tbody>
     </table>
