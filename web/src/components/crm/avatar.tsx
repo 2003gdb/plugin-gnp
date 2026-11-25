@@ -31,19 +31,19 @@ export function Avatar({
 
 export type Tone = 'green' | 'blue' | 'amber' | 'gray' | 'violet';
 
-const TONES: Record<Tone, string> = {
-  green: 'bg-emerald-50 text-emerald-700 ring-emerald-600/15',
-  blue: 'bg-sky-50 text-sky-700 ring-sky-600/15',
-  amber: 'bg-amber-50 text-amber-800 ring-amber-600/20',
-  gray: 'bg-neutral-100 text-neutral-600 ring-neutral-500/15',
-  violet: 'bg-violet-50 text-violet-700 ring-violet-600/15',
+// Neutral pill with a colored dot: the color marks the stage without shouting.
+const DOTS: Record<Tone, string> = {
+  green: 'bg-emerald-500',
+  blue: 'bg-sky-500',
+  amber: 'bg-amber-500',
+  gray: 'bg-neutral-400',
+  violet: 'bg-indigo-500',
 };
 
 export function Pill({ tone, children }: { tone: Tone; children: ReactNode }): JSX.Element {
   return (
-    <span
-      className={`inline-flex items-center whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset ${TONES[tone]}`}
-    >
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-neutral-100 py-0.5 pr-2.5 pl-2 text-[12.5px] font-medium text-neutral-700">
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${DOTS[tone]}`} />
       {children}
     </span>
   );
