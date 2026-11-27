@@ -4,6 +4,7 @@ import { requireAgent } from '@/lib/auth';
 import { ConnectionBanner } from '@/components/crm/connection-banner';
 import { Sidebar } from '@/components/shell/sidebar';
 import { createClient } from '@/lib/supabase/server';
+import { assistantStatus } from '@/lib/whatsapp/assistant-status';
 import { logger } from '@/platform/logger';
 
 // Shell for signed in agents who finished onboarding: menu on the left, the page in a white panel.
@@ -14,7 +15,7 @@ export default async function AppLayout({ children }: LayoutProps<'/'>): Promise
   const supabase = await createClient();
   const { data: connection, error } = await supabase
     .from('whatsapp_connections')
-    .select('provider, status, status_reason')
+    .select('provider, status, status_reason, display_phone')
     .eq('agent_id', agent.id)
     .maybeSingle();
   // The banner is a hint; never block the page on it.
@@ -23,7 +24,11 @@ export default async function AppLayout({ children }: LayoutProps<'/'>): Promise
 
   return (
     <div className="flex min-h-dvh flex-col md:h-dvh md:flex-row">
-      <Sidebar name={agent.name} email={agent.email} />
+      <Sidebar
+        name={agent.name}
+        email={agent.email}
+        status={error === null ? assistantStatus(agent.bot_enabled, connection) : null}
+      />
       <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white md:rounded-xl md:border md:border-neutral-200/80 md:shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
           {disconnected ? <ConnectionBanner reason={connection.status_reason} /> : null}

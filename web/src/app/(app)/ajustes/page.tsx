@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import type { JSX, ReactNode } from 'react';
 import { connectWhatsapp } from '@/app/actions/whatsapp';
 import { AgentNameForm, BotEnabledToggle, PendingButton } from '@/components/crm/settings-forms';
@@ -23,8 +22,9 @@ interface ConnectionText {
 }
 
 function connectionText(connection: ConnectionView): ConnectionText {
-  if (connection?.provider === 'test')
-    return { title: 'Modo prueba', detail: 'Los mensajes no salen a WhatsApp.' };
+  // A test account looks like a connected agent, so the owner sees what agents see. Its
+  // display_phone is a label, not a number, so it shows none.
+  if (connection?.provider === 'test') return { title: 'Conectado' };
   if (connection?.status === 'connected') {
     const detail = connectionReasonText(connection.status_reason) ?? connection.display_phone;
     return detail === null ? { title: 'Conectado' } : { title: 'Conectado', detail };
@@ -35,11 +35,6 @@ function connectionText(connection: ConnectionView): ConnectionText {
       connectionReasonText(connection?.status_reason) ?? 'Tus clientes no reciben respuestas.',
   };
 }
-
-const HELP_LINKS = [
-  { href: '/whatsapp/guia', text: 'Qué poner en Facebook' },
-  { href: '/whatsapp/ayuda', text: 'Facebook no aceptó mi número' },
-] as const;
 
 function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
   return (
@@ -100,16 +95,6 @@ export default async function AjustesPage(): Promise<JSX.Element> {
             <ErrorText>{problem}</ErrorText>
           </div>
         ) : null}
-        {HELP_LINKS.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            className="flex items-center justify-between px-4 py-3 text-neutral-700 transition-colors hover:bg-neutral-50"
-          >
-            {link.text}
-            <span aria-hidden className="text-neutral-300">›</span>
-          </Link>
-        ))}
       </Section>
 
       <Section title="Asistente">
