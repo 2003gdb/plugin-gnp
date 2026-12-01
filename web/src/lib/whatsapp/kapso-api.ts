@@ -171,12 +171,65 @@ export type KapsoCustomer = z.infer<typeof customerSchema>;
 export type KapsoSetupLink = z.infer<typeof setupLinkSchema>;
 export type KapsoPhoneNumber = z.infer<typeof phoneNumberSchema>;
 
-/** Message events for one number. `failed` marks replies that WhatsApp could not deliver. */
-const NUMBER_EVENTS = [
-  'whatsapp.message.received',
-  'whatsapp.message.sent',
-  'whatsapp.message.failed',
-];
+const centralWebhookSchema = z.object({
+  id: z.string().min(1),
+  url: z.url(),
+  kind: z.enum(['meta', 'kapso']),
+  active: z.boolean(),
+  phone_number_id: z.string().nullish(),
+});
+const centralWebhookListSchema = z.object({
+  data: z.array(centralWebhookSchema),
+  meta: z.object({ page: z.int().positive(), total_pages: z.int().nonnegative() }),
+});
+type CentralWebhook = z.infer<typeof centralWebhookSchema>;
+type CentralWebhookPage = z.infer<typeof centralWebhookListSchema>;
+
+function centralReceiverNotReady(): KapsoError {
+  return new KapsoError('La recepción central del asistente necesita revisión.', {
+    status: 409,
+    code: 'central_receiver_not_ready',
+  });
+}
+
+function validCentralPage(
+  page: CentralWebhookPage,
+  expected: {
+    readonly page: number;
+    readonly total: number | undefined;
+    readonly phoneNumberId: string;
+  },
+): boolean {
+  return (
+    page.meta.page === expected.page &&
+    page.meta.total_pages >= expected.page &&
+    page.meta.total_pages <= 100 &&
+    (expected.total === undefined || page.meta.total_pages === expected.total) &&
+    page.data.every(
+      (hook) => hook.phone_number_id == null || hook.phone_number_id === expected.phoneNumberId,
+    )
+  );
+}
+
+async function numberWebhooks(phoneNumberId: string): Promise<readonly CentralWebhook[]> {
+  const base = `/platform/v1/whatsapp/phone_numbers/${encodeURIComponent(phoneNumberId)}/webhooks`;
+  const hooks: CentralWebhook[] = [];
+  let total = 1;
+  let expectedTotal: number | undefined;
+  for (let page = 1; page <= total; page++) {
+    const body = await kapsoFetch(
+      `${base}?per_page=100&page=${String(page)}`,
+      centralWebhookListSchema,
+    );
+    if (!validCentralPage(body, { page, total: expectedTotal, phoneNumberId }))
+      throw centralReceiverNotReady();
+    total = body.meta.total_pages;
+    expectedTotal = total;
+    hooks.push(...body.data);
+  }
+  if (new Set(hooks.map((hook) => hook.id)).size !== hooks.length) throw centralReceiverNotReady();
+  return hooks;
+}
 /** Number health for the whole project (payload v2 only). */
 const PROJECT_EVENTS = [
   'whatsapp.phone_number.disconnected',
@@ -217,18 +270,21 @@ export async function listCustomerNumbers(customerId: string): Promise<KapsoPhon
   return res.data ?? [];
 }
 
-/** Subscribes our webhook to one number's message events. Reuses an existing one so retries never duplicate it. */
-export async function ensureNumberWebhook(
+/** Read-only gate. Provisioning/cutover belongs to the operator; this does not attest a signing secret. */
+export async function assertCentralNumberWebhook(
   phoneNumberId: string,
   url: string,
-  secret: string,
 ): Promise<void> {
-  const base = `/platform/v1/whatsapp/phone_numbers/${encodeURIComponent(phoneNumberId)}/webhooks`;
-  const q = new URLSearchParams({ url_contains: new URL(url).host, per_page: '100' });
-  const list = await kapsoFetch(`${base}?${q.toString()}`, webhookListSchema);
-  const existing = list.data?.find((w) => w.url === url);
-  const whatsapp_webhook = { url, secret_key: secret, events: NUMBER_EVENTS, active: true };
-  await saveWebhook(base, existing, whatsapp_webhook);
+  const hooks = await numberWebhooks(phoneNumberId);
+  const matching = hooks.filter((hook) => hook.url === url);
+  const [central] = matching;
+  if (
+    matching.length !== 1 ||
+    central?.kind !== 'meta' ||
+    !central.active ||
+    hooks.some((hook) => hook.active && hook.url !== url)
+  )
+    throw centralReceiverNotReady();
 }
 
 /** One project webhook for disconnect / reconnect events of every number. Created once, updated after that. */

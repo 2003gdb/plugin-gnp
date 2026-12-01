@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "migrations": [
+    {
+      "file": "20261110033437_init.sql",
+      "sha256": "1a086bc56ea4262cbc1966c7b2ad44e56431d9f0c9acbb09a3338f81cbfd11d4",
+      "origin": "shared"
+    },
+    {
+      "file": "20261110033451_messages_agent_index.sql",
+      "sha256": "eaae23bff9c4e72efacd9473a7bf6cd36754307a79679cde97124c26d309a20b",
+      "origin": "shared"
+    },
+    {
+      "file": "20261112063309_pipeline_safety.sql",
+      "sha256": "e25cdb41f0e9d637721d015b857813276cce4d7f290172b8842ae83fe8418f2e",
+      "origin": "shared"
+    },
+    {
+      "file": "20261117194006_agent_public_page.sql",
+      "sha256": "0c5bd30519e7ae4cb9cabd7979eb66591352a6264646e4a1463861c72b110e02",
+      "origin": "shared"
+    },
+    {
+      "file": "20261117200305_messages_agent_writes_only.sql",
+      "sha256": "ad7aebad5ab8f9d3115d52060e66da0a21f692a84063b606db38fbcc24979a37",
+      "origin": "shared"
+    },
+    {
+      "file": "20261124040431_agent_type_and_policy.sql",
+      "sha256": "8724d14f50efb91b9a6985e30c286057b1c7021bf7807af06660d4ddbfbc27a7",
+      "origin": "carlos-98a4a936"
+    },
+    {
+      "file": "20261125010000_crm_follow_up_baseline.sql",
+      "sha256": "344fe38ace210155aad27b2237fbbb856dafbebca12f01a29d5c79647545583d",
+      "origin": "previous-integration"
+    },
+    {
+      "file": "20261127051458_contacts_search_speed.sql",
+      "sha256": "da726cf433282aaf88c439c00c4562ec8ebdb27b00de82b1a4456b9414880198",
+      "origin": "carlos-98a4a936"
+    },
+    {
+      "file": "20261129110000_crm_search_baseline.sql",
+      "sha256": "37252425913292d0522fe4c32d57e66cac5a206a87dbf5c51bedbd9142ab8ba3",
+      "origin": "previous-integration"
+    },
+    {
+      "file": "20261129160000_portal_history_reconciliation.sql",
+      "sha256": "f60f5ae6a9a809d204b7c0d67176edfff0fccd62ae424b82aa716bef77978f39",
+      "origin": "reconciliation"
+    }
+  ]
+}

@@ -48,7 +48,10 @@ export function MessageThread({ messages }: { messages: ThreadMessage[] }): JSX.
               {formatMessageTime(m.created_at)}
             </span>
             {failed ? (
-              <span role="alert" className="max-w-[85%] px-1 text-right text-[11px] font-medium text-red-600">
+              <span
+                role="alert"
+                className="max-w-[85%] px-1 text-right text-[11px] font-medium text-red-600"
+              >
                 No enviado · {m.error ?? 'No se pudo enviar.'}
               </span>
             ) : null}

@@ -20,7 +20,10 @@ const messageSchema = z.object({
 export type JotformMessage = z.infer<typeof messageSchema>;
 
 /** Reads the fields from a JSON object or a form body. Returns null when one is missing or malformed. */
-export function parseJotformMessage(contentType: string | null, raw: string): JotformMessage | null {
+export function parseJotformMessage(
+  contentType: string | null,
+  raw: string,
+): JotformMessage | null {
   const result = messageSchema.safeParse(readFields(contentType, raw));
   if (!result.success) return null;
   const { name, ...message } = result.data;

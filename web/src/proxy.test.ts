@@ -1,0 +1,86 @@
+import { NextRequest } from 'next/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { proxy } from './proxy';
+
+const client = vi.hoisted(() => ({
+  claims: vi.fn<() => Promise<{ data: { claims: { sub: string } } | null }>>(),
+  profile: vi.fn<() => Promise<{ data: { id: string } | null; error: object | null }>>(),
+  refresh: false,
+}));
+
+// The external SDK is the boundary; the production proxy and configuration run unchanged.
+vi.mock('@supabase/ssr', () => ({
+  createServerClient: (
+    _url: string,
+    _key: string,
+    options: {
+      cookies: {
+        setAll: (
+          values: { name: string; value: string; options: { httpOnly: boolean } }[],
+          headers: Record<string, string>,
+        ) => void;
+      };
+    },
+  ) => {
+    if (client.refresh) {
+      options.cookies.setAll(
+        [{ name: 'refreshed-session', value: 'synthetic-session', options: { httpOnly: true } }],
+        { 'cache-control': 'private, no-store' },
+      );
+    }
+    return {
+      auth: { getClaims: client.claims },
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: client.profile }) }) }),
+    };
+  },
+}));
+
+beforeEach(() => {
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://test-project.supabase.co');
+  vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'test-publishable-key');
+  client.claims.mockResolvedValue({ data: { claims: { sub: 'synthetic-agent' } } });
+  client.profile.mockResolvedValue({ data: { id: 'synthetic-agent' }, error: null });
+  client.refresh = false;
+});
+
+afterEach(() => vi.unstubAllEnvs());
+
+describe('portal authentication redirects', () => {
+  it('leaves login accessible when a valid session has no agent profile, breaking the redirect loop', async () => {
+    client.profile.mockResolvedValue({ data: null, error: null });
+    const response = await proxy(new NextRequest('https://portal.example/entrar'));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('location')).toBeNull();
+  });
+
+  it('leaves login accessible when the profile lookup fails', async () => {
+    client.profile.mockResolvedValue({ data: null, error: { code: 'synthetic-error' } });
+    const response = await proxy(new NextRequest('https://portal.example/entrar'));
+    expect(response.headers.get('location')).toBeNull();
+  });
+
+  it('sends an authenticated agent with a profile from login to clients', async () => {
+    const response = await proxy(new NextRequest('https://portal.example/entrar'));
+    expect(response.headers.get('location')).toBe('https://portal.example/clientes');
+  });
+
+  it('keeps private routes protected without a session', async () => {
+    client.claims.mockResolvedValue({ data: null });
+    const response = await proxy(new NextRequest('https://portal.example/clientes'));
+    expect(response.headers.get('location')).toBe('https://portal.example/entrar');
+  });
+
+  it('does not reopen the retired public agent pages without a session', async () => {
+    client.claims.mockResolvedValue({ data: null });
+    const response = await proxy(new NextRequest('https://portal.example/agente/synthetic-agent'));
+    expect(response.headers.get('location')).toBe('https://portal.example/entrar');
+  });
+
+  it('preserves refreshed session cookies and cache protection on a redirect', async () => {
+    client.refresh = true;
+    const response = await proxy(new NextRequest('https://portal.example/entrar'));
+    expect(response.cookies.get('refreshed-session')?.value).toBe('synthetic-session');
+    expect(response.cookies.get('refreshed-session')?.httpOnly).toBe(true);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+  });
+});

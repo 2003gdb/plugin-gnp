@@ -21,8 +21,26 @@ function isPublicPath(path: string): boolean {
   return PUBLIC_PATHS.includes(path);
 }
 
+/** A redirect must keep the refreshed session and the SDK's cache protection. */
+function redirectWithSession(input: {
+  request: NextRequest;
+  pathname: string;
+  response: NextResponse;
+  authHeaders: Headers;
+}): NextResponse {
+  const url = input.request.nextUrl.clone();
+  url.pathname = input.pathname;
+  const redirected = NextResponse.redirect(url);
+  input.response.cookies.getAll().forEach((cookie) => redirected.cookies.set(cookie));
+  input.authHeaders.forEach((value, key) => {
+    redirected.headers.set(key, value);
+  });
+  return redirected;
+}
+
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   let response = NextResponse.next({ request });
+  const authHeaders = new Headers();
 
   const { supabaseUrl, supabasePublishableKey } = publicConfig();
   const supabase = createServerClient(supabaseUrl, supabasePublishableKey, {
@@ -34,6 +52,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         toSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         Object.entries(headers).forEach(([key, value]) => {
           response.headers.set(key, value);
+          authHeaders.set(key, value);
         });
       },
     },
@@ -41,18 +60,24 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   // getClaims validates the JWT; do not run code between client creation and this call.
   const { data } = await supabase.auth.getClaims();
-  const signedIn = Boolean(data?.claims);
+  const userId = data?.claims.sub;
+  const signedIn = typeof userId === 'string' && userId !== '';
   const path = request.nextUrl.pathname;
 
   if (!signedIn && !isPublicPath(path)) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/entrar';
-    return NextResponse.redirect(url);
+    return redirectWithSession({ request, pathname: '/entrar', response, authHeaders });
   }
   if (signedIn && AUTH_PAGES.includes(path)) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/clientes';
-    return NextResponse.redirect(url);
+    // requireAgent sends a missing/unreadable profile to /entrar. Redirecting on the session alone
+    // would send that visitor straight back to /clientes forever.
+    const { data: agent, error } = await supabase
+      .from('agents')
+      .select('id')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error === null && agent !== null) {
+      return redirectWithSession({ request, pathname: '/clientes', response, authHeaders });
+    }
   }
   return response;
 }

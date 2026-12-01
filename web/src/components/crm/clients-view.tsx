@@ -1,27 +1,21 @@
 'use client';
-
-// The clients list and the client panel, kept in the browser so both feel instant: the panel opens in
-// the same frame as the click, edits patch the row in place, more rows load as you scroll, and the
-// browser's back button closes the panel. Nothing here waits on a full page render.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
-import { cachedDetail, loadDetail, loadPage, patchDetail, seedDetail } from './client-cache';
+import { createClientCache, createDetailLoader, loadPage } from './client-cache';
 import { ClientDrawer } from './client-drawer';
 import type { Tab } from './client-drawer';
 import { ClientsTable } from './clients-table';
 
 interface Props {
+  scope: string;
   initialRows: ClientRow[];
   initialMore: boolean;
-  /** The client opened by the URL, rendered on the server. */
   initialOpen: ClientDetail | null;
   initialTab: Tab;
   emptyText: string;
 }
-
-const ROW_KEYS = ['name', 'stage', 'client_type', 'lines'] as const;
-
+const ROW_KEYS = ['name', 'client_type', 'lines'] as const;
 function urlWithClient(id: string | null): string {
   const url = new URL(window.location.href);
   if (id === null) {
@@ -30,166 +24,216 @@ function urlWithClient(id: string | null): string {
   } else url.searchParams.set('cliente', id);
   return url.pathname + url.search;
 }
-
-export function ClientsView(props: Props): JSX.Element {
+function useContactDetails(props: Props) {
+  const [cache] = useState(() => {
+    const instance = createClientCache(props.scope);
+    if (props.initialOpen !== null) instance.seed(props.initialOpen);
+    return instance;
+  });
+  const [detail, setDetail] = useState<ClientDetail | undefined>(props.initialOpen ?? undefined);
+  const [error, setError] = useState<string>();
+  const [revision, setRevision] = useState(0);
+  const [loader] = useState(() => createDetailLoader(cache, { value: setDetail, error: setError }));
+  const show = useCallback(
+    (id: string | null): void => {
+      void loader.select(id, true);
+    },
+    [loader],
+  );
+  function change(id: string, patch: Partial<ClientDetail>): void {
+    cache.patch(id, patch);
+    setDetail((current) => (current?.id === id ? { ...current, ...patch } : current));
+  }
+  function reload(id: string): void {
+    void loader.select(id, true).then((loaded) => {
+      if (loaded) setRevision((value) => value + 1);
+    });
+  }
+  function prefetch(id: string): void {
+    void cache.load(id).catch(() => undefined);
+  }
+  return { detail, error, revision, show, change, reload, prefetch };
+}
+function usePanelNavigation(initial: string | null, show: (id: string | null) => void) {
+  const [id, setId] = useState(initial);
+  const select = useCallback(
+    (next: string | null): void => {
+      setId(next);
+      show(next);
+    },
+    [show],
+  );
+  useEffect(() => {
+    function pop(): void {
+      select(new URL(window.location.href).searchParams.get('cliente'));
+    }
+    window.addEventListener('popstate', pop);
+    return () => {
+      window.removeEventListener('popstate', pop);
+    };
+  }, [select]);
+  function open(next: string): void {
+    if (next === id) return;
+    window.history.pushState(window.history.state, '', urlWithClient(next));
+    select(next);
+  }
+  function close(): void {
+    window.history.pushState(window.history.state, '', urlWithClient(null));
+    select(null);
+  }
+  return { id, open, close };
+}
+function useClientRows(props: Props) {
   const [rows, setRows] = useState(props.initialRows);
   const [more, setMore] = useState(props.initialMore);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [moreError, setMoreError] = useState<string>();
-  const [openId, setOpenId] = useState(props.initialOpen?.id ?? null);
-  const [detail, setDetail] = useState<ClientDetail | undefined>(props.initialOpen ?? undefined);
-  const [detailError, setDetailError] = useState<string>();
-  const sentinel = useRef<HTMLDivElement>(null);
-
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string>();
+  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (props.initialOpen !== null) seedDetail(props.initialOpen);
-  }, [props.initialOpen]);
-
-  const show = useCallback((id: string | null): void => {
-    setOpenId(id);
-    setDetailError(undefined);
-    if (id === null) return;
-    const cached = cachedDetail(id);
-    setDetail(cached);
-    loadDetail(id).then(
-      (d) => {
-        setDetail((current) => (current === undefined || current.id === id ? d : current));
-      },
-      (e: unknown) => {
-        setDetailError(e instanceof Error ? e.message : 'No se pudo cargar este cliente.');
-      },
-    );
-  }, []);
-
-  // Back and forward buttons open or close the panel to match the URL.
-  useEffect(() => {
-    function onPop(): void {
-      show(new URL(window.location.href).searchParams.get('cliente'));
-    }
-    window.addEventListener('popstate', onPop);
-    return () => {
-      window.removeEventListener('popstate', onPop);
-    };
-  }, [show]);
-
-  function open(id: string): void {
-    if (id === openId) return;
-    window.history.pushState(window.history.state, '', urlWithClient(id));
-    show(id);
-  }
-
-  const close = useCallback((): void => {
-    window.history.pushState(window.history.state, '', urlWithClient(null));
-    setOpenId(null);
-  }, []);
-
-  const prefetch = useCallback((id: string): void => {
-    loadDetail(id).catch(() => undefined); // a failed prefetch is retried on click
-  }, []);
-
-  function change(patch: Partial<ClientDetail>): void {
-    if (openId === null) return;
-    patchDetail(openId, patch);
-    const rowPatch = Object.fromEntries(ROW_KEYS.filter((k) => k in patch).map((k) => [k, patch[k]]));
-    if (Object.keys(rowPatch).length > 0) {
-      setRows((rs) => rs.map((r) => (r.id === openId ? { ...r, ...rowPatch } : r)));
-    }
-  }
-
-  function reload(): void {
-    if (openId === null) return;
-    const id = openId;
-    loadDetail(id, true).then(
-      (d) => {
-        setDetail((current) => (current?.id === id ? d : current));
-      },
-      () => undefined,
-    );
-  }
-
-  // Infinite scroll: the next page loads when the end of the table comes into view.
-  useEffect(() => {
-    const el = sentinel.current;
-    if (el === null || !more || loadingMore || moreError !== undefined) return;
+    const element = sentinel;
+    if (element === null || !more || loading || error !== undefined) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((e) => e.isIntersecting)) return;
+        if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
-        setLoadingMore(true);
+        setLoading(true);
         loadPage(new URL(window.location.href).searchParams, rows.length)
           .then((page) => {
-            setRows((rs) => [...rs, ...page.rows.filter((r) => !rs.some((x) => x.id === r.id))]);
+            setRows((current) => [
+              ...current,
+              ...page.rows.filter((row) => !current.some((item) => item.id === row.id)),
+            ]);
             setMore(page.more);
           })
-          .catch((e: unknown) => {
-            setMoreError(e instanceof Error ? e.message : 'No se pudieron cargar más clientes.');
+          .catch(() => {
+            setError('No se pudieron cargar más contactos.');
           })
           .finally(() => {
-            setLoadingMore(false);
+            setLoading(false);
           });
       },
       { rootMargin: '400px' },
     );
-    observer.observe(el);
+    observer.observe(element);
     return () => {
       observer.disconnect();
     };
-  }, [more, loadingMore, moreError, rows.length]);
+  }, [more, loading, error, rows.length, sentinel]);
+  function change(id: string, patch: Partial<ClientDetail>): void {
+    const rowPatch = Object.fromEntries(
+      ROW_KEYS.filter((key) => key in patch).map((key) => [key, patch[key]]),
+    );
+    setRows((current) => current.map((row) => (row.id === id ? { ...row, ...rowPatch } : row)));
+  }
+  return {
+    rows,
+    loading,
+    error,
+    sentinel: setSentinel,
+    change,
+    retry: () => {
+      setError(undefined);
+    },
+  };
+}
 
-  const summary = rows.find((r) => r.id === openId) ?? (detail?.id === openId ? toRow(detail) : undefined);
-
+export function ClientsView(props: Props): JSX.Element {
+  const details = useContactDetails(props);
+  const panel = usePanelNavigation(props.initialOpen?.id ?? null, details.show);
+  const { sentinel, ...list } = useClientRows(props);
+  function change(patch: Partial<ClientDetail>): void {
+    if (panel.id === null) return;
+    details.change(panel.id, patch);
+    list.change(panel.id, patch);
+  }
   return (
     <>
-      {rows.length === 0 ? (
+      {list.rows.length === 0 ? (
         <p className="px-5 py-16 text-center text-[14px] text-neutral-400">{props.emptyText}</p>
       ) : (
         <div className="overflow-x-auto">
           <ClientsTable
-            clients={rows}
-            hrefFor={(id) => `/clientes?cliente=${id}`}
-            openId={openId}
-            onOpen={open}
-            onPrefetch={prefetch}
+            clients={list.rows}
+            hrefFor={(id) => `/clientes?cliente=${encodeURIComponent(id)}`}
+            openId={panel.id}
+            onOpen={panel.open}
+            onPrefetch={details.prefetch}
           />
           <div ref={sentinel} aria-hidden className="h-px" />
-          {loadingMore ? (
-            <p className="py-4 text-center text-[13px] text-neutral-400">Cargando más…</p>
-          ) : null}
-          {moreError !== undefined ? (
-            <p role="alert" className="py-4 text-center text-[13px] text-red-600">
-              {moreError}{' '}
-              <button type="button" className="underline" onClick={() => { setMoreError(undefined); }}>
-                Reintentar
-              </button>
-            </p>
-          ) : null}
+          <PaginationStatus list={list} />
         </div>
       )}
-
-      {openId !== null && summary !== undefined ? (
-        <ClientDrawer
-          key={openId}
-          summary={summary}
-          detail={detail?.id === openId ? detail : undefined}
-          error={detailError}
-          initialTab={props.initialOpen?.id === openId ? props.initialTab : 'datos'}
-          onClose={close}
-          onChange={change}
-          onReload={reload}
-        />
-      ) : null}
+      <SelectedClient props={props} details={details} panel={panel} list={list} onChange={change} />
     </>
   );
 }
-
-function toRow(d: ClientDetail): ClientRow {
+function SelectedClient({
+  props,
+  details,
+  panel,
+  list,
+  onChange,
+}: {
+  props: Props;
+  details: ReturnType<typeof useContactDetails>;
+  panel: ReturnType<typeof usePanelNavigation>;
+  list: Omit<ReturnType<typeof useClientRows>, 'sentinel'>;
+  onChange: (patch: Partial<ClientDetail>) => void;
+}): JSX.Element | null {
+  const summary =
+    list.rows.find((row) => row.id === panel.id) ??
+    (details.detail?.id === panel.id ? toRow(details.detail) : undefined);
+  return (
+    <>
+      {panel.id === null || summary === undefined ? null : (
+        <ClientDrawer
+          key={panel.id}
+          summary={summary}
+          revision={details.revision}
+          detail={details.detail?.id === panel.id ? details.detail : undefined}
+          error={details.error}
+          initialTab={props.initialOpen?.id === panel.id ? props.initialTab : 'datos'}
+          onClose={panel.close}
+          onChange={onChange}
+          onReload={() => {
+            if (panel.id !== null) details.reload(panel.id);
+          }}
+        />
+      )}
+    </>
+  );
+}
+function PaginationStatus({
+  list,
+}: {
+  list: Omit<ReturnType<typeof useClientRows>, 'sentinel'>;
+}): JSX.Element {
+  return (
+    <>
+      {list.loading ? (
+        <p role="status" className="py-4 text-center text-[13px] text-neutral-400">
+          Cargando más…
+        </p>
+      ) : null}
+      {list.error === undefined ? null : (
+        <p role="alert" className="py-4 text-center text-[13px] text-red-600">
+          {list.error}{' '}
+          <button type="button" className="underline" onClick={list.retry}>
+            Reintentar
+          </button>
+        </p>
+      )}
+    </>
+  );
+}
+function toRow(detail: ClientDetail): ClientRow {
   return {
-    id: d.id,
-    name: d.name,
-    wa_id: d.wa_id,
-    stage: d.stage,
-    client_type: d.client_type,
-    lines: d.lines,
+    id: detail.id,
+    name: detail.name,
+    wa_id: detail.wa_id,
+    stage: detail.stage,
+    client_type: detail.client_type,
+    lines: detail.lines,
     last_contact_at: null,
   };
 }

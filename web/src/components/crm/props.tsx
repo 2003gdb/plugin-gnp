@@ -20,7 +20,13 @@ export function PropRow({ label, children }: { label: string; children: ReactNod
   );
 }
 
-export function PropSection({ title, children }: { title: string; children: ReactNode }): JSX.Element {
+export function PropSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}): JSX.Element {
   return (
     <section className="space-y-0.5">
       <h3 className="label-caps px-0 pb-1.5 font-medium text-neutral-400">{title}</h3>
@@ -37,6 +43,7 @@ interface TextPropProps {
   multiline?: boolean;
   inputMode?: 'numeric' | undefined;
   maxLength?: number;
+  disabled?: boolean;
 }
 
 export function TextProp(props: TextPropProps): JSX.Element {
@@ -44,6 +51,7 @@ export function TextProp(props: TextPropProps): JSX.Element {
   const autosave = useAutosave(props.commit);
   const common = {
     'aria-label': props.label,
+    disabled: props.disabled,
     value,
     placeholder: props.placeholder ?? 'Vacío',
     maxLength: props.maxLength ?? 200,
@@ -79,6 +87,7 @@ export function TextProp(props: TextPropProps): JSX.Element {
 
 interface SelectPropProps<T extends string> {
   label: string;
+  disabled?: boolean;
   value: T;
   options: readonly { value: T; label: string }[];
   commit: (value: T) => Promise<Result>;
@@ -91,6 +100,7 @@ export function SelectProp<T extends string>(props: SelectPropProps<T>): JSX.Ele
     <PropRow label={props.label}>
       <select
         aria-label={props.label}
+        disabled={props.disabled}
         value={value}
         onChange={(e) => {
           const next = props.options.find((o) => o.value === e.target.value)?.value;
@@ -114,8 +124,10 @@ export function DateProp({
   label,
   value: initial,
   commit,
+  disabled,
 }: {
   label: string;
+  disabled?: boolean;
   value: string | null;
   commit: (value: string) => Promise<Result>;
 }): JSX.Element {
@@ -125,6 +137,7 @@ export function DateProp({
     <PropRow label={label}>
       <input
         type="date"
+        disabled={disabled}
         aria-label={label}
         value={value}
         onChange={(e) => {
@@ -142,8 +155,10 @@ export function ChipsProp<T extends string>({
   value: initial,
   options,
   commit,
+  disabled,
 }: {
   label: string;
+  disabled?: boolean;
   value: readonly string[];
   options: readonly { value: T; label: string }[];
   commit: (value: T[]) => Promise<Result>;
@@ -162,6 +177,7 @@ export function ChipsProp<T extends string>({
               key={o.value}
               type="button"
               aria-pressed={on}
+              disabled={disabled}
               onClick={() => {
                 const next = on ? selected.filter((v) => v !== o.value) : [...selected, o.value];
                 setSelected(next);

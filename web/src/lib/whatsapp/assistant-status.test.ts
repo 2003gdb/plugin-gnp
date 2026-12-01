@@ -23,7 +23,11 @@ describe('assistantStatus', () => {
   });
 
   it('shows a test account like a connected one, whatever the status', () => {
-    const test = { provider: 'test', status: 'disconnected', display_phone: 'Modo prueba' } as const;
+    const test = {
+      provider: 'test',
+      status: 'disconnected',
+      display_phone: 'Modo prueba',
+    } as const;
     expect(assistantStatus(true, test)).toEqual({
       tone: 'green',
       title: 'Asistente activo',

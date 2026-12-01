@@ -1,5 +1,15 @@
 # Portal de los agentes (`web/`)
 
+> **Estado de esta entrega:** entrega dirigida a `develop`; su estado en GitHub acredita la publicación. La fuente es
+> [`insurance-agent-platform@5468c2f`](https://github.com/eamorales-ETE/insurance-agent-platform/tree/5468c2f7991a66228e7dc260cc8fee50dd680bc1), con runtime de integración `0045f8c`.
+> La [guía actual de integración](backend-integration.md) describe qué incluye el paquete, qué debe
+> preparar el backend y qué puede editar cada campo. Carlos revisará y hará el PR `develop` → `main`;
+> despliegue, SQL y coordinación remota se tratan aparte.
+>
+> El cuerpo técnico y el registro de decisiones que siguen se conservan como **historia del portal
+> anterior**. Sus referencias a SimpleBot, simulador, Jotform y autoguardado de hechos no describen el
+> circuito integrado actual. Su objetivo de producto se conserva sin reescribirlo desde el código.
+
 > El portal vivió del 2026-11-12 al 2026-11-19 en `apps/web` del repositorio de Erick
 > (`insurance-agent-platform`, rama `feat/web-portal`) y volvió a este repositorio el 2026-11-19. Estos
 > documentos se escribieron allá; las menciones a ADR, `P-xx`, `spec/`, `apps/server` y `packages/` son de
@@ -8,7 +18,8 @@
 
 | Archivo | Contiene |
 |---|---|
-| Este README | Qué hace el portal, cómo circula un mensaje y su registro de decisiones |
+| [`backend-integration.md`](backend-integration.md) | Estado actual de la entrega, dependencias externas, configuración y autoridad de los campos |
+| Este README | Historia del portal anterior y registro de decisiones preservado |
 | [`kapso.md`](kapso.md) | Cómo se conecta el WhatsApp de cada agente con Kapso, las llamadas a su API y lo que falta probar |
 | [`jotform.md`](jotform.md) | Prueba: un agente de Jotform tiene el número de WhatsApp y el bot del portal contesta a través de él |
 | [`connection-attempts.md`](connection-attempts.md) | Qué pasó en cada intento real de conectar un número: 2 intentos, 0 conexiones |
@@ -18,7 +29,7 @@
 Mapa de fallas con cada problema conocido y su arreglo: https://claude.ai/artifact/YFY8rCgsdX7YYNZN2GRZkk
 (privado, cuenta del dueño).
 
-## Qué hace
+## Histórico: qué hacía el portal anterior
 
 - **Alta del agente** con correo y contraseña (Supabase Auth), y un onboarding de cuatro pasos: nombre y
   si es agente o corredor, guía de Facebook, conectar WhatsApp y probar el bot.
@@ -33,7 +44,7 @@ Mapa de fallas con cada problema conocido y su arreglo: https://claude.ai/artifa
 
 No tiene todavía: importar Excel, LLM, Realtime, bandeja de avisos ni registro de propuestas.
 
-## Cómo circula un mensaje hoy
+## Histórico: circuito anterior de mensajes
 
 ```
 Cliente escribe en WhatsApp
@@ -51,7 +62,7 @@ conexión del número y con las lecturas y acciones del contrato con el portal
 (`docs/01-architecture/portal-integration/README.md` de ese repositorio). Mientras tanto el webhook usa la clave
 secreta de Supabase (`src/lib/supabase/admin.ts`) y siempre filtra por agente.
 
-## Base de datos
+## Histórico: esquema del portal anterior
 
 Supabase, esquema `public`, migraciones en `web/supabase/migrations/` (Supabase CLI). Cuatro tablas,
 todas con RLS por `agent_id = auth.uid()`:

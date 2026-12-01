@@ -1,50 +1,71 @@
 import { describe, expect, it } from 'vitest';
 import { fieldPatch, fieldSchema } from './field';
-
-const patch = (input: unknown): unknown => fieldPatch(fieldSchema.parse(input));
-const ok = (input: unknown): boolean => fieldSchema.safeParse(input).success;
-
-describe('fieldSchema + fieldPatch', () => {
-  it('maps each field to its column', () => {
-    expect(patch({ field: 'name', value: ' Ana ' })).toEqual({ name: 'Ana' });
-    expect(patch({ field: 'stage', value: 'cotizado' })).toEqual({ stage: 'cotizado' });
-    expect(patch({ field: 'clientType', value: 'cliente' })).toEqual({ client_type: 'cliente' });
-    expect(patch({ field: 'lines', value: ['autos', 'vida', 'autos'] })).toEqual({
+const STAMP = '2026-11-29T12:00:00.123456+00:00';
+const input = (field: string, value: unknown) => ({
+  field,
+  value,
+  expectedUpdatedAt: STAMP,
+});
+describe('directory metadata authority', () => {
+  it('keeps commercial relationship, interests and agenda alias apart from case facts', () => {
+    expect(fieldPatch(fieldSchema.parse(input('name', ' Agenda Ana ')))).toEqual({
+      name: 'Agenda Ana',
+    });
+    expect(fieldPatch(fieldSchema.parse(input('clientType', 'cliente')))).toEqual({
+      client_type: 'cliente',
+    });
+    expect(fieldPatch(fieldSchema.parse(input('lines', ['autos', 'vida', 'autos'])))).toEqual({
       lines: ['autos', 'vida'],
     });
-    expect(patch({ field: 'nextContactOn', value: '2026-12-01' })).toEqual({
-      next_contact_on: '2026-12-01',
+  });
+  it.each([
+    'stage',
+    'botPaused',
+    'rfc',
+    'vin',
+    'plates',
+    'policyNumber',
+    'policyStartOn',
+    'coverage',
+    'data',
+    'nombre',
+    'codigo_postal',
+    'persona.nombre',
+  ])('refuses legacy or canonical writer %s', (field) => {
+    expect(fieldSchema.safeParse(input(field, 'changed')).success).toBe(false);
+  });
+  it('requires a precise revision and refuses injected authority or extra fields', () => {
+    expect(fieldSchema.safeParse({ field: 'name', value: 'Ana' }).success).toBe(false);
+    expect(fieldSchema.safeParse({ ...input('name', 'Ana'), agent_id: 'other' }).success).toBe(
+      false,
+    );
+    expect(
+      fieldSchema.safeParse({ ...input('name', 'Ana'), expectedUpdatedAt: 'yesterday' }).success,
+    ).toBe(false);
+    expect(fieldSchema.parse(input('name', 'Ana')).expectedUpdatedAt).toBe(STAMP);
+  });
+  it('preserves valid calendar days, leap days and explicit clearing', () => {
+    expect(fieldPatch(fieldSchema.parse(input('nextContactOn', '2028-02-29')))).toEqual({
+      next_contact_on: '2028-02-29',
     });
-    expect(patch({ field: 'policyNumber', value: ' GNP-1 ' })).toEqual({ policy_number: 'GNP-1' });
-    expect(patch({ field: 'botPaused', value: true })).toEqual({ bot_paused: true });
+    expect(fieldPatch(fieldSchema.parse(input('nextContactOn', '')))).toEqual({
+      next_contact_on: null,
+    });
   });
-
-  it('cleans RFC, serial number and plates to uppercase without spaces', () => {
-    expect(patch({ field: 'rfc', value: 'gamc 900101 ab1' })).toEqual({ rfc: 'GAMC900101AB1' });
-    expect(patch({ field: 'rfc', value: 'ABC900101AB1' })).toEqual({ rfc: 'ABC900101AB1' });
-    expect(patch({ field: 'vin', value: '3n1cn7ad5kl812345' })).toEqual({ vin: '3N1CN7AD5KL812345' });
-    expect(patch({ field: 'plates', value: 'abc-123-d' })).toEqual({ plates: 'ABC-123-D' });
-    expect(patch({ field: 'rfc', value: '' })).toEqual({ rfc: null });
+  it.each([
+    '0000-01-01',
+    '2026-02-29',
+    '2026-02-30',
+    '2026-04-31',
+    '2026-13-01',
+    '2026-01-32',
+    '29/11/2026',
+  ])('does not normalize invalid day %s into a different date', (value) => {
+    expect(fieldSchema.safeParse(input('nextContactOn', value)).success).toBe(false);
   });
-
-  it('refuses a malformed RFC or serial number', () => {
-    expect(ok({ field: 'rfc', value: 'GAMC9001' })).toBe(false);
-    expect(ok({ field: 'vin', value: '3N1CN7AD5KL81234' })).toBe(false); // 16
-    expect(ok({ field: 'vin', value: '3N1CN7AD5KL81234O' })).toBe(false); // has O
-  });
-
-  it('turns empty dates and text into null', () => {
-    expect(patch({ field: 'policyStartOn', value: '' })).toEqual({ policy_start_on: null });
-    expect(patch({ field: 'coverage', value: '  ' })).toEqual({ coverage: null });
-  });
-
-  it('refuses unknown fields and values, bad dates and long text', () => {
-    expect(ok({ field: 'bot_paused', value: true })).toBe(false);
-    expect(ok({ field: 'botPaused', value: 'yes' })).toBe(false);
-    expect(ok({ field: 'clientType', value: 'vip' })).toBe(false);
-    expect(ok({ field: 'lines', value: ['barcos'] })).toBe(false);
-    expect(ok({ field: 'nextContactOn', value: '01/12/2026' })).toBe(false);
-    expect(ok({ field: 'policyNumber', value: 'x'.repeat(61) })).toBe(false);
-    expect(ok({ field: 'coverage', value: 'x'.repeat(501) })).toBe(false);
+  it('refuses unknown commercial codes and oversized labels', () => {
+    expect(fieldSchema.safeParse(input('clientType', 'asegurado')).success).toBe(false);
+    expect(fieldSchema.safeParse(input('lines', ['barcos'])).success).toBe(false);
+    expect(fieldSchema.safeParse(input('name', 'a'.repeat(81))).success).toBe(false);
   });
 });

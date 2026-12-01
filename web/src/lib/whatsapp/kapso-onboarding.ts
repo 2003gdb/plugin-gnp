@@ -1,18 +1,19 @@
 // Connects an agent's WhatsApp through Kapso's hosted setup link.
 // start: create Kapso customer + setup link -> agent goes to Kapso, logs in with Facebook, enters the SMS code.
-// complete: Kapso redirects back to /whatsapp/listo; we confirm the number with the Kapso API
-//           (query params can be forged), save it, and subscribe our webhook to it.
+// complete: Kapso redirects back to /whatsapp/listo; we confirm the number and the existing central
+//           receiver through Kapso (query params can be forged), then save the connection.
 // sync: if the agent never came back (closed tab, session expired), finish from the number Kapso already has.
 import 'server-only';
 import { appUrl, kapsoConfigProblem, kapsoEnabled, kapsoWebhookSecret } from '@/lib/env';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
+import { enginePortalConfig } from '@/platform/config/engine-portal';
 import type { Agent } from '@/types';
 import { toE164 } from './connection-status';
 import {
   createCustomer,
   createSetupLink,
-  ensureNumberWebhook,
+  assertCentralNumberWebhook,
   ensureProjectWebhook,
   KapsoError,
   listCustomerNumbers,
@@ -28,9 +29,35 @@ function assertKapsoConfigured(): void {
   if (problem !== null) throw new ConnectError(problem);
 }
 
+function centralWebhookUrl(): string {
+  try {
+    const { backendUrl } = enginePortalConfig();
+    if (backendUrl !== undefined) return new URL('/webhooks/kapso', backendUrl).href;
+  } catch {
+    // Only the fixed, agent-facing message below may leave this configuration check.
+  }
+  throw new ConnectError(
+    'La recepción del asistente debe configurarse antes de conectar WhatsApp.',
+  );
+}
+
+async function assertCentralDelivery(phoneNumberId: string): Promise<void> {
+  try {
+    await assertCentralNumberWebhook(phoneNumberId, centralWebhookUrl());
+  } catch (error) {
+    if (error instanceof KapsoError && error.code === 'central_receiver_not_ready') {
+      throw new ConnectError(
+        'La recepción del asistente necesita revisión antes de completar la conexión.',
+      );
+    }
+    throw error;
+  }
+}
+
 /** Returns the Kapso URL to send the agent to. */
 export async function startKapsoConnection(agent: Agent): Promise<string> {
   assertKapsoConfigured();
+  centralWebhookUrl();
 
   const db = createAdminClient();
   const { data: conn, error } = await db
@@ -99,12 +126,13 @@ async function setupLinkUrl(customerId: string, reconnect: string | null): Promi
   return (await createSetupLink(customerId, setup)).url;
 }
 
-/** Confirms the number Kapso connected for this agent, saves it and subscribes our webhook. Returns the display phone. */
+/** Confirms ownership and the pre-provisioned central receiver before saving. Never rewrites delivery. */
 export async function completeKapsoConnection(
   agent: Agent,
   phoneNumberId: string,
 ): Promise<string> {
   assertKapsoConfigured();
+  centralWebhookUrl();
 
   const db = createAdminClient();
   const { data: conn, error } = await db
@@ -123,11 +151,7 @@ export async function completeKapsoConnection(
     throw new ConnectError('No encontramos ese número en tu cuenta. Intenta conectar de nuevo.');
 
   await assertNumberIsFree(db, agent.id, phoneNumberId);
-  await ensureNumberWebhook(
-    phoneNumberId,
-    `${appUrl()}/api/kapso/webhook`,
-    kapsoWebhookSecret() ?? '',
-  );
+  await assertCentralDelivery(phoneNumberId);
 
   const display = number.display_phone_number ?? phoneNumberId;
   await saveConnection(db, agent, { phoneNumberId, display });
@@ -170,11 +194,22 @@ async function saveConnection(
   await leaveConnectStep(db, agent);
 }
 
-/** Onboarding moves on to "Pruébalo" once the agent has a number. */
+/** Onboarding moves on to the case-review screen once the number's central receiver is checked. */
 async function leaveConnectStep(db: Db, agent: Agent): Promise<void> {
   if (agent.onboarding_step !== 1) return;
   const { error } = await db.from('agents').update({ onboarding_step: 2 }).eq('id', agent.id);
   if (error !== null) throw new Error(`leaveConnectStep: ${error.message}`);
+}
+
+async function advanceConnectedOnboarding(
+  db: Db,
+  agent: Agent,
+  phoneNumberId: string | null,
+): Promise<boolean> {
+  if (agent.onboarding_step !== 1 || phoneNumberId === null) return false;
+  await assertCentralDelivery(phoneNumberId);
+  await leaveConnectStep(db, agent);
+  return true;
 }
 
 /**
@@ -190,15 +225,12 @@ export async function syncKapsoConnection(agent: Agent): Promise<boolean> {
     const db = createAdminClient();
     const { data: conn, error } = await db
       .from('whatsapp_connections')
-      .select('kapso_customer_id, status')
+      .select('kapso_customer_id, status, phone_number_id')
       .eq('agent_id', agent.id)
       .single();
     if (error !== null) throw new Error(error.message);
-    if (conn.status === 'connected') {
-      if (agent.onboarding_step !== 1) return false;
-      await leaveConnectStep(db, agent);
-      return true;
-    }
+    if (conn.status === 'connected')
+      return await advanceConnectedOnboarding(db, agent, conn.phone_number_id);
     const customerId = conn.kapso_customer_id;
     if (customerId === null || customerId === '' || conn.status !== 'pending') return false;
 

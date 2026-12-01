@@ -5,54 +5,9 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 import { useFormStatus } from 'react-dom';
-import { setBotEnabled, updateAgentName } from '@/app/actions/crm';
-import { Switch } from '@/components/ui';
-import { logger } from '@/platform/logger';
+import { updateAgentName } from '@/app/actions/crm';
 import { SaveIndicator, SaveStatusProvider } from './save-status';
 import { useAutosave } from './use-autosave';
-
-// The switch keeps its own state: the page re-rendered by the action reads the agent cached before the
-// save, so its `enabled` prop can be stale. It flips at once and only goes back if the save fails.
-export function BotEnabledToggle({ enabled }: { enabled: boolean }): JSX.Element {
-  const [shown, setShown] = useState(enabled);
-  const [error, setError] = useState<string>();
-
-  async function toggle(): Promise<void> {
-    const next = !shown;
-    setError(undefined);
-    setShown(next);
-    try {
-      const result = await setBotEnabled(next);
-      if (result.ok) return;
-      setError(result.error);
-    } catch (err) {
-      logger.error('set_bot_enabled_failed', { error: err });
-      setError('Revisa tu conexión e intenta de nuevo.');
-    }
-    setShown(!next);
-  }
-
-  return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">Responder por mí</p>
-        <p className={`text-[13px] ${error !== undefined ? 'text-red-600' : 'text-neutral-500'}`}>
-          {error ??
-            (shown
-              ? 'El asistente contesta a tus clientes por WhatsApp.'
-              : 'Apagado: tú contestas a cada cliente.')}
-        </p>
-      </div>
-      <Switch
-        checked={shown}
-        label="Responder por mí"
-        onChange={() => {
-          void toggle();
-        }}
-      />
-    </div>
-  );
-}
 
 export function AgentNameForm({ name }: { name: string }): JSX.Element {
   return (
