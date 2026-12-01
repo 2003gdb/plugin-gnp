@@ -8,7 +8,11 @@ describe('parseListQuery', () => {
       stage: 'listo',
       q: 'ana',
     });
-    expect(parseListQuery({ tipo: 'vip', etapa: ['x'] })).toEqual({ type: null, stage: null, q: '' });
+    expect(parseListQuery({ tipo: 'vip', etapa: ['x'] })).toEqual({
+      type: null,
+      stage: null,
+      q: '',
+    });
   });
 });
 

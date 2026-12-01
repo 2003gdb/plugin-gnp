@@ -1,7 +1,6 @@
 {
-  // The portal is bundled by Next.js, so it needs its own config: DOM types, JSX and bundler
-  // resolution. The strictness flags came from Erick's monorepo (insurance-agent-platform), where the
-  // portal lived as apps/web; the code is written against them.
+  // Standalone portal and local contract schemas: preserve the canonical strict options.
+  // Next bundles the TypeScript workspace packages; no generated spec or engine is needed.
   "compilerOptions": {
     "target": "es2024",
     "lib": ["dom", "dom.iterable", "es2024"],
@@ -44,6 +43,8 @@
     "src/**/*.ts",
     "src/**/*.tsx",
     "next.config.ts",
+    "packages/*/src/**/*.ts",
+    "vitest.no-skipped-tests.mts",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],

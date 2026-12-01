@@ -10,7 +10,10 @@ import type { ListQuery } from '@/lib/crm/list-query';
 import { CLIENT_TYPES, STAGES } from '@/types';
 
 const SEARCH_DELAY = 200;
-const TABS = [{ value: null, label: 'Todos' }, ...CLIENT_TYPES.map((t) => ({ ...t, label: plural(t.label) }))];
+const TABS = [
+  { value: null, label: 'Todos' },
+  ...CLIENT_TYPES.map((t) => ({ ...t, label: plural(t.label) })),
+];
 
 function plural(label: string): string {
   return label === 'Antiguo cliente' ? 'Antiguos' : `${label}s`;
@@ -18,7 +21,7 @@ function plural(label: string): string {
 
 export function TypeTabs({ query }: { query: ListQuery }): JSX.Element {
   return (
-    <nav aria-label="Tipo de cliente" className="flex gap-5 overflow-x-auto">
+    <nav aria-label="Relación comercial" className="flex gap-5 overflow-x-auto">
       {TABS.map((t) => {
         const active = query.type === t.value;
         return (
@@ -50,7 +53,7 @@ export function FilterBar({ query }: { query: ListQuery }): JSX.Element {
           href={listHref({ ...query, stage: null })}
           className="press flex items-center gap-1 rounded-md bg-neutral-100 px-2 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-200/70"
         >
-          Etapa: {stageLabel}
+          Etapa anterior: {stageLabel}
           <span aria-label="Quitar filtro">✕</span>
         </Link>
       ) : null}
@@ -64,13 +67,21 @@ function StageMenu({ query }: { query: ListQuery }): JSX.Element {
   return (
     <details ref={ref} className="group relative">
       <summary className="press flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium text-neutral-700 hover:bg-neutral-100 [&::-webkit-details-marker]:hidden">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden
+        >
           <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
         </svg>
         Filtros
       </summary>
       <div className="absolute left-0 z-30 mt-1 w-52 rounded-xl border border-neutral-200/80 bg-white/95 p-1 shadow-lg shadow-neutral-900/5 backdrop-blur-xl">
-        <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-400">Etapa</p>
+        <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-400">Etapa anterior</p>
         {STAGES.map((s) => (
           <Link
             key={s.value}
@@ -111,7 +122,15 @@ function Search({ query }: { query: ListQuery }): JSX.Element {
 
   return (
     <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 py-1.5 text-neutral-400 focus-within:text-neutral-600">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        aria-hidden
+      >
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-3.5-3.5" strokeLinecap="round" />
       </svg>
@@ -126,7 +145,11 @@ function Search({ query }: { query: ListQuery }): JSX.Element {
         className="min-w-0 flex-1 bg-transparent text-[13px] text-neutral-900 outline-none placeholder:text-neutral-400"
       />
       {searching ? (
-        <span role="status" aria-label="Buscando" className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-neutral-300 border-t-neutral-600" />
+        <span
+          role="status"
+          aria-label="Buscando"
+          className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-neutral-300 border-t-neutral-600"
+        />
       ) : null}
     </label>
   );

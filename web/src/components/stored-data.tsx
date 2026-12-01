@@ -28,7 +28,8 @@ const Stored = z.object({
 });
 type Stored = z.infer<typeof Stored>;
 
-type Load = { state: 'loading' } | { state: 'error'; message: string } | { state: 'ok'; stored: Stored };
+type Load =
+  { state: 'loading' } | { state: 'error'; message: string } | { state: 'ok'; stored: Stored };
 
 async function fetchStored(): Promise<Stored> {
   const res = await fetch('/api/simulador', { cache: 'no-store' });
@@ -61,8 +62,7 @@ function StoredData({ version }: { version: number }): JSX.Element {
         if (active) setLoad({ state: 'ok', stored });
       })
       .catch((e: unknown) => {
-        if (active)
-          setLoad({ state: 'error', message: e instanceof Error ? e.message : 'Error' });
+        if (active) setLoad({ state: 'error', message: e instanceof Error ? e.message : 'Error' });
       });
     return () => {
       active = false;

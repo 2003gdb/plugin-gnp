@@ -15,11 +15,7 @@ import { SubmitButton } from './submit-button';
 const TOTAL_STEPS = 4;
 
 /** Step 2. What Facebook will ask for, before the agent opens its window. Also at /whatsapp/guia. */
-export function GuideStep({
-  agent,
-}: {
-  agent: Pick<Agent, 'name' | 'email'>;
-}): JSX.Element {
+export function GuideStep({ agent }: { agent: Pick<Agent, 'name' | 'email'> }): JSX.Element {
   return (
     <Narrow fill={false}>
       <StepIndicator step={2} total={TOTAL_STEPS} />
@@ -61,10 +57,12 @@ export function TryStep(): JSX.Element {
     <Narrow fill={false}>
       <StepIndicator step={4} total={TOTAL_STEPS} />
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold">Pruébalo</h1>
-        <p className="text-neutral-600">Escribe como si fueras tu cliente.</p>
+        <h1 className="text-2xl font-semibold">Revisa los expedientes</h1>
+        <p className="text-neutral-600">
+          Las respuestas y los datos del asistente se consultan en cada expediente.
+        </p>
       </div>
-      <TestChat />
+      <TestChat onboarding />
       <form action={finishOnboarding}>
         <SubmitButton pendingLabel="Un momento...">Listo, ir a mis clientes</SubmitButton>
       </form>

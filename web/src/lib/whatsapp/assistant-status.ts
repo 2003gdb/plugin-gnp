@@ -20,7 +20,11 @@ export function assistantStatus(
   // number (its display_phone is a label), so it shows none.
   const test = connection?.provider === 'test';
   if (connection === null || (!test && connection.status !== 'connected'))
-    return { tone: 'red', title: 'Asistente sin WhatsApp', detail: 'Tus clientes no reciben respuestas' };
+    return {
+      tone: 'red',
+      title: 'Asistente sin WhatsApp',
+      detail: 'Tus clientes no reciben respuestas',
+    };
   const phone = test ? null : connection.display_phone;
   if (!botEnabled) return { tone: 'gray', title: 'Asistente en pausa', detail: phone };
   return { tone: 'green', title: 'Asistente activo', detail: phone };

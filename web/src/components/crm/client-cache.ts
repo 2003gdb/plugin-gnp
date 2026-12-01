@@ -17,6 +17,8 @@ const Message = z.object({
 
 const Detail = z.object({
   id: z.string(),
+  updated_at: z.string(),
+  canEditCommercial: z.boolean(),
   name: z.string(),
   wa_id: z.string(),
   stage: z.enum(['nuevo', 'en_proceso', 'listo', 'cotizado', 'cerrado']),
@@ -34,6 +36,7 @@ const Detail = z.object({
   plates: z.string().nullable(),
   messages: z.array(Message),
   lastContact: z.string().nullable(),
+  links: z.object({ ids: z.array(z.uuid()), message: z.string().nullable(), mfa: z.boolean() }),
 }) satisfies z.ZodType<ClientDetail>;
 
 const Row = z.object({
@@ -48,42 +51,81 @@ const Row = z.object({
 
 const Page = z.object({ rows: z.array(Row), more: z.boolean() });
 
-const details = new Map<string, ClientDetail>();
-const inflight = new Map<string, Promise<ClientDetail>>();
-
-export function seedDetail(detail: ClientDetail): void {
-  details.set(detail.id, detail);
+export interface ClientCache {
+  readonly scope: string;
+  seed(detail: ClientDetail): void;
+  get(id: string): ClientDetail | undefined;
+  load(id: string, fresh?: boolean): Promise<ClientDetail>;
+  patch(id: string, patch: Partial<ClientDetail>): void;
 }
 
-export function cachedDetail(id: string): ClientDetail | undefined {
-  return details.get(id);
-}
-
-/** Loads (or reuses) a client's detail. `fresh` skips the cached copy (after sending a message). */
-export function loadDetail(id: string, fresh = false): Promise<ClientDetail> {
-  const cached = details.get(id);
-  if (cached !== undefined && !fresh) return Promise.resolve(cached);
-  const running = inflight.get(id);
-  if (running !== undefined) return running;
-  const request = fetch(`/api/clientes/${encodeURIComponent(id)}`, { cache: 'no-store' })
-    .then(async (res) => {
-      const json: unknown = await res.json().catch(() => ({}));
-      const parsed = Detail.safeParse(json);
-      if (!res.ok || !parsed.success) throw new Error('No se pudo cargar este cliente.');
-      details.set(id, parsed.data);
-      return parsed.data;
+/** Owned by one signed-in list instance. Nothing survives a different session/list instance. */
+export function createClientCache(scope: string, fetcher: typeof fetch = fetch): ClientCache {
+  const details = new Map<string, ClientDetail>();
+  const inflight = new Map<string, Promise<ClientDetail>>();
+  function load(id: string, fresh = false): Promise<ClientDetail> {
+    const cached = details.get(id);
+    if (cached !== undefined && !fresh) return Promise.resolve(cached);
+    const running = inflight.get(id);
+    if (running !== undefined && !fresh) return running;
+    const request: Promise<ClientDetail> = fetcher(`/api/clientes/${encodeURIComponent(id)}`, {
+      cache: 'no-store',
     })
-    .finally(() => {
-      inflight.delete(id);
-    });
-  inflight.set(id, request);
-  return request;
+      .then(async (res) => {
+        const json: unknown = await res.json().catch(() => ({}));
+        const parsed = Detail.safeParse(json);
+        if (!res.ok || !parsed.success || parsed.data.id !== id)
+          throw new Error('No se pudo cargar este contacto.');
+        if (inflight.get(id) === request) details.set(id, parsed.data);
+        return parsed.data;
+      })
+      .finally(() => {
+        if (inflight.get(id) === request) inflight.delete(id);
+      });
+    inflight.set(id, request);
+    return request;
+  }
+  return {
+    scope,
+    seed: (detail) => {
+      details.set(detail.id, detail);
+    },
+    get: (id) => details.get(id),
+    load,
+    patch: (id, patch) => {
+      const cached = details.get(id);
+      if (cached !== undefined) details.set(id, { ...cached, ...patch });
+    },
+  };
 }
 
-/** Keeps the cached copy in step with an autosaved edit, so reopening shows it. */
-export function patchDetail(id: string, patch: Partial<ClientDetail>): void {
-  const cached = details.get(id);
-  if (cached !== undefined) details.set(id, { ...cached, ...patch });
+interface DetailReceiver {
+  value(detail: ClientDetail | undefined): void;
+  error(message: string | undefined): void;
+}
+/** One selected contact owns the result: older successes and failures cannot replace it. */
+export function createDetailLoader(
+  cache: ClientCache,
+  receive: DetailReceiver,
+): { select(id: string | null, fresh?: boolean): Promise<boolean> } {
+  let generation = 0;
+  async function select(id: string | null, fresh = false): Promise<boolean> {
+    const token = ++generation;
+    receive.error(undefined);
+    receive.value(id === null ? undefined : cache.get(id));
+    if (id === null) return false;
+    try {
+      const detail = await cache.load(id, fresh);
+      if (token !== generation) return false;
+      receive.value(detail);
+      return true;
+    } catch {
+      if (token === generation)
+        receive.error('No se pudo cargar el contacto; actualiza para reintentar.');
+      return false;
+    }
+  }
+  return { select };
 }
 
 export async function loadPage(
@@ -97,6 +139,6 @@ export async function loadPage(
   const res = await fetch(`/api/clientes?${query.toString()}`, { cache: 'no-store' });
   const json: unknown = await res.json().catch(() => ({}));
   const parsed = Page.safeParse(json);
-  if (!res.ok || !parsed.success) throw new Error('No se pudieron cargar más clientes.');
+  if (!res.ok || !parsed.success) throw new Error('No se pudieron cargar más contactos.');
   return parsed.data;
 }

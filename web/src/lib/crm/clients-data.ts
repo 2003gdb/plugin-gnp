@@ -5,6 +5,10 @@ import 'server-only';
 import { formatMessageTime } from '@/components/crm/format';
 import { createClient } from '@/lib/supabase/server';
 import { logger } from '@/platform/logger';
+import { readLegacyLinks } from '@/lib/engine-portal/legacy-links';
+import { ISSUE_TEXT } from '@/lib/engine-portal/result';
+import { requireAgendaReader } from './agenda-session';
+import type { PortalSession } from '@/lib/engine-portal/server';
 import type { Contact, Message } from '@/types';
 import { searchPattern } from './list-query';
 import type { ListQuery } from './list-query';
@@ -22,6 +26,7 @@ export type ClientRow = Pick<
 export type ClientDetail = Pick<
   Contact,
   | 'id'
+  | 'updated_at'
   | 'name'
   | 'wa_id'
   | 'stage'
@@ -39,11 +44,32 @@ export type ClientDetail = Pick<
 > & {
   messages: Pick<Message, 'id' | 'sender' | 'body' | 'created_at' | 'status' | 'error'>[];
   lastContact: string | null;
+  links: ContactLinks;
+  canEditCommercial: boolean;
 };
+
+export interface ContactLinks {
+  readonly ids: string[];
+  readonly message: string | null;
+  readonly mfa: boolean;
+}
+
+async function contactLinks(contactId: string, session: PortalSession): Promise<ContactLinks> {
+  const result = await readLegacyLinks(session.client, session.tenantId);
+  if (!result.ok)
+    return { ids: [], message: ISSUE_TEXT[result.error], mfa: result.error === 'mfa' };
+  return {
+    ids: result.value
+      .filter((row) => row.legacy_contact_id === contactId)
+      .map((row) => row.conversation_id),
+    message: null,
+    mfa: false,
+  };
+}
 
 const ROW_COLUMNS = 'id, name, wa_id, stage, client_type, lines, last_contact_at';
 const DETAIL_COLUMNS =
-  'id, name, wa_id, stage, data, bot_paused, client_type, lines, next_contact_on, policy_number, policy_start_on, coverage, rfc, vin, plates, last_contact_at';
+  'id, updated_at, name, wa_id, stage, data, bot_paused, client_type, lines, next_contact_on, policy_number, policy_start_on, coverage, rfc, vin, plates, last_contact_at';
 
 /** One page of clients, newest conversation first. `offset` counts rows already shown. */
 export async function listClients(
@@ -51,13 +77,16 @@ export async function listClients(
   offset: number,
   supabase?: Supabase,
 ): Promise<{ rows: ClientRow[]; more: boolean }> {
+  const reader = await requireAgendaReader();
   const db = supabase ?? (await createClient());
   // One extra row tells whether another page exists, without counting the table.
   let q = db
     .from('contacts')
     .select(ROW_COLUMNS)
+    .eq('agent_id', reader.agentId)
     .order('last_message_at', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .range(offset, offset + PAGE_SIZE);
   if (query.type !== null) q = q.eq('client_type', query.type);
   if (query.stage !== null) q = q.eq('stage', query.stage);
@@ -76,14 +105,22 @@ export async function loadClientDetail(
   id: string,
   supabase?: Supabase,
 ): Promise<ClientDetail | null> {
+  const reader = await requireAgendaReader();
   const db = supabase ?? (await createClient());
   const [contactRes, messagesRes] = await Promise.all([
-    db.from('contacts').select(DETAIL_COLUMNS).eq('id', id).maybeSingle(),
+    db
+      .from('contacts')
+      .select(DETAIL_COLUMNS)
+      .eq('id', id)
+      .eq('agent_id', reader.agentId)
+      .maybeSingle(),
     db
       .from('messages')
       .select('id, sender, body, created_at, status, error')
       .eq('contact_id', id)
+      .eq('agent_id', reader.agentId)
       .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
       .limit(MESSAGE_LIMIT),
   ]);
   if (contactRes.error !== null || messagesRes.error !== null) {
@@ -94,6 +131,8 @@ export async function loadClientDetail(
   const { last_contact_at: lastAt, ...contact } = contactRes.data;
   return {
     ...contact,
+    canEditCommercial: true,
+    links: await contactLinks(id, reader.session),
     messages: [...messagesRes.data].reverse(), // oldest first
     lastContact: lastAt !== null ? formatMessageTime(lastAt) : null,
   };

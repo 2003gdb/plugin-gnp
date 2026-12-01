@@ -81,8 +81,20 @@ export function SaveIndicator(): JSX.Element | null {
   }
   if (savedTick === 0) return null;
   return (
-    <span key={savedTick} role="status" className="saved-fade flex items-center gap-1 text-xs text-neutral-500">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+    <span
+      key={savedTick}
+      role="status"
+      className="saved-fade flex items-center gap-1 text-xs text-neutral-500"
+    >
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.5"
+        aria-hidden
+      >
         <path d="m5 12 5 5L20 7" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       Guardado

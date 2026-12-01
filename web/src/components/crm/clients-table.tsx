@@ -21,7 +21,13 @@ const STAGE_TONE: Record<Stage, Tone> = {
 const typeLabel = (t: ClientType): string => CLIENT_TYPES.find((x) => x.value === t)?.label ?? t;
 const lineLabel = (l: string): string => LINES.find((x) => x.value === l)?.label ?? l;
 
-const COLUMNS = ['Nombre', 'Etapa', 'Tipo', 'Ramo', 'Último contacto'];
+const COLUMNS = [
+  'Agenda comercial',
+  'Etapa anterior',
+  'Relación',
+  'Ramos de interés',
+  'Contacto anterior',
+];
 
 interface RowProps {
   client: ClientRow;

@@ -1,40 +1,53 @@
-# Asistente de seguros
+# Portal de seguros · entrega para `develop`
 
-Portal for insurance agents. Each agent signs up, connects their WhatsApp Business number, and a bot answers their customers and fills a CRM.
+Adaptación del portal integrado con el motor para `2003gdb/plugin-gnp`, conservando el diseño de Carlos.
+La fuente es [`insurance-agent-platform@5468c2f`](https://github.com/eamorales-ETE/insurance-agent-platform/tree/5468c2f7991a66228e7dc260cc8fee50dd680bc1); su runtime integrado fue verificado en
+[`0045f8c`](https://github.com/eamorales-ETE/insurance-agent-platform/commit/0045f8c7709c6225c38b1af083f37cfa57dfc576).
+La entrega está dirigida a `develop`; el estado de esa rama en GitHub acredita su publicación. No representa un despliegue ni una
+actualización de Supabase o WhatsApp.
 
-```
-Agent  -> /registro -> /bienvenida (connect WhatsApp, try the bot) -> /clientes (CRM)
-Customer on WhatsApp -> Kapso -> /api/kapso/webhook -+
-Test chat in portal  ------> /api/simulador --------+-> handleInbound -> bot -> reply
-```
+El portal conserva tabla, filtros, búsqueda, ficha lateral y autoguardado de la agenda. La pestaña
+Expedientes selecciona un caso explícito y trabaja con sus sujetos, historial y acciones del motor.
+Los datos anteriores permanecen visibles con su origen; no se importan ni se convierten en hechos
+canónicos por copiar esta carpeta.
 
-## Run locally
-Needs Node 22+, Docker and the Supabase CLI.
+## Desarrollo local
+
+Requiere Node.js 26.13.0. La aplicación y sus workspaces npm viven dentro de `web/`:
 
 ```bash
 cd web
-npm install
-npm run db:start      # local Supabase on ports 553xx, applies migrations
-cp .env.example .env.local   # fill keys from `npx supabase status`
-npm run dev           # http://localhost:3000
+npm ci
+cp .env.example .env.local
+# Completar únicamente la configuración del entorno local propio.
+npm run dev
 ```
 
-Without `KAPSO_API_KEY` the app runs in test mode: "Conectar WhatsApp" fakes the connection and the bot is tried in the portal's test chat.
+Los paquetes locales de contratos y schemas están en `web/packages/contracts` y `web/packages/spec`.
+Copiar `web` no instala el backend, sus roles y vistas, el hook de Auth ni el worker. Para consultar o
+operar expedientes se necesitan los [prerrequisitos de integración](docs/portal/backend-integration.md).
+Arrancar solo Supabase web instala el esquema anterior de la agenda, no el motor.
 
-## Deploy (Vercel + Supabase cloud)
-- Vercel root directory: `web`. Env vars: the six in `web/.env.example`. `APP_URL` = the Vercel URL.
-- Supabase > Authentication > URL Configuration: Site URL = Vercel URL; Redirect URLs add `<vercel url>/**` and `http://localhost:3000/**`.
-- Supabase > Authentication > Emails > Confirm signup: link to
-  `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/bienvenida`
-  so the link works even if the agent opens the email on another device.
+Comandos de comprobación desde `web/`:
 
-## Layout
-- `web/src/app` pages: `(auth)` login and sign up, `(onboarding)/bienvenida`, `(app)` CRM, settings, test chat; `api/` simulator and Kapso webhook.
-- `web/src/lib/inbox` message pipeline. `web/src/lib/bot` the bot (swap in `bot/index.ts`). `web/src/lib/whatsapp` channels and Kapso.
-- `web/supabase/migrations` database schema. After changing it: `npm run db:reset` then `npm run db:types`.
-- `docs/portal/` what the portal does, its decision log and the Kapso connection (in Spanish).
-
-## Checks
 ```bash
-npm run typecheck && npm run lint && npm test && npm run build
+npm test
+npm run typecheck
+npm run lint
+npm run build
 ```
+
+El [recibo standalone](docs/portal/integration-verification.json) registra instalación limpia, 303 pruebas en 42 archivos, tipos, lint, build y siete comprobaciones HTTP. Declara sus límites, incluida la sustitución de fuente durante el build.
+Las pruebas históricas del monorepo no se presentan como ejecuciones de este paquete.
+
+## Documentación y publicación
+
+- [Portal y comandos locales](web/README.md).
+- [Integración, configuración y autoridad de los campos](docs/portal/backend-integration.md).
+- [Historia SQL y tipos](web/supabase/README.md).
+- [Documentación histórica y decisiones del portal](docs/portal/README.md).
+
+Esta entrega se dirige únicamente a `develop`. La guarda Git de Vercel para esa rama evita su
+publicación automática; no cambia el comportamiento automático de `main` que mantiene Carlos.
+Carlos revisará la entrega y preparará el PR `develop` → `main`. El agente no crea ese PR ni fusiona
+`main`. Despliegue, migraciones y coordinación de servicios remotos siguen como trabajo separado.

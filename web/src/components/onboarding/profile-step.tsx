@@ -59,7 +59,9 @@ export function ProfileStep({ name: initialName }: { name: string }): JSX.Elemen
         }}
       />
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-medium text-neutral-700">¿Eres agente o corredor?</legend>
+        <legend className="mb-2 text-sm font-medium text-neutral-700">
+          ¿Eres agente o corredor?
+        </legend>
         <div className="grid grid-cols-2 gap-3">
           {AGENT_TYPES.map((type) => {
             const selected = agentType === type.value;

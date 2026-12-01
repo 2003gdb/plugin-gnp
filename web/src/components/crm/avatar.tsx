@@ -2,8 +2,14 @@
 import type { JSX, ReactNode } from 'react';
 
 function initials(name: string, fallback: string): string {
-  const words = name.trim().split(/\s+/).filter((w) => /\p{L}/u.test(w));
-  if (words.length === 0) return fallback.replace(/\D/g, '').slice(-2) || '·';
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((w) => /\p{L}/u.test(w));
+  if (words.length === 0) {
+    const digits = fallback.replace(/\D/g, '').slice(-2);
+    return digits === '' ? '·' : digits;
+  }
   const first = words[0]?.[0] ?? '';
   const last = words.length > 1 ? (words[words.length - 1]?.[0] ?? '') : '';
   return (first + last).toUpperCase();

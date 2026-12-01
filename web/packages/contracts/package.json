@@ -1,0 +1,13 @@
+{
+  "name": "@insurance-agent-platform/contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@insurance-agent-platform/spec": "0.0.0",
+    "zod": "4.6.7"
+  },
+  "version": "0.0.0"
+}

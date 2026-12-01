@@ -1,0 +1,9 @@
+# Generated files and dependency lock; Markdown retains its authored format.
+node_modules/
+.next/
+.vercel/
+coverage/
+next-env.d.ts
+src/types/database.ts
+package-lock.json
+*.md

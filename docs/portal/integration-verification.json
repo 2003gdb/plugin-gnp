@@ -1,0 +1,77 @@
+{
+  "status": "VERIFIED_LOCAL_READY_FOR_DEVELOP",
+  "source": {
+    "repository": "eamorales-ETE/insurance-agent-platform",
+    "commit": "5468c2f7991a66228e7dc260cc8fee50dd680bc1",
+    "testedApplicationRuntime": "0045f8c7709c6225c38b1af083f37cfa57dfc576",
+    "carlosBase": "98a4a93656483f064ffec7892dbec0e4b00d91ac"
+  },
+  "destination": {
+    "repository": "2003gdb/plugin-gnp",
+    "branch": "develop",
+    "rootDirectory": "web",
+    "mainReservedForCarlos": true
+  },
+  "toolchain": {
+    "node": "26.13.0",
+    "npm": "11.20.0",
+    "next": "16.4.6"
+  },
+  "checks": {
+    "cleanInstall": {
+      "command": "npm ci --ignore-scripts",
+      "exitCode": 0,
+      "localWorkspaceLinks": true
+    },
+    "verify": {
+      "command": "npm run verify",
+      "exitCode": 0,
+      "testFiles": 42,
+      "testsPassed": 303,
+      "skipped": 0,
+      "lintErrors": 0,
+      "existingLintWarnings": 1,
+      "formatAndTypesPassed": true
+    },
+    "build": {
+      "command": "npm run build",
+      "exitCode": 0,
+      "fontStandIn": "Inter replaced with local Arial through external Next test hook; original source unchanged"
+    },
+    "productionAudit": {
+      "command": "npm audit --omit=dev --audit-level=high --json",
+      "exitCode": 0,
+      "vulnerabilities": 0
+    },
+    "httpSmoke": {
+      "checksPassed": 7,
+      "total": 7,
+      "syntheticLoopbackConfiguration": true,
+      "processStopped": true
+    }
+  },
+  "sourceParity": {
+    "webSourceFileCount": 203,
+    "webSourceExact": true,
+    "sharedRuntimeTsFileCount": 20,
+    "sharedRuntimeSourceExact": true,
+    "nextConfigExact": true,
+    "allTenWebMigrationsExact": true,
+    "allSevenCarlosMigrationsPreserved": true,
+    "databaseTypesExact": true
+  },
+  "deployment": {
+    "gitGuard": {
+      "develop": false
+    },
+    "otherBranchesUnspecifiedKeepExistingVercelDefault": true,
+    "executed": false,
+    "remoteServicesOrDatabaseChanged": false
+  },
+  "limits": [
+    "The standalone checks do not repeat the canonical Auth/TOTP/database/worker/browser integration; identical runtime source preserves its separately recorded evidence.",
+    "No deployed protected session, remote schema, webhook or worker was validated by this delivery.",
+    "No real provider, model inference, customer data, secrets or spend.",
+    "Only the necessary public portal contract/schema runtime is included; no normative spec, backend, engine, extractor or loader."
+  ]
+}
