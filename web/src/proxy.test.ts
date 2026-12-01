@@ -70,6 +70,13 @@ describe('portal authentication redirects', () => {
     expect(response.headers.get('location')).toBe('https://portal.example/entrar');
   });
 
+  it('opens the WhatsApp demo animation without a session', async () => {
+    client.claims.mockResolvedValue({ data: null });
+    const response = await proxy(new NextRequest('https://portal.example/demo'));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('location')).toBeNull();
+  });
+
   it('does not reopen the retired public agent pages without a session', async () => {
     client.claims.mockResolvedValue({ data: null });
     const response = await proxy(new NextRequest('https://portal.example/agente/synthetic-agent'));

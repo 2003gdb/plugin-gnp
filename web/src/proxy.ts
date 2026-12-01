@@ -15,6 +15,8 @@ const PUBLIC_PATHS = [
   '/confirma-correo',
   '/auth/confirm',
   '/robots.txt',
+  // The WhatsApp demo animation, shared publicly.
+  '/demo',
 ];
 const AUTH_PAGES = ['/entrar', '/registro', '/confirma-correo'];
 function isPublicPath(path: string): boolean {
