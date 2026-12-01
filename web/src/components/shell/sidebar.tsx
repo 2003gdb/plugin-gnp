@@ -12,7 +12,7 @@ import { ChatIcon, GearIcon, LogoutIcon, PeopleIcon } from './nav-icons';
 
 const ITEMS = [
   { href: '/clientes', label: 'Clientes', Icon: PeopleIcon },
-  { href: '/probar', label: 'Probar asistente', Icon: ChatIcon },
+  { href: '/probar', label: 'Revisar asistente', Icon: ChatIcon },
   { href: '/ajustes', label: 'Ajustes', Icon: GearIcon },
 ] as const;
 

@@ -6,6 +6,7 @@ import { ErrorText, LinkButton, Narrow } from '@/components/ui';
 import { kapsoConfigProblem } from '@/lib/env';
 import { guideValues } from '@/lib/onboarding/meta-guide';
 import type { Agent } from '@/types';
+import type { TrialConnection } from '@/lib/whatsapp/trial-link';
 import { ConnectForm } from './connect-form';
 import { MetaGuide } from './meta-guide';
 import { StepIndicator } from './step-indicator';
@@ -52,7 +53,11 @@ export function ConnectStep(): JSX.Element {
 }
 
 /** Step 4. */
-export function TryStep(): JSX.Element {
+export function TryStep({
+  connection,
+}: {
+  readonly connection: TrialConnection | null;
+}): JSX.Element {
   return (
     <Narrow fill={false}>
       <StepIndicator step={4} total={TOTAL_STEPS} />
@@ -62,7 +67,7 @@ export function TryStep(): JSX.Element {
           Las respuestas y los datos del asistente se consultan en cada expediente.
         </p>
       </div>
-      <TestChat onboarding />
+      <TestChat onboarding connection={connection} />
       <form action={finishOnboarding}>
         <SubmitButton pendingLabel="Un momento...">Listo, ir a mis clientes</SubmitButton>
       </form>

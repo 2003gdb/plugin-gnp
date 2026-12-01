@@ -3,6 +3,7 @@ import type { AppRole } from '@insurance-agent-platform/contracts';
 import { createClient } from '@/lib/supabase/server';
 import { publicConfig } from '@/platform/config/public';
 import { enginePortalConfig } from '@/platform/config/engine-portal';
+import { logger } from '@/platform/logger';
 import { portalClient } from './client';
 import type { PortalClient } from './client';
 import type { PortalResult } from './result';
@@ -13,6 +14,17 @@ export interface PortalSession {
   readonly role: AppRole;
   readonly client: PortalClient;
   readonly actionsConfigured: boolean;
+}
+
+/** A malformed action destination cannot disable the separately authenticated Supabase reader. */
+function availableBackend(): ReturnType<typeof enginePortalConfig> {
+  try {
+    return enginePortalConfig();
+  } catch {
+    // The raw setting may contain a mistakenly pasted credential; log only a fixed event.
+    logger.error('portal_backend_config_invalid');
+    return { backendUrl: undefined, bypassSecret: undefined };
+  }
 }
 
 /** getClaims verifies the token. getSession supplies that user's bearer, never a service role key. */
@@ -26,7 +38,7 @@ export async function enginePortalSession(): Promise<PortalResult<PortalSession>
   if (session.error !== null || session.data.session === null)
     return { ok: false, error: 'session' };
   const config = publicConfig();
-  const backend = enginePortalConfig();
+  const backend = availableBackend();
   return {
     ok: true,
     value: {
