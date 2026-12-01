@@ -5,10 +5,20 @@ verificado en origen es `0045f8c`. El diseño de Carlos procede de `98a4a936` y 
 `911e599` conserva su historia. La adaptación de layout, dependencias y tooling necesita su propio
 recibo; no hereda automáticamente las pruebas del monorepo.
 
-Carlos revisará la entrega y hará el PR `develop` → `main`. El agente no crea ese PR, no fusiona
-`main` ni configura Vercel, Supabase, modelos o WhatsApp. La guarda Git de `develop` evita desplegar
-esa rama; el comportamiento automático de `main` de Carlos se conserva y debe coordinarse antes de
-su futura fusión. Publicación, despliegue y operación son estados distintos.
+Erick confirmó que durante esta etapa pruebas y producción comparten el mismo entorno. Codex
+publica esta entrega en `main`; el frontend usa Vercel Production en
+`https://insurance-ten-delta.vercel.app`, el backend `https://project-sqaqs.vercel.app` y el proyecto
+Supabase Insurance `hahvcgmgtlkdwtbvqdvu`. No se exige otro proyecto ni una base separada.
+
+Supabase y backend ya están actualizados y comprobados con 184 controles autenticados. Codex
+recuperó las claves y preparó un archivo privado con las siete variables del frontend. Carlos
+únicamente importa ese archivo en Production y publica el build en su Vercel, donde la cuenta
+conectada de Codex no tiene edición. El worker permanente conserva su pendiente real; esto no
+impide publicar la interfaz y validar en el mismo entorno.
+
+La conexión real de WhatsApp puede comprobarse en este dominio. El botón actual solicita
+aprovisionar un número en Kapso; esa operación conserva su decisión de gasto. La conexión por
+sí sola no acredita procesamiento ni entrega del worker.
 
 ## Qué contiene y qué queda fuera
 
@@ -41,9 +51,10 @@ Los sets `engine` y `portal_api` se aplican como `engine_migrator`; el set privi
 preparación administrativa de roles corresponden a `postgres`. La historia web se mantiene aparte.
 Copiar esos SQL a `web/supabase/migrations` mezclaría historiales y propietarios; no es este paquete.
 
-La configuración local web no habilita el hook ni TOTP por sí sola. Configurar sus funciones y
-permisos, exponer schemas o actualizar un servicio remoto requiere una coordinación aparte. No se
-rebaja MFA ni se amplían grants para hacer desaparecer un error de instalación.
+Codex ya comprobó el hook de acceso, TOTP y `portal_api` en Insurance, y aplicó las 31 migraciones
+que faltaban mediante los mecanismos canónicos. Los historiales resultantes son 41 engine/portal,
+cinco privilegiadas y diez web. La configuración de Auth retorna al dominio de producción. Estas
+operaciones de Supabase no forman parte de las tareas que Carlos debe realizar en Vercel.
 
 ## Configuración del portal
 
