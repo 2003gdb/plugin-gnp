@@ -18,7 +18,7 @@ import { logger } from '@/platform/logger';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import { notFound } from 'next/navigation';
 import type { Database } from '@/types/database';
-import { currentAdmin, isUuid } from './admins';
+import { isUuid, requireAdmin } from './admins';
 import { viewAsPortalSession } from './view-as-portal';
 
 export async function viewedAgent(
@@ -71,10 +71,10 @@ export async function viewedClient(
   return { ...record, canEditCommercial: false, links };
 }
 
-/** The admin acting, or a plain 404 for anyone else, so the route is not revealed. */
+/** The admin acting (an admin without the second factor goes to verify it), or a plain 404. */
 export async function requireViewAs(agentId: string): Promise<string> {
-  const admin = await currentAdmin();
-  if (admin === null || !isUuid(agentId)) notFound();
+  const admin = await requireAdmin();
+  if (!isUuid(agentId)) notFound();
   return admin.id;
 }
 

@@ -2,6 +2,8 @@ import 'server-only';
 
 // Who is an admin. Owners come from ADMIN_USER_IDS and can name or remove admins; named admins are rows
 // of public.portal_admins and can only look ("ver como"). Every check starts from the verified session.
+import { notFound, redirect } from 'next/navigation';
+import { getCurrentAgent } from '@/lib/auth';
 import { readAgendaSession } from '@/lib/crm/agenda-session';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { serverConfig } from '@/platform/config/server';
@@ -43,6 +45,22 @@ export async function currentAdmin(): Promise<{ id: string; role: AdminRole } | 
   const id = access.ok ? access.value.agentId : null;
   const role = roleOf(id, serverConfig().adminUserIds, id === null ? [] : await namedAdminIds());
   return id !== null && role !== null ? { id, role } : null;
+}
+
+/**
+ * The admin, for an admin page. An admin signed in without the second factor is sent to verify it (the
+ * admin pages need MFA); anyone else gets a plain 404, so the routes are not revealed.
+ */
+export async function requireAdmin(): Promise<{ id: string; role: AdminRole }> {
+  const admin = await currentAdmin();
+  if (admin !== null) return admin;
+  const agent = await getCurrentAgent();
+  if (
+    agent !== null &&
+    roleOf(agent.id, serverConfig().adminUserIds, await namedAdminIds()) !== null
+  )
+    redirect('/verificar');
+  notFound();
 }
 
 export async function listAccounts(): Promise<Account[]> {

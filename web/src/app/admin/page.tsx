@@ -1,6 +1,6 @@
-import { notFound, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import type { JSX } from 'react';
-import { currentAdmin, isUuid, listAccounts, listAdmins, type Account } from '@/lib/admin/admins';
+import { isUuid, listAccounts, listAdmins, requireAdmin, type Account } from '@/lib/admin/admins';
 import { grantAdminAction, revokeAdminAction } from './actions';
 
 // Admin home: pick an account to see as that agent (read-only) and, for owners, name or remove admins.
@@ -46,8 +46,7 @@ export default async function AdminPage({
 }: {
   searchParams: Promise<{ ver?: string }>;
 }): Promise<JSX.Element> {
-  const admin = await currentAdmin();
-  if (admin === null) notFound();
+  const admin = await requireAdmin();
   const { ver = '' } = await searchParams;
   if (isUuid(ver)) redirect(`/admin/ver/${ver}/clientes`);
   const [accounts, { owners, admins }] = await Promise.all([listAccounts(), listAdmins()]);
