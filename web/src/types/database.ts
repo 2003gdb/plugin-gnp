@@ -39,14 +39,14 @@ export type Database = {
                   ]
                 },"contacts": {
                   Row: {
-                    "agent_id": string,"bot_paused": boolean,"bot_version": number,"client_type": Database["public"]['Enums']["client_type"],"coverage": string | null,"created_at": string,"data": NonNullable<Json>,"id": string,"last_contact_at": string | null,"last_message_at": string | null,"lines": (string)[],"name": string,"next_contact_on": string | null,"plates": string | null,"policy_number": string | null,"policy_start_on": string | null,"rfc": string | null,"search_text": string | null,"stage": Database["public"]['Enums']["contact_stage"],"updated_at": string,"vin": string | null,"wa_id": string
+                    "agent_id": string,"bot_paused": boolean,"bot_version": number,"client_type": Database["public"]['Enums']["client_type"],"coverage": string | null,"created_at": string,"data": NonNullable<Json>,"id": string,"last_contact_at": string | null,"last_message_at": string | null,"lines": (string)[],"name": string,"next_contact_on": string | null,"plates": string | null,"policy_number": string | null,"policy_start_on": string | null,"rfc": string | null,"search_text": string | null,"stage": Database["public"]['Enums']["contact_stage"],"updated_at": string,"vin": string | null,"wa_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"bot_paused"?: boolean,"bot_version"?: number,"client_type"?: Database["public"]['Enums']["client_type"],"coverage"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_contact_at"?: string | null,"last_message_at"?: string | null,"lines"?: (string)[],"name"?: string,"next_contact_on"?: string | null,"plates"?: string | null,"policy_number"?: string | null,"policy_start_on"?: string | null,"rfc"?: string | null,"search_text"?: never,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"vin"?: string | null,"wa_id": string
+                    "agent_id": string,"bot_paused"?: boolean,"bot_version"?: number,"client_type"?: Database["public"]['Enums']["client_type"],"coverage"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_contact_at"?: string | null,"last_message_at"?: string | null,"lines"?: (string)[],"name"?: string,"next_contact_on"?: string | null,"plates"?: string | null,"policy_number"?: string | null,"policy_start_on"?: string | null,"rfc"?: string | null,"search_text"?: never,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"vin"?: string | null,"wa_id"?: string | null
                   }
                   Update: {
-                    "agent_id"?: string,"bot_paused"?: boolean,"bot_version"?: number,"client_type"?: Database["public"]['Enums']["client_type"],"coverage"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_contact_at"?: string | null,"last_message_at"?: string | null,"lines"?: (string)[],"name"?: string,"next_contact_on"?: string | null,"plates"?: string | null,"policy_number"?: string | null,"policy_start_on"?: string | null,"rfc"?: string | null,"search_text"?: never,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"vin"?: string | null,"wa_id"?: string
+                    "agent_id"?: string,"bot_paused"?: boolean,"bot_version"?: number,"client_type"?: Database["public"]['Enums']["client_type"],"coverage"?: string | null,"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"last_contact_at"?: string | null,"last_message_at"?: string | null,"lines"?: (string)[],"name"?: string,"next_contact_on"?: string | null,"plates"?: string | null,"policy_number"?: string | null,"policy_start_on"?: string | null,"rfc"?: string | null,"search_text"?: never,"stage"?: Database["public"]['Enums']["contact_stage"],"updated_at"?: string,"vin"?: string | null,"wa_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -80,6 +80,26 @@ isOneToOne: false
       columns: ["contact_id"]
 isOneToOne: false
       referencedRelation: "contacts"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"portal_admins": {
+                  Row: {
+                    "granted_at": string,"granted_by": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "granted_at"?: string,"granted_by": string,"user_id": string
+                  }
+                  Update: {
+                    "granted_at"?: string,"granted_by"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "portal_admins_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "agents"
       referencedColumns: ["id"]
     }
                   ]

@@ -36,7 +36,14 @@ describe('parseServer', () => {
       kapsoApiKey: undefined,
       kapsoWebhookSecret: undefined,
       jotformApiKey: undefined,
+      adminUserIds: [],
     });
+  });
+
+  it('reads the admin allowlist as ids and refuses anything that is not one', () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    expect(parseServer({ ...base, ADMIN_USER_IDS: ` ${id} ` }).adminUserIds).toEqual([id]);
+    expect(() => parseServer({ ...base, ADMIN_USER_IDS: 'carlos' })).toThrow(/adminUserIds/u);
   });
 
   it('treats an empty Kapso key as not configured', () => {

@@ -171,7 +171,7 @@ function PreviousConversation({
 function Header({ summary, onClose }: Pick<Props, 'summary' | 'onClose'>): JSX.Element {
   return (
     <header className="flex items-start gap-3 px-5 pt-5 pb-3">
-      <Avatar name={summary.name} fallback={summary.wa_id} size="lg" />
+      <Avatar name={summary.name} fallback={summary.wa_id ?? ''} size="lg" />
       <div className="min-w-0 flex-1">
         <h2 id="contact-title" className="break-words text-[19px] font-semibold">
           {summary.name === '' ? formatPhone(summary.wa_id) : summary.name}

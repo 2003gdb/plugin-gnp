@@ -20,7 +20,7 @@ const Detail = z.object({
   updated_at: z.string(),
   canEditCommercial: z.boolean(),
   name: z.string(),
-  wa_id: z.string(),
+  wa_id: z.string().nullable(),
   stage: z.enum(['nuevo', 'en_proceso', 'listo', 'cotizado', 'cerrado']),
   // contact.data is free-form JSON (never null in the database); the panel reads it with toContactData.
   data: z.custom<NonNullable<Json>>((v) => v !== null && v !== undefined),
@@ -42,7 +42,7 @@ const Detail = z.object({
 const Row = z.object({
   id: z.string(),
   name: z.string(),
-  wa_id: z.string(),
+  wa_id: z.string().nullable(),
   stage: z.enum(['nuevo', 'en_proceso', 'listo', 'cotizado', 'cerrado']),
   client_type: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
   lines: z.array(z.string()),
