@@ -104,8 +104,10 @@ async function analyze(): Promise<void> {
 
 async function apply(): Promise<void> {
   const { plan: p, existingKeys } = await planFor(true);
-  const fresh = p.drafts.filter((d) => !existingKeys.has(d.importKey));
-  const skipped = p.drafts.length - fresh.length;
+  // A row with no name is not a person: the portfolio import keeps it as a policy without contratante.
+  const people = p.drafts.filter((d) => d.name !== '');
+  const fresh = people.filter((d) => !existingKeys.has(d.importKey));
+  const skipped = people.length - fresh.length;
   console.log(
     JSON.stringify({ batch, ...p.counts, alreadyImported: skipped, toInsert: fresh.length }),
   );
@@ -157,13 +159,12 @@ async function verify(): Promise<void> {
     .eq('data->_import->>batch', batch);
   if (error !== null) throw new Error(error.message);
   const stored = new Map(data.map((r) => [r.key, r]));
-  const differences = p.drafts.filter((d) => {
+  const people = p.drafts.filter((d) => d.name !== '');
+  const differences = people.filter((d) => {
     const got = stored.get(d.importKey);
     return got === undefined || canon(got) !== canon(contactRow(d, agent));
   }).length;
-  console.log(
-    JSON.stringify({ batch, expected: p.drafts.length, stored: data.length, differences }),
-  );
+  console.log(JSON.stringify({ batch, expected: people.length, stored: data.length, differences }));
 }
 
 async function rollback(): Promise<void> {

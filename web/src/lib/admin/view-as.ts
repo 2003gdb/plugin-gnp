@@ -7,6 +7,7 @@ import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import { searchPattern } from '@/lib/crm/list-query';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
+import { loadPortfolio } from '@/lib/crm/portfolio-data';
 import { isUuid } from './admins';
 
 const PAGE = 100;
@@ -68,5 +69,6 @@ export async function viewedClient(agentId: string, id: string): Promise<ClientD
     lastContact: lastAt !== null ? formatMessageTime(lastAt) : null,
     links: { ids: [], message: null, mfa: false },
     canEditCommercial: false,
+    portfolio: await loadPortfolio(createAdminClient(), agentId, id),
   };
 }

@@ -62,7 +62,14 @@ Grupo (persona principal + integrantes)
   - migración `20261202130000_crm_people_cars_policies.sql` aplicada;
   - cartera de César escrita: 547 pólizas, 496 carros, 427 personas completadas, 12 grupos;
   - verificación con 0 diferencias.
-- **Pendiente:** el importador de contactos (`cli.ts`) todavía crea un cliente por la fila sin nombre. Esa fila hoy es una póliza sin contratante.
+- **Pasos 2 a 7 hechos (2026-12-02):**
+  - migración `20261202140000_portfolio_edits.sql`;
+  - la ficha tiene "Resumen" y "Más información";
+  - edición con ventana + confirmar (`edit_portfolio_field`), grupos (`set_group`), agregar carro, póliza o persona (`portfolio_add`);
+  - "Datos para GNP" en Ajustes;
+  - "ver como" con edición: cada cambio queda en `field_changes` a nombre de quien lo hizo;
+  - la búsqueda también encuentra por serie, placas y póliza de cualquier carro.
+- **El importador de contactos** ya no crea un cliente por una fila sin nombre.
 
 Uso, desde `web/` y con las credenciales en un archivo env:
 

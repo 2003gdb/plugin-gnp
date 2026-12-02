@@ -4,7 +4,6 @@ import type { ClientDetail } from '@/lib/crm/clients-data';
 import { CLIENT_TYPES, LINES } from '@/types';
 import type { ClientType, Line } from '@/types';
 import { useContactEditing } from './contact-editing';
-import { HistoricalDetails } from './historical-details';
 import { ChipsProp, DateProp, PropSection, SelectProp, TextProp } from './props';
 
 export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element {
@@ -49,7 +48,6 @@ export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element
           La fecha es un recordatorio de agenda; no programa mensajes automáticos.
         </p>
       </PropSection>
-      <HistoricalDetails detail={detail} />
     </div>
   );
 }

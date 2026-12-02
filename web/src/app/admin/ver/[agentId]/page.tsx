@@ -1,12 +1,14 @@
 import { notFound } from 'next/navigation';
 import type { JSX } from 'react';
+import { AdminPortfolio } from '@/components/admin/admin-portfolio';
 import { ViewAsTable } from '@/components/admin/view-as-table';
 import { HistoricalDetails } from '@/components/crm/historical-details';
 import { formatPhone } from '@/components/crm/format';
 import { currentAdmin } from '@/lib/admin/admins';
 import { viewedAgent, viewedClient, viewedClients } from '@/lib/admin/view-as';
 
-// Read-only "ver como" for an allowed admin. Anyone else gets a plain 404, so the route is not revealed.
+// "Ver como" for an allowed admin: the clients as the agent sees them; client data (people, cars,
+// policies, groups) can be edited and every change is recorded with the admin as its author. Anyone else gets a plain 404, so the route is not revealed.
 export default async function ViewAsPage({
   params,
   searchParams,
@@ -28,7 +30,8 @@ export default async function ViewAsPage({
   return (
     <main className="mx-auto max-w-6xl space-y-5 px-5 py-6">
       <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900">
-        Vista de administrador · <strong>{agent.name}</strong> · solo lectura ·{' '}
+        Vista de administrador · <strong>{agent.name}</strong> · los cambios a clientes quedan
+        registrados a tu nombre ·{' '}
         <a href="/admin" className="underline">
           cambiar cuenta
         </a>
@@ -56,6 +59,9 @@ export default async function ViewAsPage({
           <p className="text-sm text-neutral-500">
             {formatPhone(detail.wa_id)} · {detail.client_type} · {detail.lines.join(', ')}
           </p>
+          {detail.portfolio === null ? null : (
+            <AdminPortfolio portfolio={detail.portfolio} agentId={agentId} />
+          )}
           <HistoricalDetails detail={detail} />
         </section>
       )}

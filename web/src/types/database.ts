@@ -269,6 +269,14 @@ isOneToOne: true
           Functions: {
             "agent_insurers":
 { Args: never; Returns: string[]
+                           },"agent_portfolio_matches":
+{ Args: { "p_pattern": string }; Returns: string[]
+                           },"edit_portfolio_field":
+{ Args: { "p_agent": string; "p_actor": string; "p_entity": string; "p_id": string; "p_field": string; "p_value": Json; "p_expected": string }; Returns: string | null
+                           },"portfolio_add":
+{ Args: { "p_agent": string; "p_actor": string; "p_kind": string; "p_fields": Json; "p_contact"?: string; "p_vehicle"?: string }; Returns: string
+                           },"set_group":
+{ Args: { "p_agent": string; "p_actor": string; "p_op": string; "p_contact": string; "p_main"?: string }; Returns: undefined
                            },"import_portfolio":
 { Args: { "p_agent": string; "p_payload": Json; "p_dry_run"?: boolean }; Returns: Json
                            },"rollback_portfolio":

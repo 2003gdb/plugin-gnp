@@ -11,6 +11,8 @@ import { requireAgendaReader } from './agenda-session';
 import type { PortalSession } from '@/lib/engine-portal/server';
 import type { Contact, Message } from '@/types';
 import { searchPattern } from './list-query';
+import { loadPortfolio } from './portfolio-data';
+import type { Portfolio } from './portfolio-types';
 import type { ListQuery } from './list-query';
 
 export const PAGE_SIZE = 50;
@@ -46,6 +48,7 @@ export type ClientDetail = Pick<
   lastContact: string | null;
   links: ContactLinks;
   canEditCommercial: boolean;
+  portfolio: Portfolio | null;
 };
 
 export interface ContactLinks {
@@ -92,7 +95,15 @@ export async function listClients(
   if (query.stage !== null) q = q.eq('stage', query.stage);
   if (query.insurer !== null) q = q.contains('insurers', [query.insurer]);
   const pattern = searchPattern(query.q);
-  if (pattern !== null) q = q.ilike('search_text', pattern);
+  if (pattern !== null) {
+    // Also clients whose cars or policies match (serie, plates, policy number).
+    const matches = await db.rpc('agent_portfolio_matches', { p_pattern: pattern });
+    const ids = matches.error === null ? matches.data : [];
+    q =
+      ids.length === 0
+        ? q.ilike('search_text', pattern)
+        : q.or(`search_text.ilike.${pattern},id.in.(${ids.join(',')})`);
+  }
   const { data, error } = await q;
   if (error !== null) {
     logger.error('clients_list_failed', { error });
@@ -148,6 +159,7 @@ export async function loadClientDetail(
   return {
     ...contact,
     canEditCommercial: true,
+    portfolio: await loadPortfolio(db, reader.agentId, id),
     links: await contactLinks(id, reader.session),
     messages: [...messagesRes.data].reverse(), // oldest first
     lastContact: lastAt !== null ? formatMessageTime(lastAt) : null,

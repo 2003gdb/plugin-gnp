@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { Json } from '@/types/database';
+import type { Portfolio } from '@/lib/crm/portfolio-types';
 
 const Message = z.object({
   id: z.string(),
@@ -37,6 +38,7 @@ const Detail = z.object({
   messages: z.array(Message),
   lastContact: z.string().nullable(),
   links: z.object({ ids: z.array(z.uuid()), message: z.string().nullable(), mfa: z.boolean() }),
+  portfolio: z.custom<Portfolio | null>((v) => v === null || typeof v === 'object'),
 }) satisfies z.ZodType<ClientDetail>;
 
 const Row = z.object({

@@ -9,10 +9,13 @@ import { ContactPanels } from './contact-panels';
 import { activateDrawer } from './drawer-focus';
 import { EmbeddedCases } from './embedded-case';
 import { formatPhone } from './format';
+import { HistoricalDetails } from './historical-details';
+import { PortfolioDetails } from './portfolio/portfolio-details';
+import { PortfolioSummary } from './portfolio/portfolio-summary';
 import { MessageThread } from './message-thread';
 import { SaveIndicator, SaveStatusProvider } from './save-status';
 
-export type Tab = 'datos' | 'conversacion' | 'expedientes';
+export type Tab = 'datos' | 'mas' | 'conversacion' | 'expedientes';
 interface Props {
   summary: ClientRow;
   detail: ClientDetail | undefined;
@@ -24,7 +27,8 @@ interface Props {
   onReload: () => void;
 }
 const TABS = [
-  ['datos', 'Datos'],
+  ['datos', 'Resumen'],
+  ['mas', 'Más información'],
   ['conversacion', 'Conversación anterior'],
   ['expedientes', 'Expedientes'],
 ] as const;
@@ -132,9 +136,22 @@ function DrawerContent(
             <div className="mb-3">
               <SaveIndicator />
             </div>
+            {props.detail.portfolio === null ? null : (
+              <div className="mb-6">
+                <PortfolioSummary portfolio={props.detail.portfolio} />
+              </div>
+            )}
             <ClientDetails detail={props.detail} />
           </ContactEditing>
         </SaveStatusProvider>
+      }
+      more={
+        <div className="space-y-6">
+          {props.detail.portfolio === null ? null : (
+            <PortfolioDetails portfolio={props.detail.portfolio} onDone={props.onReload} />
+          )}
+          <HistoricalDetails detail={props.detail} />
+        </div>
       }
       conversation={<PreviousConversation detail={props.detail} onPick={props.onPick} />}
       cases={<EmbeddedCases links={props.detail.links} />}

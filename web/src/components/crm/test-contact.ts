@@ -7,6 +7,7 @@ export function testContact(id = CONTACT_A): ClientDetail {
     id,
     updated_at: STAMP,
     canEditCommercial: true,
+    portfolio: null,
     name: 'Agenda sintética',
     wa_id: 'synthetic-contact',
     stage: 'nuevo',

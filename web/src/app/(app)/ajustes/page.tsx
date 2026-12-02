@@ -1,6 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 import { connectWhatsapp } from '@/app/actions/whatsapp';
 import { AgentNameForm, PendingButton } from '@/components/crm/settings-forms';
+import { GnpSettingsForm } from '@/components/crm/gnp-settings-form';
 import { LiveEngineSettings } from '@/components/crm/live-engine-settings';
 import { readAssistantSettings } from '@/lib/engine-portal/controls';
 import { enginePortalSession } from '@/lib/engine-portal/server';
@@ -123,6 +124,13 @@ export default async function AjustesPage(): Promise<JSX.Element> {
     logger.error('ajustes_connection_failed', { error });
     throw new Error('No se pudo cargar tu conexión de WhatsApp.');
   }
+  const { data: gnp } = await supabase
+    .from('agent_gnp_settings')
+    .select('*')
+    .eq('agent_id', agent.id)
+    .maybeSingle();
+  const num = (n: number | null | undefined): string =>
+    n === null || n === undefined ? '' : String(n);
   return (
     <div className="mx-auto max-w-xl space-y-8 px-5 py-8">
       <h1 className="text-[22px] font-semibold">Ajustes</h1>
@@ -131,6 +139,23 @@ export default async function AjustesPage(): Promise<JSX.Element> {
 
       <Section title="Asistente">
         <EngineSettings />
+      </Section>
+
+      <Section title="Datos para GNP">
+        <GnpSettingsForm
+          initial={{
+            business_name: gnp?.business_name ?? '',
+            payment_channel: gnp?.payment_channel ?? 'Intermediario',
+            discounts: (gnp?.discounts ?? []).join(', '),
+            special_authorization: gnp?.special_authorization ?? false,
+            agent_cua: gnp?.agent_cua ?? '',
+            agent_contract: gnp?.agent_contract ?? '',
+            agent_folio: gnp?.agent_folio ?? '',
+            agent_da: gnp?.agent_da ?? '',
+            distribution_pct: num(gnp?.distribution_pct),
+            commission_cession_pct: num(gnp?.commission_cession_pct),
+          }}
+        />
       </Section>
 
       <Section title="Tu perfil">

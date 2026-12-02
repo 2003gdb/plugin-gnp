@@ -15,7 +15,7 @@ import { createClient } from '@/lib/supabase/server';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function parseTab(value: string | string[] | undefined): Tab {
-  if (value === 'conversacion' || value === 'expedientes') return value;
+  if (value === 'mas' || value === 'conversacion' || value === 'expedientes') return value;
   return 'datos';
 }
 
