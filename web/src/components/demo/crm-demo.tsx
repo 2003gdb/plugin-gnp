@@ -144,7 +144,7 @@ export function CrmDemo(): JSX.Element {
   const frame = crmFrameAt(now);
 
   return (
-    <figure className="w-full max-w-[1180px]">
+    <figure className="w-full max-w-[min(1180px,calc((100dvh-11rem)*1180/720))]">
       <figcaption className="sr-only">
         Ejemplo del CRM, en inglés. Llega una clienta nueva desde WhatsApp; el agente la busca, abre
         su ficha con los datos que juntó el asistente, revisa la conversación, la marca como

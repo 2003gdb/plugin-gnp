@@ -38,7 +38,7 @@ export function WhatsAppDemo(): JSX.Element {
       >
         <div
           aria-hidden="true"
-          className="flex h-[600px] flex-col overflow-hidden rounded-[45px] bg-[#efeae2] lg:h-[min(680px,calc(100dvh-8rem))]"
+          className="flex h-[600px] flex-col overflow-hidden rounded-[45px] bg-[#efeae2] lg:h-[min(680px,calc(100dvh-12rem))]"
         >
           <ChatHeader typing={frame.typing} />
           <div className="wa-wallpaper flex min-h-0 flex-1 flex-col-reverse overflow-y-auto [scrollbar-width:none]">

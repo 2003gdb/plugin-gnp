@@ -10,9 +10,5 @@ export const metadata: Metadata = {
 
 /** Public page with only the CRM animation, to share or record. */
 export default function CrmDemoPage(): JSX.Element {
-  return (
-    <main className="flex min-h-dvh items-center justify-center px-5 py-8">
-      <CrmDemo />
-    </main>
-  );
+  return <CrmDemo />;
 }

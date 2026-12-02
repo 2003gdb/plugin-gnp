@@ -9,9 +9,5 @@ export const metadata: Metadata = {
 
 /** Public page with only the WhatsApp animation, to share or record. */
 export default function DemoPage(): JSX.Element {
-  return (
-    <main className="grid min-h-dvh place-items-center px-5 py-8">
-      <WhatsAppDemo />
-    </main>
-  );
+  return <WhatsAppDemo />;
 }
