@@ -3,91 +3,24 @@
 // The /demo page: a phone that plays a whole WhatsApp conversation, from the customer's first
 // message to the agent's quote. It starts when it comes into view; "skip" jumps to the end.
 // With reduced motion, the finished chat shows at once.
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { JSX, RefObject } from 'react';
+import { useRef } from 'react';
+import type { JSX } from 'react';
+import { useDemoClock } from './demo-clock';
 import { DEMO_MESSAGES } from './demo-script';
 import { buildTimeline, frameAt } from './demo-timeline';
 import { MessageRow, TypingBubble } from './whatsapp-bubbles';
 import { ChatHeader, Composer } from './whatsapp-chrome';
 
-const TICK_MS = 50;
 const TIMELINE = buildTimeline(DEMO_MESSAGES);
-const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
-
-function subscribeReducedMotion(onChange: () => void): () => void {
-  const query = window.matchMedia(REDUCED_MOTION);
-  query.addEventListener('change', onChange);
-  return () => {
-    query.removeEventListener('change', onChange);
-  };
-}
-const prefersReducedMotion = (): boolean => window.matchMedia(REDUCED_MOTION).matches;
-const serverReducedMotion = (): boolean => false;
-
-/** True once the element has been on screen; it stays true. */
-function useSeen(element: RefObject<HTMLElement | null>): boolean {
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const node = element.current;
-    if (node === null || seen) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) setSeen(true);
-      },
-      { threshold: 0.35 },
-    );
-    observer.observe(node);
-    return () => {
-      observer.disconnect();
-    };
-  }, [element, seen]);
-  return seen;
-}
 
 /** Tail on the first bubble after the other side spoke (assistant and agent share a side). */
 const startsRun = (index: number): boolean =>
   index === 0 ||
   (DEMO_MESSAGES[index]?.from === 'customer') !== (DEMO_MESSAGES[index - 1]?.from === 'customer');
 
-interface DemoClock {
-  readonly now: number;
-  readonly done: boolean;
-  readonly reducedMotion: boolean;
-  /** Skip to the end while playing; start over once done. */
-  readonly skipOrReplay: () => void;
-}
-
-/** Runs the demo clock once the phone is in view; reduced motion pins it to the end. */
-function useDemoClock(phone: RefObject<HTMLElement | null>): DemoClock {
-  const seen = useSeen(phone);
-  const reducedMotion = useSyncExternalStore(
-    subscribeReducedMotion,
-    prefersReducedMotion,
-    serverReducedMotion,
-  );
-  const [clock, setClock] = useState(0);
-  const now = reducedMotion ? TIMELINE.end : clock;
-  const done = now >= TIMELINE.end;
-
-  useEffect(() => {
-    if (!seen || done) return;
-    const timer = window.setInterval(() => {
-      setClock((current) => Math.min(current + TICK_MS, TIMELINE.end));
-    }, TICK_MS);
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [seen, done]);
-
-  const skipOrReplay = (): void => {
-    setClock(done ? 0 : TIMELINE.end);
-  };
-  return { now, done, reducedMotion, skipOrReplay };
-}
-
 export function WhatsAppDemo(): JSX.Element {
   const phone = useRef<HTMLDivElement>(null);
-  const { now, done, reducedMotion, skipOrReplay } = useDemoClock(phone);
+  const { now, done, reducedMotion, skipOrReplay } = useDemoClock(phone, TIMELINE.end);
   const frame = frameAt(DEMO_MESSAGES, TIMELINE, now);
   const typingStartsRun = DEMO_MESSAGES[frame.shown - 1]?.from === 'customer';
 
