@@ -38,7 +38,7 @@ const ORDER: Readonly<Record<CaseReadView, string>> = {
   portal_actions: 'created_at,action_id',
 };
 
-interface ReadRequest<T> {
+export interface ReadRequest<T> {
   readonly view: CaseReadView;
   readonly schema: z.ZodType<T>;
   readonly conversationId?: string;

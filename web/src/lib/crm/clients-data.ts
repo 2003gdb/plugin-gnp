@@ -60,7 +60,11 @@ export interface ContactLinks {
   readonly mfa: boolean;
 }
 
-async function contactLinks(contactId: string, session: PortalSession): Promise<ContactLinks> {
+/** The engine cases linked to this client, read with the given engine session. */
+export async function contactLinks(
+  contactId: string,
+  session: PortalSession,
+): Promise<ContactLinks> {
   const result = await readLegacyLinks(session.client, session.tenantId);
   if (!result.ok)
     return { ids: [], message: ISSUE_TEXT[result.error], mfa: result.error === 'mfa' };

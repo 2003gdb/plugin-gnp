@@ -52,11 +52,27 @@ export function parseTab(value: string | string[] | undefined): Tab {
   return 'datos';
 }
 
-/** The list page and its API: the agent's own, or an admin's "ver como" of one agent. */
-export function listPaths(viewAs?: string): { path: string; api: string } {
-  return viewAs === undefined
-    ? { path: '/clientes', api: '/api/clientes' }
-    : { path: `/admin/ver/${viewAs}`, api: `/api/admin/ver/${viewAs}/clientes` };
+/** Where the portal's pages live: the agent's own, or an admin's "ver como" of one agent. */
+export interface ListPaths {
+  /** Prefix of every page: '' for the agent, /admin/ver/<agent> for an admin. */
+  readonly base: string;
+  /** The clients list. */
+  readonly path: string;
+  /** The clients list API (next pages, one client's panel). */
+  readonly api: string;
+  /** Engine case pages, followed by /<conversation>. */
+  readonly cases: string;
+}
+export function listPaths(viewAs?: string): ListPaths {
+  if (viewAs === undefined)
+    return { base: '', path: '/clientes', api: '/api/clientes', cases: '/clientes/casos' };
+  const base = `/admin/ver/${viewAs}`;
+  return {
+    base,
+    path: `${base}/clientes`,
+    api: `/api/admin/ver/${viewAs}/clientes`,
+    cases: `${base}/casos`,
+  };
 }
 
 /**

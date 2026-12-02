@@ -26,7 +26,7 @@ describe('listHref', () => {
   it('stays on the admin "ver como" page when given its path', () => {
     const { path } = listPaths('8b4ab96a-21d8-4ddf-a594-583d3b9a11a2');
     expect(listHref({ type: null, stage: null, insurer: null, q: 'abc' }, { path })).toBe(
-      '/admin/ver/8b4ab96a-21d8-4ddf-a594-583d3b9a11a2?q=abc',
+      '/admin/ver/8b4ab96a-21d8-4ddf-a594-583d3b9a11a2/clientes?q=abc',
     );
   });
 
@@ -50,8 +50,18 @@ describe('searchPattern', () => {
 
 describe('listPaths', () => {
   it('points the agent at their own list and an admin at the viewed agent', () => {
-    expect(listPaths()).toEqual({ path: '/clientes', api: '/api/clientes' });
-    expect(listPaths('a1')).toEqual({ path: '/admin/ver/a1', api: '/api/admin/ver/a1/clientes' });
+    expect(listPaths()).toEqual({
+      base: '',
+      path: '/clientes',
+      api: '/api/clientes',
+      cases: '/clientes/casos',
+    });
+    expect(listPaths('a1')).toEqual({
+      base: '/admin/ver/a1',
+      path: '/admin/ver/a1/clientes',
+      api: '/api/admin/ver/a1/clientes',
+      cases: '/admin/ver/a1/casos',
+    });
   });
 });
 

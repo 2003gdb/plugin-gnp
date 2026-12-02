@@ -69,11 +69,20 @@ Grupo (persona principal + integrantes)
   - "Datos para GNP" en Ajustes;
   - "ver como" con edición: cada cambio queda en `field_changes` a nombre de quien lo hizo;
   - la búsqueda también encuentra por serie, placas y póliza de cualquier carro.
-- **"Ver como" igual a la pantalla del agente (2026-12-02):**
-  - misma lista, pestañas, filtros, búsqueda y ficha (`ClientsView` con `viewAs`);
-  - lee por `/api/admin/ver/<agente>/clientes` con la llave de servicio, solo para admins;
-  - migración `20261202150000_list_helpers_by_agent.sql`: `agent_portfolio_matches` y `agent_insurers` reciben el agente; para un agente con sesión, RLS sigue limitando a sus filas;
-  - los datos comerciales (tipo, etapa, seguimiento) siguen siendo solo del agente.
+- **"Ver como" igual al portal del agente (2026-12-02):**
+
+  ```
+  /admin/ver/<agente>/          (layout: AppShell con viewAs + "Regresar a admin")
+    clientes   casos/<id>   probar   ajustes
+        │           │                   │
+        └── mismos componentes que /clientes, /clientes/casos/<id>, /probar, /ajustes
+  ```
+
+  - misma barra izquierda (nombre, menú, estado del asistente) y mismas páginas; arriba, un botón para regresar a `/admin`;
+  - la lista lee por `/api/admin/ver/<agente>/clientes` con la llave de servicio, solo para admins;
+  - expedientes y estado del asistente: `admin_portal_read` (migración `20261202160000`) lee las vistas `portal_api` como las ve el agente; solo lectura, sin correcciones ni controles;
+  - migración `20261202150000`: `agent_portfolio_matches` y `agent_insurers` reciben el agente; para un agente con sesión, RLS sigue limitando a sus filas;
+  - se edita: personas, carros, pólizas, grupos y "Datos para GNP" (quedan a nombre del admin); no se edita: tipo, etapa, seguimiento, nombre del agente, WhatsApp ni el asistente.
 - **El importador de contactos** ya no crea un cliente por una fila sin nombre.
 
 Uso, desde `web/` y con las credenciales en un archivo env:

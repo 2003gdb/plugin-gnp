@@ -5,10 +5,15 @@ import type { JSX } from 'react';
 interface TestChatProps {
   readonly onUpdate?: () => void;
   readonly onboarding?: boolean;
+  /** Where "Ver expedientes" goes: /clientes, or the clients list of an admin's "ver como". */
+  readonly clientsHref?: string;
 }
 
 /** The previous callback remains type-compatible; this retired chat performs no writes or fetches. */
-export function TestChat({ onboarding = false }: TestChatProps): JSX.Element {
+export function TestChat({
+  onboarding = false,
+  clientsHref = '/clientes',
+}: TestChatProps): JSX.Element {
   return (
     <section className="overflow-hidden rounded-2xl border border-neutral-200">
       <div className="bg-emerald-700 px-4 py-3 text-sm font-medium text-white">Tu asistente</div>
@@ -25,7 +30,7 @@ export function TestChat({ onboarding = false }: TestChatProps): JSX.Element {
           <p className="text-sm">Continúa al portal para consultar los expedientes.</p>
         ) : (
           <Link
-            href="/clientes"
+            href={clientsHref}
             className="inline-block rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white"
           >
             Ver expedientes

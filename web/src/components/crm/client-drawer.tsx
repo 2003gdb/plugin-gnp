@@ -161,7 +161,7 @@ function DrawerContent(
         </div>
       }
       conversation={<PreviousConversation detail={props.detail} onPick={props.onPick} />}
-      cases={<EmbeddedCases links={props.detail.links} />}
+      cases={<EmbeddedCases links={props.detail.links} viewAs={props.viewAs} />}
     />
   );
 }

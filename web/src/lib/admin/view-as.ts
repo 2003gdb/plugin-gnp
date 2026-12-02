@@ -5,6 +5,7 @@ import 'server-only';
 // session. Every view is logged; edits of people, cars and policies go through portfolio-actions.ts,
 // which record the admin as their author.
 import {
+  contactLinks,
   queryClientRecord,
   queryClients,
   queryInsurers,
@@ -14,16 +15,20 @@ import {
 import type { ListQuery } from '@/lib/crm/list-query';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
-import { isUuid } from './admins';
+import { ISSUE_TEXT } from '@/lib/engine-portal/result';
+import { notFound } from 'next/navigation';
+import type { Database } from '@/types/database';
+import { currentAdmin, isUuid } from './admins';
+import { viewAsPortalSession } from './view-as-portal';
 
 export async function viewedAgent(
   adminId: string,
   agentId: string,
-): Promise<{ name: string } | null> {
+): Promise<{ name: string; email: string } | null> {
   if (!isUuid(agentId)) return null;
   const { data, error } = await createAdminClient()
     .from('agents')
-    .select('name')
+    .select('name, email')
     .eq('id', agentId)
     .maybeSingle();
   if (error !== null) {
@@ -47,15 +52,61 @@ export function viewedInsurers(agentId: string): Promise<string[]> {
   return queryInsurers(createAdminClient(), agentId);
 }
 
-/** The agent's client panel. Case links and commercial edits stay with the agent. */
+/** The agent's client panel, with the agent's linked cases (read only). Commercial edits stay with the agent. */
 export async function viewedClient(
   adminId: string,
   agentId: string,
   id: string,
 ): Promise<ClientDetail | null> {
   if (!isUuid(id)) return null;
-  const record = await queryClientRecord(createAdminClient(), agentId, id);
+  const [record, session] = await Promise.all([
+    queryClientRecord(createAdminClient(), agentId, id),
+    viewAsPortalSession(agentId),
+  ]);
   if (record === null) return null;
   logger.info('admin_view_client', { adminId, agentId, contactId: id });
-  return { ...record, canEditCommercial: false, links: { ids: [], message: null, mfa: false } };
+  const links = session.ok
+    ? await contactLinks(id, session.value)
+    : { ids: [], message: ISSUE_TEXT[session.error], mfa: false };
+  return { ...record, canEditCommercial: false, links };
+}
+
+/** The admin acting, or a plain 404 for anyone else, so the route is not revealed. */
+export async function requireViewAs(agentId: string): Promise<string> {
+  const admin = await currentAdmin();
+  if (admin === null || !isUuid(agentId)) notFound();
+  return admin.id;
+}
+
+type Tables = Database['public']['Tables'];
+export type ViewedConnection = Pick<
+  Tables['whatsapp_connections']['Row'],
+  'provider' | 'status' | 'status_reason' | 'display_phone'
+>;
+
+/** The agent's WhatsApp connection as stored; null when there is none or it could not be read. */
+export async function viewedConnection(agentId: string): Promise<ViewedConnection | null> {
+  const { data, error } = await createAdminClient()
+    .from('whatsapp_connections')
+    .select('provider, status, status_reason, display_phone')
+    .eq('agent_id', agentId)
+    .maybeSingle();
+  if (error !== null) logger.error('admin_view_connection_failed', { error });
+  return data;
+}
+
+/** The agent's "Datos para GNP". A failed read throws: defaults would overwrite the stored values. */
+export async function viewedGnpSettings(
+  agentId: string,
+): Promise<Tables['agent_gnp_settings']['Row'] | null> {
+  const { data, error } = await createAdminClient()
+    .from('agent_gnp_settings')
+    .select('*')
+    .eq('agent_id', agentId)
+    .maybeSingle();
+  if (error !== null) {
+    logger.error('admin_view_gnp_settings_failed', { error });
+    throw new Error('No se pudieron cargar los datos para GNP.');
+  }
+  return data;
 }

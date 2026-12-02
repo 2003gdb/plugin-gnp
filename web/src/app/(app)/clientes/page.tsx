@@ -5,10 +5,9 @@ import type { PortalIssue } from '@/lib/engine-portal/result';
 import Link from 'next/link';
 import { EngineCases } from '@/components/crm/engine-cases';
 import type { JSX } from 'react';
-import { ClientsView } from '@/components/crm/clients-view';
-import { FilterBar, TypeTabs } from '@/components/crm/clients-toolbar';
+import { ClientsPageView } from '@/components/crm/clients-page';
 import { listClients, listInsurers, loadClientDetail } from '@/lib/crm/clients-data';
-import { isFiltered, listKey, parseListQuery, parseTab } from '@/lib/crm/list-query';
+import { parseListQuery, parseTab } from '@/lib/crm/list-query';
 import { createClient } from '@/lib/supabase/server';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,7 +24,6 @@ export default async function ClientesPage({
   const query = parseListQuery(params);
   const cliente = params['cliente'];
   const openId = typeof cliente === 'string' && UUID.test(cliente) ? cliente : null;
-  const tab = parseTab(params['tab']);
 
   const supabase = await createClient();
   const [page, open, insurers] = await Promise.all([
@@ -33,37 +31,15 @@ export default async function ClientesPage({
     openId !== null ? loadClientDetail(openId, supabase) : Promise.resolve(null),
     listInsurers(supabase),
   ]);
-  const filtered = isFiltered(query);
-
   return (
-    <div className="flex min-h-full flex-col">
-      <header className="border-b border-neutral-200/80 px-5 py-5 space-y-6">
-        <EngineCases />
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Contactos y relación comercial</h2>
-          <p className="text-sm text-neutral-500">
-            Los datos históricos se conservan separados. Abre un expediente para consultar sujetos,
-            corregir datos y responder.
-          </p>
-        </div>
-        <TypeTabs query={query} />
-      </header>
-      <FilterBar query={query} insurers={insurers} />
-      <ClientsView
-        // A new search or filter starts a fresh list.
-        key={`${agent.id}|${listKey(query)}`}
-        scope={agent.id}
-        initialRows={page.rows}
-        initialMore={page.more}
-        initialOpen={open}
-        initialTab={tab}
-        emptyText={
-          filtered
-            ? 'Ningún cliente coincide.'
-            : 'No hay contactos históricos. Los expedientes del motor se consultan arriba.'
-        }
-      />
-    </div>
+    <ClientsPageView
+      scope={agent.id}
+      query={query}
+      page={page}
+      open={open}
+      tab={parseTab(params['tab'])}
+      insurers={insurers}
+    />
   );
 }
 

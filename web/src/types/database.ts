@@ -269,6 +269,8 @@ isOneToOne: true
           Functions: {
             "agent_insurers":
 { Args: { "p_agent": string }; Returns: string[]
+                           },"admin_portal_read":
+{ Args: { "p_tenant": string; "p_view": string; "p_conversation": string | null; "p_action": string | null; "p_offset": number }; Returns: Json
                            },"agent_portfolio_matches":
 { Args: { "p_pattern": string; "p_agent": string }; Returns: string[]
                            },"edit_portfolio_field":

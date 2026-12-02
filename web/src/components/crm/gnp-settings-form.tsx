@@ -24,7 +24,14 @@ const FIELDS: readonly (readonly [
   ['commission_cession_pct', '% de cesión de comisión'],
 ];
 
-export function GnpSettingsForm({ initial }: { initial: GnpSettingsInput }): JSX.Element {
+/** `agentId`: in an admin's "ver como", the agent whose settings are saved (the admin is recorded). */
+export function GnpSettingsForm({
+  initial,
+  agentId,
+}: {
+  initial: GnpSettingsInput;
+  agentId?: string | undefined;
+}): JSX.Element {
   const [values, setValues] = useState<GnpSettingsInput>(initial);
   const [message, setMessage] = useState<string>();
   const [pending, start] = useTransition();
@@ -34,7 +41,9 @@ export function GnpSettingsForm({ initial }: { initial: GnpSettingsInput }): JSX
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const res = await saveGnpSettingsAction(values);
+          const res = await saveGnpSettingsAction(
+            agentId === undefined ? values : { ...values, agentId },
+          );
           setMessage(res.ok ? 'Guardado.' : res.error);
         });
       }}

@@ -49,7 +49,7 @@ export default async function AdminPage({
   const admin = await currentAdmin();
   if (admin === null) notFound();
   const { ver = '' } = await searchParams;
-  if (isUuid(ver)) redirect(`/admin/ver/${ver}`);
+  if (isUuid(ver)) redirect(`/admin/ver/${ver}/clientes`);
   const [accounts, { owners, admins }] = await Promise.all([listAccounts(), listAdmins()]);
   const candidates = accounts.filter((a) => !admins.includes(a.id) && !owners.includes(a.id));
   return (
