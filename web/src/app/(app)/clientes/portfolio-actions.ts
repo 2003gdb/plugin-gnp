@@ -5,7 +5,7 @@
 // functions of migration 20261202140000, which record who made each change.
 import { currentAdmin, isUuid } from '@/lib/admin/admins';
 import { readAgendaSession } from '@/lib/crm/agenda-session';
-import { fieldDef, FIELDS, parseFieldValue, type Entity } from '@/lib/crm/portfolio-fields';
+import { fieldDef, parseFieldValue, type Entity } from '@/lib/crm/portfolio-fields';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
 import type { Json } from '@/types/database';
@@ -97,9 +97,30 @@ export async function groupAction(input: {
 }
 
 const KIND_ENTITY = { person: 'contact', vehicle: 'vehicle', policy: 'policy' } as const;
+type Kind = keyof typeof KIND_ENTITY;
+
+/** The typed fields of a new record, or the first error. A new person also takes a free name. */
+function recordFields(
+  kind: Kind,
+  input: Record<string, string>,
+): { ok: true; fields: Record<string, Json> } | { ok: false; error: string } {
+  const fields: Record<string, Json> = {};
+  for (const [field, raw] of Object.entries(input)) {
+    if (field === 'name' && kind === 'person') {
+      fields['name'] = raw.trim().slice(0, 80);
+      continue;
+    }
+    const def = fieldDef(KIND_ENTITY[kind], field);
+    if (def === undefined) return { ok: false, error: 'Campo no válido.' };
+    const parsed = parseFieldValue(def, raw);
+    if (!parsed.ok) return { ok: false, error: `${def.label}: ${parsed.error}` };
+    fields[field] = parsed.value;
+  }
+  return { ok: true, fields };
+}
 
 export async function addRecordAction(input: {
-  kind: 'person' | 'vehicle' | 'policy';
+  kind: Kind;
   fields: Record<string, string>;
   contactId: string;
   vehicleId?: string;
@@ -109,23 +130,13 @@ export async function addRecordAction(input: {
   if (who === null) return DENIED;
   if (!isUuid(input.contactId) || (input.vehicleId !== undefined && !isUuid(input.vehicleId)))
     return { ok: false, error: 'Datos no válidos.' };
-  const fields: Record<string, Json> = {};
-  for (const [field, raw] of Object.entries(input.fields)) {
-    if (field === 'name' && input.kind === 'person') {
-      fields['name'] = raw.trim().slice(0, 80);
-      continue;
-    }
-    const def = FIELDS.find((f) => f.entity === KIND_ENTITY[input.kind] && f.field === field);
-    if (def === undefined) return { ok: false, error: 'Campo no válido.' };
-    const parsed = parseFieldValue(def, raw);
-    if (!parsed.ok) return { ok: false, error: `${def.label}: ${parsed.error}` };
-    fields[field] = parsed.value;
-  }
+  const parsed = recordFields(input.kind, input.fields);
+  if (!parsed.ok) return parsed;
   const { data, error } = await createAdminClient().rpc('portfolio_add', {
     p_agent: who.agent,
     p_actor: who.actor,
     p_kind: input.kind,
-    p_fields: fields,
+    p_fields: parsed.fields,
     p_contact: input.contactId,
     ...(input.vehicleId === undefined ? {} : { p_vehicle: input.vehicleId }),
   });

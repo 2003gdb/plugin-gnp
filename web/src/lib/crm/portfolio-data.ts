@@ -5,7 +5,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
 import { logger } from '@/platform/logger';
-import type { Portfolio, PolicyView } from './portfolio-types';
+import type { GroupView, PersonView, Portfolio, PolicyView, VehicleView } from './portfolio-types';
 
 type Db = SupabaseClient<Database>;
 
@@ -18,20 +18,15 @@ function must<T>(res: { data: T | null; error: unknown }, what: string): T {
   return res.data;
 }
 
-export async function loadPortfolio(
-  db: Db,
-  agentId: string,
-  contactId: string,
-): Promise<Portfolio | null> {
-  const personRes = await db
-    .from('contacts')
-    .select('*')
-    .eq('agent_id', agentId)
-    .eq('id', contactId)
-    .maybeSingle();
-  if (personRes.error === null && personRes.data === null) return null;
-  const person = must(personRes, 'person');
-  const mainId = person.group_main_id ?? person.id;
+type PolicyRow = Omit<PolicyView, 'people'>;
+interface Role {
+  policy_id: string;
+  contact_id: string;
+  role: string;
+}
+const NO_ID = '00000000-0000-0000-0000-000000000000';
+
+async function readGroup(db: Db, agentId: string, person: PersonView): Promise<GroupView> {
   const [mainRes, membersRes] = await Promise.all([
     person.group_main_id === null
       ? Promise.resolve({ data: null, error: null })
@@ -45,13 +40,19 @@ export async function loadPortfolio(
       .from('contacts')
       .select('id, name')
       .eq('agent_id', agentId)
-      .eq('group_main_id', mainId)
+      .eq('group_main_id', person.group_main_id ?? person.id)
       .order('name'),
   ]);
   const members = must(membersRes, 'members').filter((m) => m.id !== person.id);
-  const isMain = person.group_main_id === null;
-  // The main person sees the whole group's policies; a member sees their own.
-  const peopleIds = isMain ? [person.id, ...members.map((m) => m.id)] : [person.id];
+  return { main: person.group_main_id === null ? null : (mainRes.data ?? null), members };
+}
+
+/** The policies these people are on, newest first, with everyone's role on each. */
+async function readPolicies(
+  db: Db,
+  agentId: string,
+  peopleIds: string[],
+): Promise<{ rows: PolicyRow[]; roles: Role[] }> {
   const links = must(
     await db
       .from('policy_people')
@@ -74,28 +75,69 @@ export async function loadPortfolio(
       .eq('agent_id', agentId)
       .in('policy_id', policyIds),
   ]);
-  const policiesRows = must(policiesRes, 'policies');
-  const roles = must(rolesRes, 'roles');
-  const vehicleIds = [
-    ...new Set(policiesRows.flatMap((p) => (p.vehicle_id === null ? [] : [p.vehicle_id]))),
-  ];
-  const [vehiclesRes, namesRes] = await Promise.all([
-    db
-      .from('vehicles')
-      .select('*')
-      .eq('agent_id', agentId)
-      .or(
-        `id.in.(${vehicleIds.length === 0 ? '00000000-0000-0000-0000-000000000000' : vehicleIds.join(',')}),contact_id.in.(${peopleIds.join(',')})`,
-      ),
-    db
-      .from('contacts')
-      .select('id, name')
-      .eq('agent_id', agentId)
-      .in('id', [...new Set(roles.map((r) => r.contact_id))]),
+  return { rows: must(policiesRes, 'policies'), roles: must(rolesRes, 'roles') };
+}
+
+/** The cars on those policies plus the cars these people own without a policy. */
+async function readVehicles(
+  db: Db,
+  agentId: string,
+  { rows, peopleIds }: { rows: PolicyRow[]; peopleIds: string[] },
+): Promise<VehicleView[]> {
+  const ids = [...new Set(rows.flatMap((p) => (p.vehicle_id === null ? [] : [p.vehicle_id])))];
+  const res = await db
+    .from('vehicles')
+    .select('*')
+    .eq('agent_id', agentId)
+    .or(
+      `id.in.(${ids.length === 0 ? NO_ID : ids.join(',')}),contact_id.in.(${peopleIds.join(',')})`,
+    );
+  return must(res, 'vehicles');
+}
+
+async function readNames(db: Db, agentId: string, roles: Role[]): Promise<Map<string, string>> {
+  const res = await db
+    .from('contacts')
+    .select('id, name')
+    .eq('agent_id', agentId)
+    .in('id', [...new Set(roles.map((r) => r.contact_id))]);
+  return new Map(must(res, 'names').map((n) => [n.id, n.name]));
+}
+
+async function readChanges(db: Db, agentId: string, ids: string[]): Promise<Portfolio['changes']> {
+  const res = await db
+    .from('field_changes')
+    .select('entity, entity_id, field, old_value, new_value, changed_by, changed_at')
+    .eq('agent_id', agentId)
+    .in('entity_id', ids)
+    .order('changed_at', { ascending: false })
+    .limit(40);
+  return must(res, 'changes');
+}
+
+export async function loadPortfolio(
+  db: Db,
+  agentId: string,
+  contactId: string,
+): Promise<Portfolio | null> {
+  const personRes = await db
+    .from('contacts')
+    .select('*')
+    .eq('agent_id', agentId)
+    .eq('id', contactId)
+    .maybeSingle();
+  if (personRes.error === null && personRes.data === null) return null;
+  const person = must(personRes, 'person');
+  const group = await readGroup(db, agentId, person);
+  // The main person sees the whole group's policies; a member sees their own.
+  const peopleIds =
+    person.group_main_id === null ? [person.id, ...group.members.map((m) => m.id)] : [person.id];
+  const { rows, roles } = await readPolicies(db, agentId, peopleIds);
+  const [vehicles, names] = await Promise.all([
+    readVehicles(db, agentId, { rows, peopleIds }),
+    readNames(db, agentId, roles),
   ]);
-  const vehicles = must(vehiclesRes, 'vehicles');
-  const names = new Map(must(namesRes, 'names').map((n) => [n.id, n.name]));
-  const policies: PolicyView[] = policiesRows.map((p) => ({
+  const policies: PolicyView[] = rows.map((p) => ({
     ...p,
     people: roles
       .filter((r) => r.policy_id === p.id)
@@ -105,21 +147,10 @@ export async function loadPortfolio(
         name: names.get(r.contact_id) ?? '',
       })),
   }));
-  const changes = must(
-    await db
-      .from('field_changes')
-      .select('entity, entity_id, field, old_value, new_value, changed_by, changed_at')
-      .eq('agent_id', agentId)
-      .in('entity_id', [person.id, ...vehicles.map((v) => v.id), ...policyIds])
-      .order('changed_at', { ascending: false })
-      .limit(40),
-    'changes',
-  );
-  return {
-    person,
-    group: { main: isMain ? null : (mainRes.data ?? null), members },
-    vehicles,
-    policies,
-    changes,
-  };
+  const changes = await readChanges(db, agentId, [
+    person.id,
+    ...vehicles.map((v) => v.id),
+    ...rows.map((p) => p.id),
+  ]);
+  return { person, group, vehicles, policies, changes };
 }

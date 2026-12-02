@@ -30,8 +30,11 @@ export const isFiltered = (query: ListQuery): boolean =>
 export const listKey = (query: ListQuery): string =>
   [query.type ?? '', query.stage ?? '', query.insurer ?? '', query.q].join('|');
 
-/** /clientes with this list state, plus the open client when given. */
-export function listHref(query: ListQuery, cliente?: string): string {
+/** The list page (/clientes, or an admin's "ver como") with this list state, plus the open client. */
+export function listHref(
+  query: ListQuery,
+  { cliente, path = '/clientes' }: { cliente?: string; path?: string | undefined } = {},
+): string {
   const params = new URLSearchParams();
   if (query.type !== null) params.set('tipo', query.type);
   if (query.stage !== null) params.set('etapa', query.stage);
@@ -39,7 +42,21 @@ export function listHref(query: ListQuery, cliente?: string): string {
   if (query.q !== '') params.set('q', query.q);
   if (cliente !== undefined) params.set('cliente', cliente);
   const s = params.toString();
-  return s === '' ? '/clientes' : `/clientes?${s}`;
+  return s === '' ? path : `${path}?${s}`;
+}
+
+/** The client panel's tabs, also kept in the URL (?tab=). */
+export type Tab = 'datos' | 'mas' | 'conversacion' | 'expedientes';
+export function parseTab(value: string | string[] | undefined): Tab {
+  if (value === 'mas' || value === 'conversacion' || value === 'expedientes') return value;
+  return 'datos';
+}
+
+/** The list page and its API: the agent's own, or an admin's "ver como" of one agent. */
+export function listPaths(viewAs?: string): { path: string; api: string } {
+  return viewAs === undefined
+    ? { path: '/clientes', api: '/api/clientes' }
+    : { path: `/admin/ver/${viewAs}`, api: `/api/admin/ver/${viewAs}/clientes` };
 }
 
 /**

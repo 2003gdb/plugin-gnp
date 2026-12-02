@@ -20,7 +20,8 @@ function plural(label: string): string {
   return label === 'Antiguo cliente' ? 'Antiguos' : `${label}s`;
 }
 
-export function TypeTabs({ query }: { query: ListQuery }): JSX.Element {
+/** `path`: the list page, /clientes by default (an admin's "ver como" passes its own). */
+export function TypeTabs({ query, path }: { query: ListQuery; path?: string }): JSX.Element {
   return (
     <nav aria-label="Relación comercial" className="flex gap-5 overflow-x-auto">
       {TABS.map((t) => {
@@ -28,7 +29,7 @@ export function TypeTabs({ query }: { query: ListQuery }): JSX.Element {
         return (
           <Link
             key={t.label}
-            href={listHref({ ...query, type: t.value })}
+            href={listHref({ ...query, type: t.value }, { path })}
             aria-current={active ? 'page' : undefined}
             className={`-mb-px shrink-0 border-b-2 py-3 text-[14px] transition-colors ${
               active
@@ -48,21 +49,27 @@ export function TypeTabs({ query }: { query: ListQuery }): JSX.Element {
 export function FilterBar({
   query,
   insurers,
+  path,
 }: {
   query: ListQuery;
   insurers: readonly string[];
+  path?: string;
 }): JSX.Element {
   const stageLabel = STAGES.find((s) => s.value === query.stage)?.label;
   return (
     <div className="flex items-center gap-2 border-b border-neutral-200/80 px-5 py-2">
-      <FiltersMenu query={query} insurers={insurers} />
+      <FiltersMenu query={query} insurers={insurers} path={path} />
       {stageLabel !== undefined ? (
-        <Chip href={listHref({ ...query, stage: null })}>Etapa anterior: {stageLabel}</Chip>
+        <Chip href={listHref({ ...query, stage: null }, { path })}>
+          Etapa anterior: {stageLabel}
+        </Chip>
       ) : null}
       {query.insurer !== null ? (
-        <Chip href={listHref({ ...query, insurer: null })}>Aseguradora: {query.insurer}</Chip>
+        <Chip href={listHref({ ...query, insurer: null }, { path })}>
+          Aseguradora: {query.insurer}
+        </Chip>
       ) : null}
-      <Search query={query} />
+      <Search query={query} path={path} />
     </div>
   );
 }
@@ -102,12 +109,30 @@ function MenuItem({
   );
 }
 
+function FilterIcon(): JSX.Element {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden
+    >
+      <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function FiltersMenu({
   query,
   insurers,
+  path,
 }: {
   query: ListQuery;
   insurers: readonly string[];
+  path: string | undefined;
 }): JSX.Element {
   const ref = useRef<HTMLDetailsElement>(null);
   const close = (): void => {
@@ -116,17 +141,7 @@ function FiltersMenu({
   return (
     <details ref={ref} className="group relative">
       <summary className="press flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium text-neutral-700 hover:bg-neutral-100 [&::-webkit-details-marker]:hidden">
-        <svg
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          aria-hidden
-        >
-          <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
-        </svg>
+        <FilterIcon />
         Filtros
       </summary>
       <div className="absolute left-0 z-30 mt-1 w-52 rounded-xl border border-neutral-200/80 bg-white/95 p-1 shadow-lg shadow-neutral-900/5 backdrop-blur-xl">
@@ -134,7 +149,7 @@ function FiltersMenu({
         {STAGES.map((s) => (
           <MenuItem
             key={s.value}
-            href={listHref({ ...query, stage: query.stage === s.value ? null : s.value })}
+            href={listHref({ ...query, stage: query.stage === s.value ? null : s.value }, { path })}
             active={query.stage === s.value}
             onPick={close}
           >
@@ -149,7 +164,10 @@ function FiltersMenu({
             {insurers.map((name) => (
               <MenuItem
                 key={name}
-                href={listHref({ ...query, insurer: query.insurer === name ? null : name })}
+                href={listHref(
+                  { ...query, insurer: query.insurer === name ? null : name },
+                  { path },
+                )}
                 active={query.insurer === name}
                 onPick={close}
               >
@@ -163,7 +181,7 @@ function FiltersMenu({
   );
 }
 
-function Search({ query }: { query: ListQuery }): JSX.Element {
+function Search({ query, path }: { query: ListQuery; path: string | undefined }): JSX.Element {
   const router = useRouter();
   const [value, setValue] = useState(query.q);
   // In a transition the current list stays on screen until the new one is ready: no flash.
@@ -177,13 +195,15 @@ function Search({ query }: { query: ListQuery }): JSX.Element {
     if (value.trim() === latest.current.q) return;
     const timer = setTimeout(() => {
       startSearch(() => {
-        router.replace(listHref({ ...latest.current, q: value.trim() }), { scroll: false });
+        router.replace(listHref({ ...latest.current, q: value.trim() }, { path }), {
+          scroll: false,
+        });
       });
     }, SEARCH_DELAY);
     return () => {
       clearTimeout(timer);
     };
-  }, [value, router]);
+  }, [value, router, path]);
 
   return (
     <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 py-1.5 text-neutral-400 focus-within:text-neutral-600">

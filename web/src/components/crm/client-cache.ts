@@ -62,7 +62,11 @@ export interface ClientCache {
 }
 
 /** Owned by one signed-in list instance. Nothing survives a different session/list instance. */
-export function createClientCache(scope: string, fetcher: typeof fetch = fetch): ClientCache {
+export function createClientCache(
+  scope: string,
+  fetcher: typeof fetch = fetch,
+  api = '/api/clientes',
+): ClientCache {
   const details = new Map<string, ClientDetail>();
   const inflight = new Map<string, Promise<ClientDetail>>();
   function load(id: string, fresh = false): Promise<ClientDetail> {
@@ -70,7 +74,7 @@ export function createClientCache(scope: string, fetcher: typeof fetch = fetch):
     if (cached !== undefined && !fresh) return Promise.resolve(cached);
     const running = inflight.get(id);
     if (running !== undefined && !fresh) return running;
-    const request: Promise<ClientDetail> = fetcher(`/api/clientes/${encodeURIComponent(id)}`, {
+    const request: Promise<ClientDetail> = fetcher(`${api}/${encodeURIComponent(id)}`, {
       cache: 'no-store',
     })
       .then(async (res) => {
@@ -133,12 +137,13 @@ export function createDetailLoader(
 export async function loadPage(
   params: URLSearchParams,
   offset: number,
+  api = '/api/clientes',
 ): Promise<{ rows: ClientRow[]; more: boolean }> {
   const query = new URLSearchParams(params);
   query.delete('cliente');
   query.delete('tab');
   query.set('desde', String(offset));
-  const res = await fetch(`/api/clientes?${query.toString()}`, { cache: 'no-store' });
+  const res = await fetch(`${api}?${query.toString()}`, { cache: 'no-store' });
   const json: unknown = await res.json().catch(() => ({}));
   const parsed = Page.safeParse(json);
   if (!res.ok || !parsed.success) throw new Error('No se pudieron cargar más contactos.');

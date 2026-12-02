@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
+import type { Tab } from '@/lib/crm/list-query';
 import { Avatar } from './avatar';
 import { ClientDetails, DetailsSkeleton } from './client-details';
 import { ContactEditing } from './contact-editing';
@@ -15,7 +16,7 @@ import { PortfolioSummary } from './portfolio/portfolio-summary';
 import { MessageThread } from './message-thread';
 import { SaveIndicator, SaveStatusProvider } from './save-status';
 
-export type Tab = 'datos' | 'mas' | 'conversacion' | 'expedientes';
+export type { Tab } from '@/lib/crm/list-query';
 interface Props {
   summary: ClientRow;
   detail: ClientDetail | undefined;
@@ -25,6 +26,8 @@ interface Props {
   onClose: () => void;
   onChange: (patch: Partial<ClientDetail>) => void;
   onReload: () => void;
+  /** The agent an admin is looking at ("ver como"): portfolio edits act for that agent. */
+  viewAs?: string | undefined;
 }
 const TABS = [
   ['datos', 'Resumen'],
@@ -148,7 +151,11 @@ function DrawerContent(
       more={
         <div className="space-y-6">
           {props.detail.portfolio === null ? null : (
-            <PortfolioDetails portfolio={props.detail.portfolio} onDone={props.onReload} />
+            <PortfolioDetails
+              portfolio={props.detail.portfolio}
+              agentId={props.viewAs}
+              onDone={props.onReload}
+            />
           )}
           <HistoricalDetails detail={props.detail} />
         </div>

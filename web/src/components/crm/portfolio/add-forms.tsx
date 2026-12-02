@@ -20,7 +20,7 @@ const POLICY = [
   'total_premium',
 ];
 
-function AddForm(props: {
+interface FormProps {
   title: string;
   entity: Entity;
   kind: 'vehicle' | 'policy';
@@ -29,7 +29,9 @@ function AddForm(props: {
   vehicles?: { id: string; name: string }[];
   agentId?: string | undefined;
   onDone: () => void;
-}): JSX.Element {
+}
+
+function useAddRecord(props: FormProps) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [vehicleId, setVehicleId] = useState('');
   const [confirming, setConfirming] = useState(false);
@@ -53,25 +55,71 @@ function AddForm(props: {
       props.onDone();
     });
   };
+  const set = (field: string, value: string): void => {
+    setValues((prev) => ({ ...prev, [field]: value }));
+  };
+  return { values, set, vehicleId, setVehicleId, confirming, setConfirming, error, pending, save };
+}
+
+function CarSelect(props: {
+  vehicles: { id: string; name: string }[];
+  value: string;
+  onChange: (id: string) => void;
+}): JSX.Element {
+  return (
+    <select
+      className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
+      value={props.value}
+      onChange={(e) => {
+        props.onChange(e.target.value);
+      }}
+    >
+      <option value="">Elige el carro</option>
+      {props.vehicles.map((v) => (
+        <option key={v.id} value={v.id}>
+          {v.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function ConfirmAdd(props: {
+  title: string;
+  pending: boolean;
+  onNo: () => void;
+  onYes: () => void;
+}): JSX.Element {
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <span>¿Confirmas {props.title.toLowerCase()}?</span>
+      <button type="button" className="rounded-md px-2 py-1" onClick={props.onNo}>
+        No
+      </button>
+      <button
+        type="button"
+        disabled={props.pending}
+        className="rounded-md bg-neutral-900 px-2 py-1 text-white"
+        onClick={props.onYes}
+      >
+        {props.pending ? 'Guardando…' : 'Sí, agregar'}
+      </button>
+    </div>
+  );
+}
+
+function AddForm(props: FormProps): JSX.Element {
+  const form = useAddRecord(props);
   return (
     <details className="rounded-lg border border-dashed border-neutral-300 px-3 py-2">
       <summary className="cursor-pointer text-sm">{props.title}</summary>
       <div className="mt-2 space-y-2">
         {props.vehicles === undefined ? null : (
-          <select
-            className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm"
-            value={vehicleId}
-            onChange={(e) => {
-              setVehicleId(e.target.value);
-            }}
-          >
-            <option value="">Elige el carro</option>
-            {props.vehicles.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
+          <CarSelect
+            vehicles={props.vehicles}
+            value={form.vehicleId}
+            onChange={form.setVehicleId}
+          />
         )}
         {props.fields.map((f) => {
           const def = fieldDef(props.entity, f);
@@ -81,43 +129,31 @@ function AddForm(props: {
               {def.label}
               <FieldInput
                 def={def}
-                value={values[f] ?? ''}
+                value={form.values[f] ?? ''}
                 onChange={(v) => {
-                  setValues((prev) => ({ ...prev, [f]: v }));
+                  form.set(f, v);
                 }}
               />
             </label>
           );
         })}
-        {error === undefined ? null : <p className="text-sm text-red-700">{error}</p>}
-        {confirming ? (
-          <div className="flex items-center gap-2 text-sm">
-            <span>¿Confirmas {props.title.toLowerCase()}?</span>
-            <button
-              type="button"
-              className="rounded-md px-2 py-1"
-              onClick={() => {
-                setConfirming(false);
-              }}
-            >
-              No
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              className="rounded-md bg-neutral-900 px-2 py-1 text-white"
-              onClick={save}
-            >
-              {pending ? 'Guardando…' : 'Sí, agregar'}
-            </button>
-          </div>
+        {form.error === undefined ? null : <p className="text-sm text-red-700">{form.error}</p>}
+        {form.confirming ? (
+          <ConfirmAdd
+            title={props.title}
+            pending={form.pending}
+            onNo={() => {
+              form.setConfirming(false);
+            }}
+            onYes={form.save}
+          />
         ) : (
           <button
             type="button"
-            disabled={props.kind === 'policy' && vehicleId === ''}
+            disabled={props.kind === 'policy' && form.vehicleId === ''}
             className="rounded-md bg-neutral-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
             onClick={() => {
-              setConfirming(true);
+              form.setConfirming(true);
             }}
           >
             Agregar

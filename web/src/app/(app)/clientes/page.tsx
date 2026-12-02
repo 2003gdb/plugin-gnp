@@ -5,19 +5,13 @@ import type { PortalIssue } from '@/lib/engine-portal/result';
 import Link from 'next/link';
 import { EngineCases } from '@/components/crm/engine-cases';
 import type { JSX } from 'react';
-import type { Tab } from '@/components/crm/client-drawer';
 import { ClientsView } from '@/components/crm/clients-view';
 import { FilterBar, TypeTabs } from '@/components/crm/clients-toolbar';
 import { listClients, listInsurers, loadClientDetail } from '@/lib/crm/clients-data';
-import { isFiltered, listKey, parseListQuery } from '@/lib/crm/list-query';
+import { isFiltered, listKey, parseListQuery, parseTab } from '@/lib/crm/list-query';
 import { createClient } from '@/lib/supabase/server';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function parseTab(value: string | string[] | undefined): Tab {
-  if (value === 'mas' || value === 'conversacion' || value === 'expedientes') return value;
-  return 'datos';
-}
 
 // First page of clients and, for a shared link (?cliente=), that client's panel. After this render
 // the list, the panel and edits all run in the browser (components/crm/clients-view.tsx).

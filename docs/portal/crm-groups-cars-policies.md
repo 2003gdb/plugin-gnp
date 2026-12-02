@@ -69,6 +69,11 @@ Grupo (persona principal + integrantes)
   - "Datos para GNP" en Ajustes;
   - "ver como" con edición: cada cambio queda en `field_changes` a nombre de quien lo hizo;
   - la búsqueda también encuentra por serie, placas y póliza de cualquier carro.
+- **"Ver como" igual a la pantalla del agente (2026-12-02):**
+  - misma lista, pestañas, filtros, búsqueda y ficha (`ClientsView` con `viewAs`);
+  - lee por `/api/admin/ver/<agente>/clientes` con la llave de servicio, solo para admins;
+  - migración `20261202150000_list_helpers_by_agent.sql`: `agent_portfolio_matches` y `agent_insurers` reciben el agente; para un agente con sesión, RLS sigue limitando a sus filas;
+  - los datos comerciales (tipo, etapa, seguimiento) siguen siendo solo del agente.
 - **El importador de contactos** ya no crea un cliente por una fila sin nombre.
 
 Uso, desde `web/` y con las credenciales en un archivo env:

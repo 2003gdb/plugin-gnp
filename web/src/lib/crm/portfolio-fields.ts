@@ -215,57 +215,57 @@ export const FIELDS: readonly FieldDef[] = [
 export const fieldDef = (entity: Entity, field: string): FieldDef | undefined =>
   FIELDS.find((f) => f.entity === entity && f.field === field);
 
+type Parsed = { ok: true; value: Json } | { ok: false; error: string };
+
+/** Stored in capitals, however the user types them. */
+const UPPER = new Set(['rfc', 'vin', 'plates']);
+
+const PARSERS: Record<Kind, (def: FieldDef, v: string) => Parsed> = {
+  text: (def, v) =>
+    v.length <= (def.max ?? 200)
+      ? { ok: true, value: UPPER.has(def.field) ? v.toUpperCase() : v }
+      : { ok: false, error: 'Demasiado largo.' },
+  date: (_def, v) =>
+    /^\d{4}-\d{2}-\d{2}$/u.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
+      ? { ok: true, value: v }
+      : { ok: false, error: 'Fecha no válida.' },
+  number: (_def, v) => {
+    const n = Number(v.replace(/[$,\s]/gu, ''));
+    return Number.isFinite(n) ? { ok: true, value: n } : { ok: false, error: 'Número no válido.' };
+  },
+  bool: (_def, v) =>
+    v === 'true' || v === 'false'
+      ? { ok: true, value: v === 'true' }
+      : { ok: false, error: 'Elige sí o no.' },
+  select: (def, v) =>
+    def.options?.some(([o]) => o === v) === true
+      ? { ok: true, value: v }
+      : { ok: false, error: 'Opción no válida.' },
+};
+
 /** The typed value to store, or an error text. An empty input clears the field. */
-export function parseFieldValue(
-  def: FieldDef,
-  raw: string,
-): { ok: true; value: Json } | { ok: false; error: string } {
+export function parseFieldValue(def: FieldDef, raw: string): Parsed {
   const v = raw.trim();
-  if (v === '') return { ok: true, value: null };
-  switch (def.kind) {
-    case 'text':
-      return v.length <= (def.max ?? 200)
-        ? {
-            ok: true,
-            value:
-              def.field === 'rfc' || def.field === 'vin' || def.field === 'plates'
-                ? v.toUpperCase()
-                : v,
-          }
-        : { ok: false, error: 'Demasiado largo.' };
-    case 'date':
-      return /^\d{4}-\d{2}-\d{2}$/u.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
-        ? { ok: true, value: v }
-        : { ok: false, error: 'Fecha no válida.' };
-    case 'number': {
-      const n = Number(v.replace(/[$,\s]/gu, ''));
-      return Number.isFinite(n)
-        ? { ok: true, value: n }
-        : { ok: false, error: 'Número no válido.' };
-    }
-    case 'bool':
-      return v === 'true' || v === 'false'
-        ? { ok: true, value: v === 'true' }
-        : { ok: false, error: 'Elige sí o no.' };
-    case 'select':
-      return def.options?.some(([o]) => o === v) === true
-        ? { ok: true, value: v }
-        : { ok: false, error: 'Opción no válida.' };
-  }
+  return v === '' ? { ok: true, value: null } : PARSERS[def.kind](def, v);
 }
+
+const isMoney = (def: FieldDef): boolean =>
+  def.kind === 'number' && def.section === 'Pagos' && def.field !== 'payments_count';
+
+function optionLabel(def: FieldDef, value: unknown): string {
+  const label = def.options?.find(([o]) => o === value)?.[1];
+  if (label !== undefined) return label;
+  return typeof value === 'string' ? value : '';
+}
+
+const isEmpty = (value: unknown): boolean => value === null || value === undefined || value === '';
 
 /** How a stored value reads on screen. */
 export function showValue(def: FieldDef, value: unknown): string {
-  if (value === null || value === undefined || value === '') return '';
+  if (isEmpty(value)) return '';
   if (def.kind === 'bool') return value === true ? 'Sí' : 'No';
-  if (def.kind === 'select')
-    return def.options?.find(([o]) => o === value)?.[1] ?? (typeof value === 'string' ? value : '');
-  if (
-    def.kind === 'number' &&
-    typeof value === 'number' &&
-    def.section === 'Pagos' &&
-    def.field !== 'payments_count'
-  )
+  if (def.kind === 'select') return optionLabel(def, value);
+  if (typeof value === 'number' && isMoney(def))
     return value.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
   return typeof value === 'string' || typeof value === 'number'
     ? String(value)

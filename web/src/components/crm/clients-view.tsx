@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
+import { listPaths } from '@/lib/crm/list-query';
 import { createClientCache, createDetailLoader, loadPage } from './client-cache';
 import { ClientDrawer } from './client-drawer';
 import type { Tab } from './client-drawer';
@@ -14,6 +15,8 @@ interface Props {
   initialOpen: ClientDetail | null;
   initialTab: Tab;
   emptyText: string;
+  /** The agent an admin is looking at ("ver como"); absent on the agent's own list. */
+  viewAs?: string | undefined;
 }
 const ROW_KEYS = ['name', 'client_type', 'lines'] as const;
 function urlWithClient(id: string | null): string {
@@ -26,7 +29,7 @@ function urlWithClient(id: string | null): string {
 }
 function useContactDetails(props: Props) {
   const [cache] = useState(() => {
-    const instance = createClientCache(props.scope);
+    const instance = createClientCache(props.scope, fetch, listPaths(props.viewAs).api);
     if (props.initialOpen !== null) instance.seed(props.initialOpen);
     return instance;
   });
@@ -84,6 +87,7 @@ function usePanelNavigation(initial: string | null, show: (id: string | null) =>
   return { id, open, close };
 }
 function useClientRows(props: Props) {
+  const { api } = listPaths(props.viewAs);
   const [rows, setRows] = useState(props.initialRows);
   const [more, setMore] = useState(props.initialMore);
   const [loading, setLoading] = useState(false);
@@ -97,7 +101,7 @@ function useClientRows(props: Props) {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
         setLoading(true);
-        loadPage(new URL(window.location.href).searchParams, rows.length)
+        loadPage(new URL(window.location.href).searchParams, rows.length, api)
           .then((page) => {
             setRows((current) => [
               ...current,
@@ -118,7 +122,7 @@ function useClientRows(props: Props) {
     return () => {
       observer.disconnect();
     };
-  }, [more, loading, error, rows.length, sentinel]);
+  }, [more, loading, error, rows.length, sentinel, api]);
   function change(id: string, patch: Partial<ClientDetail>): void {
     const rowPatch = Object.fromEntries(
       ROW_KEYS.filter((key) => key in patch).map((key) => [key, patch[key]]),
@@ -141,6 +145,7 @@ export function ClientsView(props: Props): JSX.Element {
   const details = useContactDetails(props);
   const panel = usePanelNavigation(props.initialOpen?.id ?? null, details.show);
   const { sentinel, ...list } = useClientRows(props);
+  const { path } = listPaths(props.viewAs);
   function change(patch: Partial<ClientDetail>): void {
     if (panel.id === null) return;
     details.change(panel.id, patch);
@@ -154,7 +159,7 @@ export function ClientsView(props: Props): JSX.Element {
         <div className="overflow-x-auto">
           <ClientsTable
             clients={list.rows}
-            hrefFor={(id) => `/clientes?cliente=${encodeURIComponent(id)}`}
+            hrefFor={(id) => `${path}?cliente=${encodeURIComponent(id)}`}
             openId={panel.id}
             onOpen={panel.open}
             onPrefetch={details.prefetch}
@@ -193,6 +198,7 @@ function SelectedClient({
           detail={details.detail?.id === panel.id ? details.detail : undefined}
           error={details.error}
           initialTab={props.initialOpen?.id === panel.id ? props.initialTab : 'datos'}
+          viewAs={props.viewAs}
           onClose={panel.close}
           onChange={onChange}
           onReload={() => {

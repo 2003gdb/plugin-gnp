@@ -11,16 +11,21 @@ import { GroupActions } from './group-actions';
 
 const RFC_BASE = /^[A-ZÑ&]{3,4}\d{6}$/u;
 
-function warnFor(entity: Entity, field: string, value: unknown): string | null {
-  if (entity === 'contact' && field === 'rfc' && typeof value === 'string' && RFC_BASE.test(value))
-    return 'RFC sin homoclave';
-  if (entity === 'vehicle' && field === 'vin') {
-    if (value === null) return 'Falta la serie';
-    if (typeof value === 'string' && value.length < 17) return 'Serie incompleta (menos de 17)';
-  }
-  if (entity === 'vehicle' && field === 'plates' && value === null) return 'Faltan las placas';
-  return null;
-}
+/** Gaps worth a warning next to the field: what GNP needs that is missing or incomplete. */
+const WARNINGS = new Map<string, (value: unknown) => string | null>([
+  ['contact.rfc', (v) => (typeof v === 'string' && RFC_BASE.test(v) ? 'RFC sin homoclave' : null)],
+  [
+    'vehicle.vin',
+    (v) => {
+      if (v === null) return 'Falta la serie';
+      return typeof v === 'string' && v.length < 17 ? 'Serie incompleta (menos de 17)' : null;
+    },
+  ],
+  ['vehicle.plates', (v) => (v === null ? 'Faltan las placas' : null)],
+]);
+
+const warnFor = (entity: Entity, field: string, value: unknown): string | null =>
+  WARNINGS.get(`${entity}.${field}`)?.(value) ?? null;
 
 function Section(props: { title: string; children: ReactNode; open?: boolean }): JSX.Element {
   return (
@@ -86,21 +91,15 @@ const ROLE: Record<string, string> = {
   beneficiario: 'Beneficiario',
 };
 
-export function PortfolioDetails(props: {
-  portfolio: Portfolio;
+interface Common {
   agentId?: string | undefined;
   onDone: () => void;
-}): JSX.Element {
-  const { person, vehicles, policies, changes } = props.portfolio;
-  const common = { agentId: props.agentId, onDone: props.onDone };
-  const carName = new Map(
-    vehicles.map((v) => [
-      v.id,
-      [v.brand, v.description, v.model_year, v.plates].filter((x) => x !== null).join(' '),
-    ]),
-  );
+}
+
+function PersonSections(props: { person: Portfolio['person'] } & Common): JSX.Element {
+  const { person, ...common } = props;
   return (
-    <div className="space-y-3">
+    <>
       <Section title="Persona" open>
         <Rows entity="contact" section="Persona" row={person} {...common} />
       </Section>
@@ -115,6 +114,84 @@ export function PortfolioDetails(props: {
           <Rows entity="contact" section="Persona moral" row={person} {...common} />
         </Section>
       ) : null}
+    </>
+  );
+}
+
+function PolicySection(
+  props: { policy: Portfolio['policies'][number]; carName: string | undefined } & Common,
+): JSX.Element {
+  const { policy: p, carName, ...common } = props;
+  return (
+    <Section title={`Póliza ${p.insurer} ${p.policy_number ?? 'sin número'}`}>
+      <p className="text-xs text-neutral-500">
+        Carro: {p.vehicle_id === null ? 'sin carro' : carName} ·{' '}
+        {orText(
+          p.people
+            .map((x) => `${ROLE[x.role] ?? x.role}: ${x.name === '' ? 'sin nombre' : x.name}`)
+            .join(' · '),
+          'Sin contratante',
+        )}
+      </p>
+      {p.review_notes.length > 0 ? (
+        <ul className="mt-1 rounded-md bg-amber-50 px-3 py-1 text-xs text-amber-900">
+          {p.review_notes.map((n) => (
+            <li key={n}>⚠ {n}</li>
+          ))}
+        </ul>
+      ) : null}
+      <Rows entity="policy" section="Póliza" row={p} {...common} />
+      <Rows entity="policy" section="Pagos" row={p} {...common} />
+      <KeyValues
+        title="Recibos"
+        value={Object.fromEntries(
+          p.receipts instanceof Array
+            ? p.receipts.map((r, i) => [`Recibo ${String(i + 1)}`, receiptText(r)])
+            : [],
+        )}
+      />
+      <KeyValues title="Agente" value={p.agent_info} />
+      <KeyValues title="Más datos (columnas del Excel)" value={p.extra} />
+    </Section>
+  );
+}
+
+function ChangeHistory({ changes }: { changes: Portfolio['changes'] }): JSX.Element {
+  return (
+    <Section title={`Historial de cambios (${String(changes.length)})`}>
+      {changes.length === 0 ? (
+        <p className="text-sm text-neutral-500">Sin cambios todavía.</p>
+      ) : (
+        <ul className="text-xs">
+          {changes.map((c, i) => (
+            <li
+              key={`${c.entity_id}-${c.field}-${String(i)}`}
+              className="border-b border-neutral-50 py-1"
+            >
+              {new Date(c.changed_at).toLocaleString('es-MX')} ·{' '}
+              {c.field === '(alta)'
+                ? 'alta'
+                : `${c.field}: ${JSON.stringify(c.old_value)} → ${JSON.stringify(c.new_value)}`}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+export function PortfolioDetails(props: { portfolio: Portfolio } & Common): JSX.Element {
+  const { person, vehicles, policies, changes } = props.portfolio;
+  const common = { agentId: props.agentId, onDone: props.onDone };
+  const carName = new Map(
+    vehicles.map((v) => [
+      v.id,
+      [v.brand, v.description, v.model_year, v.plates].filter((x) => x !== null).join(' '),
+    ]),
+  );
+  return (
+    <div className="space-y-3">
+      <PersonSections person={person} {...common} />
       <Section title="Grupo">
         <GroupActions portfolio={props.portfolio} {...common} />
       </Section>
@@ -127,57 +204,15 @@ export function PortfolioDetails(props: {
         </Section>
       ))}
       {policies.map((p) => (
-        <Section key={p.id} title={`Póliza ${p.insurer} ${p.policy_number ?? 'sin número'}`}>
-          <p className="text-xs text-neutral-500">
-            Carro: {p.vehicle_id === null ? 'sin carro' : carName.get(p.vehicle_id)} ·{' '}
-            {orText(
-              p.people
-                .map((x) => `${ROLE[x.role] ?? x.role}: ${x.name === '' ? 'sin nombre' : x.name}`)
-                .join(' · '),
-              'Sin contratante',
-            )}
-          </p>
-          {p.review_notes.length > 0 ? (
-            <ul className="mt-1 rounded-md bg-amber-50 px-3 py-1 text-xs text-amber-900">
-              {p.review_notes.map((n) => (
-                <li key={n}>⚠ {n}</li>
-              ))}
-            </ul>
-          ) : null}
-          <Rows entity="policy" section="Póliza" row={p} {...common} />
-          <Rows entity="policy" section="Pagos" row={p} {...common} />
-          <KeyValues
-            title="Recibos"
-            value={Object.fromEntries(
-              p.receipts instanceof Array
-                ? p.receipts.map((r, i) => [`Recibo ${String(i + 1)}`, receiptText(r)])
-                : [],
-            )}
-          />
-          <KeyValues title="Agente" value={p.agent_info} />
-          <KeyValues title="Más datos (columnas del Excel)" value={p.extra} />
-        </Section>
+        <PolicySection
+          key={p.id}
+          policy={p}
+          carName={p.vehicle_id === null ? undefined : carName.get(p.vehicle_id)}
+          {...common}
+        />
       ))}
       <AddForms portfolio={props.portfolio} {...common} />
-      <Section title={`Historial de cambios (${String(changes.length)})`}>
-        {changes.length === 0 ? (
-          <p className="text-sm text-neutral-500">Sin cambios todavía.</p>
-        ) : (
-          <ul className="text-xs">
-            {changes.map((c, i) => (
-              <li
-                key={`${c.entity_id}-${c.field}-${String(i)}`}
-                className="border-b border-neutral-50 py-1"
-              >
-                {new Date(c.changed_at).toLocaleString('es-MX')} ·{' '}
-                {c.field === '(alta)'
-                  ? 'alta'
-                  : `${c.field}: ${JSON.stringify(c.old_value)} → ${JSON.stringify(c.new_value)}`}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
+      <ChangeHistory changes={changes} />
     </div>
   );
 }

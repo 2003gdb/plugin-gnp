@@ -268,9 +268,9 @@ isOneToOne: true
           }
           Functions: {
             "agent_insurers":
-{ Args: never; Returns: string[]
+{ Args: { "p_agent": string }; Returns: string[]
                            },"agent_portfolio_matches":
-{ Args: { "p_pattern": string }; Returns: string[]
+{ Args: { "p_pattern": string; "p_agent": string }; Returns: string[]
                            },"edit_portfolio_field":
 { Args: { "p_agent": string; "p_actor": string; "p_entity": string; "p_id": string; "p_field": string; "p_value": Json; "p_expected": string }; Returns: string | null
                            },"portfolio_add":
