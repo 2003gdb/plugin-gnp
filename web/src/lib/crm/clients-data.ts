@@ -90,6 +90,7 @@ export async function listClients(
     .range(offset, offset + PAGE_SIZE);
   if (query.type !== null) q = q.eq('client_type', query.type);
   if (query.stage !== null) q = q.eq('stage', query.stage);
+  if (query.insurer !== null) q = q.contains('insurers', [query.insurer]);
   const pattern = searchPattern(query.q);
   if (pattern !== null) q = q.ilike('search_text', pattern);
   const { data, error } = await q;
@@ -98,6 +99,21 @@ export async function listClients(
     throw new Error('No se pudieron cargar tus clientes.');
   }
   return { rows: data.slice(0, PAGE_SIZE), more: data.length > PAGE_SIZE };
+}
+
+/**
+ * The insurers among the agent's clients, for the filter menu. On a failed read the menu just leaves the
+ * insurer section out: the list itself still works.
+ */
+export async function listInsurers(supabase?: Supabase): Promise<string[]> {
+  await requireAgendaReader();
+  const db = supabase ?? (await createClient());
+  const { data, error } = await db.rpc('agent_insurers');
+  if (error !== null) {
+    logger.error('insurers_list_failed', { error });
+    return [];
+  }
+  return data;
 }
 
 /** Everything the client panel shows, or null when the client is not the agent's. */

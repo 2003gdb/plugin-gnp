@@ -2,9 +2,17 @@
 // fills the searchable columns and each row is written whole, as text, in the contact's history.
 import { K, cancelled, fullName, get, isDate, phone10, rowNotes, validRfc } from './checks.ts';
 import type { Database, Json } from '../../types/database.ts';
+import { normKey } from './sheet.ts';
 import type { SourceRow } from './sheet.ts';
 
 export type ContactInsert = Database['public']['Tables']['contacts']['Insert'];
+
+// The agent's Excel has one sheet per insurer. Known sheets get the insurer's own spelling; any other
+// sheet keeps its name. The migration 20261202120000_contacts_insurers backfills with the same rule.
+const INSURERS: Readonly<Record<string, string>> = { GNP: 'GNP', QUALITAS: 'Quálitas' };
+export const insurerOf = (sheet: string): string => INSURERS[normKey(sheet)] ?? sheet.trim();
+// Code point order, the same as `collate "C"` in the backfill, so both give the same array.
+const byCodePoint = (a: string, b: string): number => (a < b ? -1 : Number(a > b));
 
 export interface ContactDraft {
   /** Stable across runs of the same file: the cells it came from. */
@@ -20,6 +28,8 @@ export interface ContactDraft {
   readonly coverage: string | null;
   readonly client_type: 'prospecto' | 'cliente' | 'antiguo_cliente';
   readonly lines: readonly string[];
+  /** Insurers of this person's rows, for the list filter. */
+  readonly insurers: readonly string[];
   readonly data: Record<string, Json>;
   readonly notes: readonly string[];
   /** Cells written into `data`, to prove nothing was dropped. */
@@ -93,7 +103,12 @@ export function draftContact(rows: readonly SourceRow[], input: BuildInput): Con
   const data: Record<string, Json> = {};
   sorted.forEach((r, i) => (data[blockTitle(r, i)] = rowText(r)));
   const cells = sorted.map(where);
-  const rfc = normRfc(main);
+  // The RFC with homoclave wins (César, 2026-12-01): the main row's if it has one, else the newest
+  // row's that does; only without any does the RFC stay as written (its rows are flagged).
+  const rfc = [main, ...sorted].map(normRfc).find(validRfc) ?? normRfc(main);
+  const homoclaves = new Set(sorted.map(normRfc).filter(validRfc));
+  if (homoclaves.size > 1)
+    notes.push(`${String(homoclaves.size)} RFC con homoclave distinta: confirmar cuál es`);
   const coverage = [get(main, K.paquete), main.sheet, get(main, K.producto)].filter(
     (p) => p !== '',
   );
@@ -116,6 +131,7 @@ export function draftContact(rows: readonly SourceRow[], input: BuildInput): Con
     coverage: fits(coverage.join(' · '), 500),
     client_type: clientType(rows, input.today),
     lines: ['autos'],
+    insurers: [...new Set(rows.map((r) => insurerOf(r.sheet)))].sort(byCodePoint),
     data,
     notes,
     cellCount: rows.reduce((n, r) => n + r.cells.length, 0),
@@ -168,6 +184,7 @@ export function contactRow(d: ContactDraft, agentId: string): ContactInsert {
     coverage: d.coverage,
     client_type: d.client_type,
     lines: [...d.lines],
+    insurers: [...d.insurers],
     data,
   };
 }

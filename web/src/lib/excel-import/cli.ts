@@ -132,6 +132,7 @@ const FIELDS = [
   'coverage',
   'client_type',
   'lines',
+  'insurers',
   'data',
 ] as const;
 
@@ -150,7 +151,7 @@ async function verify(): Promise<void> {
   const { data, error } = await db()
     .from('contacts')
     .select(
-      'name, wa_id, rfc, vin, plates, policy_number, policy_start_on, coverage, client_type, lines, data, key:data->_import->>key',
+      'name, wa_id, rfc, vin, plates, policy_number, policy_start_on, coverage, client_type, lines, insurers, data, key:data->_import->>key',
     )
     .eq('agent_id', agent)
     .eq('data->_import->>batch', batch);

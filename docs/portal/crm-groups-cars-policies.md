@@ -1,0 +1,87 @@
+# CRM: grupos, carros y pólizas
+
+Plan para que el portal guarde lo que hace falta para hacer una póliza en GNP.
+Las decisiones de producto viven en el objetivo del producto (`.claude/skills/product-goal`, 2026-12-01).
+Los campos de GNP están en [gnp-policy-fields.md](gnp-policy-fields.md).
+
+## Modelo
+
+```
+Grupo (persona principal + integrantes)
+ │
+ ├─ Persona = una fila de contacts (todas salen en la tabla)
+ │    nombre, apellidos, RFC, tipo de persona, nacimiento, género, nacionalidad,
+ │    correo, teléfono, domicilio, datos fiscales, PEP, "Más datos"
+ │
+ ├─ Carro (se guarda una vez)
+ │    serie, placas, motor, marca, submarca, descripción, año, tipo,
+ │    procedencia (default residentes), uso, estado donde circula, clave GNP
+ │
+ └─ Póliza (una por carro y vigencia; un carro tiene varias en el tiempo)
+      aseguradora, número, póliza anterior, emisión, inicio, fin, paquete, coberturas,
+      forma de indemnización, periodicidad, pagos, primas, comisión, recibos,
+      negocio, vía de pago, descuentos, autorización especial, agente, "fila original"
+      └─ personas con rol: contratante, conductor, asegurado, beneficiario
+```
+
+- **Tablas nuevas en `public`:**
+  - `vehicles`, `policies` y `policy_people` (persona + rol);
+  - `field_changes` (historial: quién, cuándo, valor anterior);
+  - `agent_gnp_settings`: lo que César decide en GNP, como valores por defecto que se cambian en cada póliza.
+- **`contacts`:**
+  - gana las columnas de persona y `group_main_id`, que apunta a la persona principal;
+  - sus columnas viejas de póliza (`policy_number`, `vin`, `plates`, …) se quedan, pero el portal deja de usarlas.
+- **Estado de la póliza:** vigente o vencida según las fechas. "Posible cancelación" si el Excel trae O.T. o fecha de cancelación. "Cancelada" solo si César la marca.
+- **Nada se borra:** una póliza se marca cancelada y un carro "ya no asegurado".
+- **Cada cambio:** se hace con ventana + confirmar y queda en `field_changes`.
+
+## Ficha del cliente
+
+| Pestaña | Contenido |
+|---|---|
+| Resumen | Persona, grupo, aviso "para cotizar falta", una línea por póliza (aseguradora, carro, placas, vencimiento, estado), seguimiento y notas |
+| Más información | Persona, domicilio, fiscal, carros y pólizas completas (primas solo aquí), "Más datos" |
+| Conversación | La que ya existe |
+
+## Datos de César que ya están
+
+- **Rellenado desde el Excel:** los 428 clientes importados se completan con el mismo Excel. A cada fila la encuentra por su clave de importación.
+  - Cada fila se vuelve una póliza.
+  - Las series iguales se vuelven un solo carro.
+  - El contratante es la persona de la fila.
+- **Grupos automáticos:** cada teléfono compartido forma un grupo (11 grupos). La persona principal es quien tiene el teléfono.
+- **Personas nombradas:** las 4 filas que nombran a un conductor o asegurado agregan a esa persona al grupo, con su rol.
+- **Fila GNP 525** (sin nombre): queda como póliza sin contratante, con aviso, y deja de ser un cliente.
+- **Datos calculables:**
+  - del RFC: tipo de persona y fecha de nacimiento;
+  - del código postal: estado y municipio, cuando no venían.
+
+## Estado (2026-12-01)
+
+- **Paso 1 hecho en producción:**
+  - migración `20261202130000_crm_people_cars_policies.sql` aplicada;
+  - cartera de César escrita: 547 pólizas, 496 carros, 427 personas completadas, 12 grupos;
+  - verificación con 0 diferencias.
+- **Pendiente:** el importador de contactos (`cli.ts`) todavía crea un cliente por la fila sin nombre. Esa fila hoy es una póliza sin contratante.
+
+Uso, desde `web/` y con las credenciales en un archivo env:
+
+```bash
+node src/lib/excel-import/portfolio-cli.ts analyze --file <xlsx> --agent -              # sin base, solo conteos
+node --env-file=.env.local src/lib/excel-import/portfolio-cli.ts apply    --file <xlsx> --agent <uuid> [--confirm]
+node --env-file=.env.local src/lib/excel-import/portfolio-cli.ts verify   --file <xlsx> --agent <uuid>
+node --env-file=.env.local src/lib/excel-import/portfolio-cli.ts rollback --file <xlsx> --agent <uuid> [--confirm]
+```
+
+`apply` sin `--confirm` hace la importación completa en producción y la deshace sola. `rollback` se niega
+si alguien ya editó algo de lo importado.
+
+## Orden de construcción
+
+1. Tablas y rellenado de los datos de César (con ensayo, verificación y vuelta atrás).
+2. Ficha de 3 pestañas (lectura), tabla con "+N" y búsqueda por serie, placas y póliza de todos los carros.
+3. Ventana de edición, historial y avisos (RFC sin homoclave, serie incompleta, "para cotizar falta").
+4. Grupos: agregar integrante (existente o nuevo), sacar, hacer principal.
+5. Agregar persona, carro y póliza.
+6. Ajustes de GNP de César.
+7. Admin "ver como" con edición, registrando quién hizo cada cambio.

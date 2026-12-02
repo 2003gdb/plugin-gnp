@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
-import { contactRow } from './build';
+import { contactRow, insurerOf } from './build';
 import { planImport } from './plan';
 
 // Synthetic workbook shaped like an agent's Excel: title rows, a two-row header, filler rows.
@@ -159,5 +159,57 @@ describe('planImport', () => {
   it('never reuses a phone that an existing contact already has', () => {
     const again = planImport(wb, input, new Set(['5215511111111']));
     expect(again.drafts.every((x) => x.wa_id === null)).toBe(true);
+  });
+
+  it('keeps the RFC with homoclave and flags the row written without it', () => {
+    const ana = plan.drafts.find((x) => x.name === 'ANA PEREZ');
+    expect(ana?.rfc).toBe('PEAA800101AB1');
+    expect(ana?.notes.join()).toMatch(/RFC sin homoclave/);
+    // The newest row lacks the homoclave: the older row's full RFC still wins.
+    const flipped = planImport(
+      workbook([
+        [
+          1,
+          1,
+          null,
+          111,
+          'ANA',
+          'PEREZ',
+          'PEAA800101',
+          5511111111,
+          d('2026-03-01'),
+          d('2027-03-01'),
+          1000,
+          'AMPLIA',
+          null,
+        ],
+        [
+          2,
+          2,
+          null,
+          222,
+          'ANA',
+          'PEREZ',
+          'PEAA800101AB1',
+          5511111111,
+          d('2025-03-01'),
+          d('2026-03-01'),
+          900,
+          'RC',
+          null,
+        ],
+      ]),
+      input,
+      new Set(),
+    );
+    expect(flipped.drafts[0]?.rfc).toBe('PEAA800101AB1');
+  });
+
+  it('records the insurer of each row, one sheet per insurer', () => {
+    expect(plan.drafts.every((x) => x.insurers.join() === 'GNP')).toBe(true);
+    expect(plan.drafts.map((x) => contactRow(x, 'agent').insurers)).toContainEqual(['GNP']);
+    expect(insurerOf('QUALITAS')).toBe('Quálitas');
+    expect(insurerOf(' Quálitas ')).toBe('Quálitas');
+    expect(insurerOf('AXA')).toBe('AXA');
   });
 });

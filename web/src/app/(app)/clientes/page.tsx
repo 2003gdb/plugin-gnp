@@ -8,8 +8,8 @@ import type { JSX } from 'react';
 import type { Tab } from '@/components/crm/client-drawer';
 import { ClientsView } from '@/components/crm/clients-view';
 import { FilterBar, TypeTabs } from '@/components/crm/clients-toolbar';
-import { listClients, loadClientDetail } from '@/lib/crm/clients-data';
-import { parseListQuery } from '@/lib/crm/list-query';
+import { listClients, listInsurers, loadClientDetail } from '@/lib/crm/clients-data';
+import { isFiltered, listKey, parseListQuery } from '@/lib/crm/list-query';
 import { createClient } from '@/lib/supabase/server';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,11 +34,12 @@ export default async function ClientesPage({
   const tab = parseTab(params['tab']);
 
   const supabase = await createClient();
-  const [page, open] = await Promise.all([
+  const [page, open, insurers] = await Promise.all([
     listClients(query, 0, supabase),
     openId !== null ? loadClientDetail(openId, supabase) : Promise.resolve(null),
+    listInsurers(supabase),
   ]);
-  const filtered = query.type !== null || query.stage !== null || query.q !== '';
+  const filtered = isFiltered(query);
 
   return (
     <div className="flex min-h-full flex-col">
@@ -53,10 +54,10 @@ export default async function ClientesPage({
         </div>
         <TypeTabs query={query} />
       </header>
-      <FilterBar query={query} />
+      <FilterBar query={query} insurers={insurers} />
       <ClientsView
         // A new search or filter starts a fresh list.
-        key={`${agent.id}|${query.type ?? ''}|${query.stage ?? ''}|${query.q}`}
+        key={`${agent.id}|${listKey(query)}`}
         scope={agent.id}
         initialRows={page.rows}
         initialMore={page.more}

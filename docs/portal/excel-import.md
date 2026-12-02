@@ -16,6 +16,10 @@ Excel ──► leer columnas por encabezado ──► agrupar por persona ─�
 - **Tarjetas.** Número, vencimiento y CVV se borran (`[tarjeta eliminada]`); el resto de la nota queda.
 - **Misma persona:** mismo RFC válido, o mismo nombre completo y teléfono (un RFC escrito de dos formas).
 - **Teléfono compartido:** queda en quien tiene la póliza más reciente; los demás sin teléfono y con nota.
+- **Aseguradora:** cada hoja del Excel es una aseguradora (QUALITAS se guarda como "Quálitas").
+  Va a `contacts.insurers` (migración `20261202120000_contacts_insurers.sql`). La lista de clientes
+  filtra por ella en Filtros → Aseguradora; las opciones salen de los datos, así que una aseguradora nueva
+  aparece sola.
 - **Sin teléfono:** `wa_id` vacío (migración `20261201120000_contacts_optional_wa_id.sql`); la lista dice
   "Sin teléfono" y la búsqueda sigue funcionando.
 - **Nunca sobrescribe** un contacto existente. Volver a correr no duplica. Todo entra en una sola petición:

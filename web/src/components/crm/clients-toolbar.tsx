@@ -1,10 +1,11 @@
 'use client';
 
-// Above the clients table: tabs by client type, the stage filter and a search that updates as you type.
+// Above the clients table: tabs by client type, the stage and insurer filters and a search that updates
+// as you type.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import { listHref } from '@/lib/crm/list-query';
 import type { ListQuery } from '@/lib/crm/list-query';
 import { CLIENT_TYPES, STAGES } from '@/types';
@@ -43,27 +44,75 @@ export function TypeTabs({ query }: { query: ListQuery }): JSX.Element {
   );
 }
 
-export function FilterBar({ query }: { query: ListQuery }): JSX.Element {
+/** `insurers`: the insurers among the agent's clients (GNP, Quálitas, any other), from the data. */
+export function FilterBar({
+  query,
+  insurers,
+}: {
+  query: ListQuery;
+  insurers: readonly string[];
+}): JSX.Element {
   const stageLabel = STAGES.find((s) => s.value === query.stage)?.label;
   return (
     <div className="flex items-center gap-2 border-b border-neutral-200/80 px-5 py-2">
-      <StageMenu query={query} />
+      <FiltersMenu query={query} insurers={insurers} />
       {stageLabel !== undefined ? (
-        <Link
-          href={listHref({ ...query, stage: null })}
-          className="press flex items-center gap-1 rounded-md bg-neutral-100 px-2 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-200/70"
-        >
-          Etapa anterior: {stageLabel}
-          <span aria-label="Quitar filtro">✕</span>
-        </Link>
+        <Chip href={listHref({ ...query, stage: null })}>Etapa anterior: {stageLabel}</Chip>
+      ) : null}
+      {query.insurer !== null ? (
+        <Chip href={listHref({ ...query, insurer: null })}>Aseguradora: {query.insurer}</Chip>
       ) : null}
       <Search query={query} />
     </div>
   );
 }
 
-function StageMenu({ query }: { query: ListQuery }): JSX.Element {
+function Chip({ href, children }: { href: string; children: ReactNode }): JSX.Element {
+  return (
+    <Link
+      href={href}
+      className="press flex shrink-0 items-center gap-1 rounded-md bg-neutral-100 px-2 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-200/70"
+    >
+      {children}
+      <span aria-label="Quitar filtro">✕</span>
+    </Link>
+  );
+}
+
+function MenuItem({
+  href,
+  active,
+  onPick,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  onPick: () => void;
+  children: ReactNode;
+}): JSX.Element {
+  return (
+    <Link
+      href={href}
+      onClick={onPick}
+      className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] text-neutral-700 hover:bg-neutral-100"
+    >
+      {children}
+      {active ? <span aria-hidden>✓</span> : null}
+    </Link>
+  );
+}
+
+function FiltersMenu({
+  query,
+  insurers,
+}: {
+  query: ListQuery;
+  insurers: readonly string[];
+}): JSX.Element {
   const ref = useRef<HTMLDetailsElement>(null);
+  const close = (): void => {
+    ref.current?.removeAttribute('open');
+  };
   return (
     <details ref={ref} className="group relative">
       <summary className="press flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium text-neutral-700 hover:bg-neutral-100 [&::-webkit-details-marker]:hidden">
@@ -83,16 +132,32 @@ function StageMenu({ query }: { query: ListQuery }): JSX.Element {
       <div className="absolute left-0 z-30 mt-1 w-52 rounded-xl border border-neutral-200/80 bg-white/95 p-1 shadow-lg shadow-neutral-900/5 backdrop-blur-xl">
         <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-400">Etapa anterior</p>
         {STAGES.map((s) => (
-          <Link
+          <MenuItem
             key={s.value}
             href={listHref({ ...query, stage: query.stage === s.value ? null : s.value })}
-            onClick={() => ref.current?.removeAttribute('open')}
-            className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] text-neutral-700 hover:bg-neutral-100"
+            active={query.stage === s.value}
+            onPick={close}
           >
             {s.label}
-            {query.stage === s.value ? <span aria-hidden>✓</span> : null}
-          </Link>
+          </MenuItem>
         ))}
+        {insurers.length > 0 ? (
+          <>
+            <p className="label-caps mt-1 border-t border-neutral-100 px-2.5 pt-2.5 pb-1 font-medium text-neutral-400">
+              Aseguradora
+            </p>
+            {insurers.map((name) => (
+              <MenuItem
+                key={name}
+                href={listHref({ ...query, insurer: query.insurer === name ? null : name })}
+                active={query.insurer === name}
+                onPick={close}
+              >
+                {name}
+              </MenuItem>
+            ))}
+          </>
+        ) : null}
       </div>
     </details>
   );

@@ -73,12 +73,23 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - Replaced (2026-11-23): filters on the left of the table ("donde los filtros esten a la izquierda").
 - (2026-11-23) The clients table has: name; client type ("prospecto / cliente / antiguo cliente"); stage of the process and whether it is quoted or pending a quote; last contact; next planned contact; insurance line with several tags per client ("Autos, Vida, etc."); policy number; start date; coverages or needs. "Tipo de cliente y etapa tienen que ser campos separados: un cliente actual también puede estar en proceso de contratar otra póliza."
 - (2026-11-23) Next: a fuller client card when clicking a client, with the file data (coordinated with Erick) and a section for personal and sales notes.
+- (2026-12-01) The client card has three tabs: Resumen, Más información, Conversación (owner chose "sí"). Resumen is short: the person, their group, a "what is missing to quote" notice and one line per policy. Más información holds everything GNP needs to issue a policy. Total premium shows only in the policy detail ("solo en detalle").
+- (2026-12-01) A group is "una persona principal que se encarga de las pólizas" plus the others, whose data is captured too, "son parte de la familia o conjunto". Everyone appears in the clients table; a member shows whose group it is. The owner and admins add a member (an existing client or a new person), remove one, or change the main person, from the card.
+- (2026-12-01) A person can have several cars and policies: "una misma persona puede tener varios carros y probablemente varias personas con varias pólizas". A car is stored once and has several policies over time. Policies and cars can be seen, edited and added; nothing is deleted, it is marked (a policy "cancelada", a car "ya no asegurado"). The table shows the newest current policy with "+N". Status comes from the dates, with a "posible cancelación" notice when the Excel has a cancellation note.
+- (2026-12-01) RFC, serie and placas are editable, behind a confirm window, "como las variables de entorno de Vercel para asegurarnos que hay una buena razón de cambiar el dato", also when incomplete. Saving incomplete data is allowed; the card keeps a notice. Every change keeps who, when and the old value. Owner and admins can edit.
+- (2026-12-01) The RFC is stored with homoclave: "Necesitamos que el RFC sea con homoclave".
+- (2026-12-01) The data is "para que hagamos una póliza en el portal": the CRM captures every field the GNP portal asks to quote and issue (map in `docs/portal/gnp-policy-fields.md`), including the driver's birth date and gender, person type and vehicle origin (default "Vehículos residentes"), and also César's own GNP choices (business name, payment channel, discounts, special authorization, agent data), "ya que la idea es automatizar toda la operación".
+- (2026-12-01) Admins: Carlos enters an agent's account as admin "para poder ver lo que él vería", and from his account makes other existing accounts admins "con un dropdown".
+- (2026-12-01) The clients table filters by insurer: "Agrega un filtro para elegir solo a clientes con GNP o solo con Qualitas o si hay algun otro cotizador igual". A client with policies in both shows under each.
 
 ### Importing clients from Excel
 - (2026-11-05) "ones he logs in he just needs to upload his excel, it should not matter how its organized a tool should detect and organize it for us, so he confirms everything".
+- (2026-12-01) Nothing from the Excel is left out: "no omitamos el dato, dado que cesar lo tiene por algo". Doubtful rows are imported with a "⚠ revisar" note, not held back. Every column becomes a field; rarely used ones go under "Más datos". People named in a row (driver, insured) are added: "si tienen un nombre hay que agregarlos".
+- (2026-12-01) Clients without a phone still appear in the list (owner chose making the WhatsApp id optional).
 
 ### Out of scope
-- (2026-11-05) Browser plugin and GNP form filling. Owner: "Se cancela, no hace falta un plugin, solo el portal".
+- (2026-11-05) Browser plugin. Owner: "Se cancela, no hace falta un plugin, solo el portal".
+- Replaced (2026-12-01): GNP form filling was out of scope (2026-11-05). Now the goal is to automate the work César does by hand in the GNP portal: "a futuro necesitamos los datos para los consigamos y poder automatizar el proceso que haria cesar manualmente en el portal de GNP".
 
 ### Rollout
 - (2026-11-09) Proof of concept with César first; the company has no website, terms or privacy page yet.
@@ -100,3 +111,5 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - 2026-11-23: owner asked for the clients CRM as a table with filters on the left and the last contact date.
 - 2026-11-23: owner asked for a clean, professional redesign (sidebar, few columns, side panel with Datos and Conversación tabs, Apple-style type), no bot pause, and autosave everywhere.
 - 2026-11-23: owner dropped the agent web page and the description; setup asks name and agent or broker. Owner listed the CRM table fields (client type apart from stage) and the fuller client card as next.
+- 2026-12-01: owner set the Excel import rules (nothing left out), groups with a main person, several cars and policies per person, guarded edits of RFC, serie and placas, RFC with homoclave, the three-tab client card, admins, and capturing every GNP field to automate César's GNP work later (replaces "GNP form filling" as out of scope).
+- 2026-12-01: owner asked for an insurer filter on the clients table (GNP, Quálitas or any other).

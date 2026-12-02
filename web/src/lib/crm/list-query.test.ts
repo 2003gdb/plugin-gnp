@@ -3,14 +3,13 @@ import { listHref, parseListQuery, searchPattern } from './list-query';
 
 describe('parseListQuery', () => {
   it('keeps known values and drops the rest', () => {
-    expect(parseListQuery({ tipo: 'cliente', etapa: 'listo', q: '  ana ' })).toEqual({
-      type: 'cliente',
-      stage: 'listo',
-      q: 'ana',
-    });
-    expect(parseListQuery({ tipo: 'vip', etapa: ['x'] })).toEqual({
+    expect(
+      parseListQuery({ tipo: 'cliente', etapa: 'listo', aseguradora: ' Quálitas ', q: '  ana ' }),
+    ).toEqual({ type: 'cliente', stage: 'listo', insurer: 'Quálitas', q: 'ana' });
+    expect(parseListQuery({ tipo: 'vip', etapa: ['x'], aseguradora: '  ' })).toEqual({
       type: null,
       stage: null,
+      insurer: null,
       q: '',
     });
   });
@@ -18,10 +17,16 @@ describe('parseListQuery', () => {
 
 describe('listHref', () => {
   it('builds the URL with only what is set', () => {
-    expect(listHref({ type: null, stage: null, q: '' })).toBe('/clientes');
-    expect(listHref({ type: 'cliente', stage: null, q: 'ana' }, 'abc')).toBe(
-      '/clientes?tipo=cliente&q=ana&cliente=abc',
+    expect(listHref({ type: null, stage: null, insurer: null, q: '' })).toBe('/clientes');
+    expect(listHref({ type: 'cliente', stage: null, insurer: 'GNP', q: 'ana' }, 'abc')).toBe(
+      '/clientes?tipo=cliente&aseguradora=GNP&q=ana&cliente=abc',
     );
+  });
+
+  it('round-trips an insurer with an accent', () => {
+    const href = listHref({ type: null, stage: null, insurer: 'Quálitas', q: '' });
+    const params = Object.fromEntries(new URLSearchParams(href.split('?')[1]));
+    expect(parseListQuery(params).insurer).toBe('Quálitas');
   });
 });
 

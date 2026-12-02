@@ -37,6 +37,8 @@ function cellOf(row: SourceRow, key: string): SourceRow['cells'][number] | undef
 }
 
 const RFC = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/u;
+/** Letters and birth date only: the RFC is missing its 3-character homoclave. */
+const RFC_BASE = /^[A-ZÑ&]{3,4}\d{6}$/u;
 export function validRfc(rfc: string): boolean {
   return RFC.test(rfc);
 }
@@ -106,9 +108,9 @@ function identityNotes(row: SourceRow): string[] {
   const notes: string[] = [];
   const pagos = row.cells.filter((c) => c.key.startsWith(K.formaPago)).map((c) => c.value);
   if (new Set(pagos).size > 1) notes.push(`dos formas de pago distintas: ${pagos.join(' / ')}`);
-  const rfc = get(row, K.rfc);
-  if (rfc !== '' && !validRfc(rfc.replace(/[\s-]/gu, '').toUpperCase()))
-    notes.push('RFC con formato no estándar');
+  const rfc = get(row, K.rfc).replace(/[\s-]/gu, '').toUpperCase();
+  if (rfc !== '' && !validRfc(rfc))
+    notes.push(RFC_BASE.test(rfc) ? 'RFC sin homoclave' : 'RFC con formato no estándar');
   if (fullName(row) === '') notes.push('fila sin nombre del titular');
   return notes;
 }
