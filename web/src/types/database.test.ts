@@ -7,7 +7,6 @@ it('DB-01 · generated CRM types preserve the observed fields, nullability and i
   type ClientType = 'prospecto' | 'cliente' | 'antiguo_cliente';
   expectTypeOf<Contact['Row']['client_type']>().toEqualTypeOf<ClientType>();
   expectTypeOf<Contact['Row']['lines']>().toEqualTypeOf<string[]>();
-  expectTypeOf<Contact['Row']['next_contact_on']>().toEqualTypeOf<string | null>();
   expectTypeOf<Contact['Insert']['client_type']>().toEqualTypeOf<ClientType | undefined>();
   expectTypeOf<Contact['Insert']['lines']>().toEqualTypeOf<string[] | undefined>();
   expectTypeOf<Agent['Row']['agent_type']>().toEqualTypeOf<string | null>();

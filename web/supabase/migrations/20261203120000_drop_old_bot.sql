@@ -5,6 +5,8 @@
 --   2. The first Excel import's copies on the contact (serie, placas, póliza, inicio, coberturas and the
 --      whole rows as "Póliza N" text). Cars and policies hold the same data, every cell included.
 --   3. The import's "⚠ Revisar" notes on the contact ("Borrarlas"). Notes of each policy stay.
+--   4. "Próximo contacto": unused (0 contacts), and a renewal already shows in the list ("no hace falta
+--      un campo editable").
 
 -- import_portfolio refused to drop an imported contact that had messages. Without the table that check
 -- goes; the rest of the function stays as it is.
@@ -49,7 +51,8 @@ alter table public.contacts
   drop column bot_paused,
   drop column bot_version,
   drop column last_contact_at,
-  drop column last_message_at;
+  drop column last_message_at,
+  drop column next_contact_on;
 drop type public.contact_stage;
 
 alter table public.contacts add column search_text text generated always as (

@@ -34,7 +34,7 @@ interface Editing {
 }
 const EditingContext = createContext<Editing | null>(null);
 
-const COMMERCIAL: ReadonlySet<string> = new Set(['name', 'clientType', 'lines', 'nextContactOn']);
+const COMMERCIAL: ReadonlySet<string> = new Set(['name', 'clientType', 'lines']);
 
 function rowCommit(target: Pick<RowTarget, 'entity' | 'id'>, viewAs: string | undefined) {
   return (input: { field: string; value: unknown; expectedUpdatedAt: string }) =>

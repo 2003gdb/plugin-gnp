@@ -8,10 +8,12 @@ import { createClient } from '@/lib/supabase/server';
 import { logger } from '@/platform/logger';
 import { listCases } from '@/lib/engine-portal/case-file';
 import { readLegacyLinks } from '@/lib/engine-portal/legacy-links';
-import { phoneKey } from './attention-reasons';
+import { phoneKey, stagesByPhone } from './attention-reasons';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import { requireAgendaReader } from './agenda-session';
+import type { PortalResult } from '@/lib/engine-portal/result';
 import type { PortalSession } from '@/lib/engine-portal/server';
+import type { CrmStage } from '@insurance-agent-platform/contracts';
 import type { Contact } from '@/types';
 import type { Database } from '@/types/database';
 import { searchPattern } from './list-query';
@@ -25,13 +27,15 @@ export const PAGE_SIZE = 50;
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 export type ClientRow = Pick<Contact, 'id' | 'name' | 'wa_id' | 'client_type'> & {
+  /** The bot's stage of the client's newest conversation; null when the bot never talked to them. */
+  stage: CrmStage | null;
   /** The newest current policy, for the "Póliza" column; null when there is none. */
   policy: RowPolicy | null;
 };
 
 export type ClientDetail = Pick<
   Contact,
-  'id' | 'updated_at' | 'name' | 'wa_id' | 'client_type' | 'lines' | 'next_contact_on'
+  'id' | 'updated_at' | 'name' | 'wa_id' | 'client_type' | 'lines'
 > & {
   links: ContactLinks;
   canEditCommercial: boolean;
@@ -72,7 +76,7 @@ export async function contactLinks(
 }
 
 const ROW_COLUMNS = 'id, name, wa_id, client_type';
-const DETAIL_COLUMNS = 'id, updated_at, name, wa_id, client_type, lines, next_contact_on';
+const DETAIL_COLUMNS = 'id, updated_at, name, wa_id, client_type, lines';
 
 type Db = SupabaseClient<Database>;
 export interface ClientPage {
@@ -85,12 +89,16 @@ export type ClientRecord = Omit<ClientDetail, 'links' | 'canEditCommercial'>;
 /**
  * One page of one agent's clients, newest first. `offset` counts rows already shown. `db`
  * is the signed-in agent's client (RLS) or, for an admin's "ver como", the service client; every query
- * also filters by agent.
+ * also filters by agent. `stages`: the bot's stages by phone key (botStages).
  */
 export async function queryClients(
   db: Db,
   agentId: string,
-  { query, offset }: { query: ListQuery; offset: number },
+  {
+    query,
+    offset,
+    stages,
+  }: { query: ListQuery; offset: number; stages: ReadonlyMap<string, CrmStage> },
 ): Promise<ClientPage> {
   // One extra row tells whether another page exists, without counting the table.
   let q = db
@@ -123,10 +131,23 @@ export async function queryClients(
     logger.error('clients_list_failed', { error });
     throw new Error('No se pudieron cargar los clientes.');
   }
-  return {
-    rows: await withPolicies(db, agentId, data.slice(0, PAGE_SIZE)),
-    more: data.length > PAGE_SIZE,
-  };
+  const rows = data
+    .slice(0, PAGE_SIZE)
+    .map((c) => ({ ...c, stage: stages.get(phoneKey(c.wa_id) ?? '') ?? null }));
+  return { rows: await withPolicies(db, agentId, rows), more: data.length > PAGE_SIZE };
+}
+
+/** The bot's stages for the "Etapa" column. A failed read shows no stages; the list still loads. */
+export async function botStages(
+  session: PortalResult<PortalSession>,
+): Promise<Map<string, CrmStage>> {
+  if (!session.ok) return new Map();
+  const cases = await listCases(session.value.client, session.value.tenantId);
+  if (!cases.ok) {
+    logger.error('client_stages_failed', { error: cases.error });
+    return new Map();
+  }
+  return stagesByPhone(cases.value);
 }
 
 /**
@@ -169,7 +190,8 @@ export async function listClients(
   supabase?: Supabase,
 ): Promise<ClientPage> {
   const reader = await requireAgendaReader();
-  return queryClients(supabase ?? (await createClient()), reader.agentId, { query, offset });
+  const stages = await botStages({ ok: true, value: reader.session });
+  return queryClients(supabase ?? (await createClient()), reader.agentId, { query, offset, stages });
 }
 
 /** The insurers among the signed-in agent's clients. */

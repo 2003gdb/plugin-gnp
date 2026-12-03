@@ -14,7 +14,6 @@ const Detail = z.object({
   wa_id: z.string().nullable(),
   client_type: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
   lines: z.array(z.string()),
-  next_contact_on: z.string().nullable(),
   links: z.object({ ids: z.array(z.uuid()), message: z.string().nullable(), mfa: z.boolean() }),
   portfolio: z.custom<Portfolio | null>((v) => v === null || typeof v === 'object'),
 }) satisfies z.ZodType<ClientDetail>;
@@ -24,7 +23,16 @@ const Row = z.object({
   name: z.string(),
   wa_id: z.string().nullable(),
   client_type: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
-  policy: z.object({ insurer: z.string(), end_on: z.string(), more: z.number() }).nullable(),
+  stage: z.enum(['nuevo', 'en_proceso', 'listo', 'cotizado', 'cerrado', 'requiere_agente']).nullable(),
+  policy: z
+    .object({
+      insurer: z.string(),
+      end_on: z.string(),
+      number: z.string().nullable(),
+      payment: z.string().nullable(),
+      more: z.number(),
+    })
+    .nullable(),
 }) satisfies z.ZodType<ClientRow>;
 
 const Page = z.object({ rows: z.array(Row), more: z.boolean() });

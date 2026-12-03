@@ -4,7 +4,7 @@ import type { ClientDetail } from '@/lib/crm/clients-data';
 import { CLIENT_TYPES, LINES } from '@/types';
 import type { ClientType, Line } from '@/types';
 import { useContactEditing } from './contact-editing';
-import { ChipsProp, DateProp, PropSection, SelectProp, TextProp } from './props';
+import { ChipsProp, PropSection, SelectProp, TextProp } from './props';
 
 export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element {
   const editing = useContactEditing();
@@ -31,14 +31,6 @@ export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element
           options={LINES}
           disabled={editing.disabled}
           commit={(value: Line[]) => editing.save('lines', value, { lines: value })}
-        />
-        <DateProp
-          label="Próximo contacto"
-          value={detail.next_contact_on}
-          disabled={editing.disabled}
-          commit={(value) =>
-            editing.save('nextContactOn', value, { next_contact_on: value === '' ? null : value })
-          }
         />
       </PropSection>
     </div>

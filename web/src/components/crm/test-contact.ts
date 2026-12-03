@@ -12,7 +12,6 @@ export function testContact(id = CONTACT_A): ClientDetail {
     wa_id: 'synthetic-contact',
     client_type: 'prospecto',
     lines: ['autos'],
-    next_contact_on: null,
     links: { ids: [], message: null, mfa: false },
   };
 }

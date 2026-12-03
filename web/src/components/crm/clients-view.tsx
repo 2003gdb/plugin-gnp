@@ -4,7 +4,6 @@ import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { AttentionInfo } from '@/lib/crm/attention-reasons';
 import { listPaths } from '@/lib/crm/list-query';
-import { rowPolicy } from '@/lib/crm/portfolio-types';
 import { AttentionTable } from './attention-table';
 import { createClientCache, createDetailLoader, loadPage } from './client-cache';
 import { ClientDrawer } from './client-drawer';
@@ -258,11 +257,8 @@ function toRow(detail: ClientDetail): ClientRow {
     name: detail.name,
     wa_id: detail.wa_id,
     client_type: detail.client_type,
-    policy: rowPolicy(
-      (detail.portfolio?.policies ?? []).filter((p) =>
-        p.people.some((x) => x.contact_id === detail.id),
-      ),
-      new Date().toISOString().slice(0, 10),
-    ),
+    // Only the panel's header reads this summary: it shows neither stage nor policy.
+    stage: null,
+    policy: null,
   };
 }

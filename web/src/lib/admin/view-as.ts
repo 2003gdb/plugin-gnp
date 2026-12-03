@@ -5,6 +5,7 @@ import 'server-only';
 // session. Every view is logged; edits of people, cars and policies go through portfolio-actions.ts,
 // which record the admin as their author.
 import {
+  botStages,
   contactLinks,
   queryClientRecord,
   queryClients,
@@ -41,12 +42,13 @@ export async function viewedAgent(
 }
 
 /** One page of the agent's clients, with the same filters and search as the agent's own list. */
-export function viewedClients(
+export async function viewedClients(
   agentId: string,
   query: ListQuery,
   offset: number,
 ): Promise<ClientPage> {
-  return queryClients(createAdminClient(), agentId, { query, offset });
+  const stages = await botStages(await viewAsPortalSession(agentId));
+  return queryClients(createAdminClient(), agentId, { query, offset, stages });
 }
 
 export function viewedInsurers(agentId: string): Promise<string[]> {

@@ -17,7 +17,7 @@ import type { AttentionFilter } from './list-query';
 import { withPolicies } from './row-policies';
 
 type Db = SupabaseClient<Database>;
-type Contact = Omit<ClientRow, 'policy'>;
+type Contact = Omit<ClientRow, 'policy' | 'stage'>;
 const ROW_COLUMNS = 'id, name, wa_id, client_type';
 
 export interface Attention {
@@ -115,12 +115,12 @@ async function rowsFor(
     await addProspects(db, agentId, [...new Set(missing)]);
     clients = await clientsByPhone(db, agentId, keys);
   }
-  const rows: Contact[] = [];
+  const rows: Omit<ClientRow, 'policy'>[] = [];
   const info: Record<string, AttentionInfo> = {};
   for (const w of shown) {
     const client = clients.get(phoneKey(w.row.customer_whatsapp) ?? '');
     if (client === undefined || client.id in info) continue;
-    rows.push(client);
+    rows.push({ ...client, stage: w.row.crm_stage });
     info[client.id] = { reason: w.reason, since: w.row.last_customer_message_at };
   }
   return { rows: await withPolicies(db, agentId, rows), info };

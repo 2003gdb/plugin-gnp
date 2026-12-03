@@ -51,12 +51,12 @@ describe('CRM-01 · administrative autosave concurrency', () => {
     const editable = createContactEditor(STAMP, () =>
       Promise.resolve(
         ++validations === 1
-          ? { ok: false, code: 'invalid', error: 'Fecha inválida' }
+          ? { ok: false, code: 'invalid', error: 'Nombre muy largo' }
           : { ok: true, updatedAt: NEXT },
       ),
     );
-    await editable.save({ field: 'nextContactOn', value: 'not-a-date' });
-    expect(await editable.save({ field: 'nextContactOn', value: '2026-12-01' })).toEqual({
+    await editable.save({ field: 'name', value: 'a'.repeat(81) });
+    expect(await editable.save({ field: 'name', value: 'Ana' })).toEqual({
       ok: true,
       updatedAt: NEXT,
     });

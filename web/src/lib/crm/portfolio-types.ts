@@ -73,10 +73,16 @@ export function policyStatus(
 export interface RowPolicy {
   readonly insurer: string;
   readonly end_on: string;
+  readonly number: string | null;
+  /** Forma de pago as the Excel writes it (ANUAL, MENSUAL…). */
+  readonly payment: string | null;
   readonly more: number;
 }
 export function rowPolicy(
-  policies: Pick<PolicyView, 'insurer' | 'cancelled' | 'start_on' | 'end_on'>[],
+  policies: Pick<
+    PolicyView,
+    'insurer' | 'cancelled' | 'start_on' | 'end_on' | 'policy_number' | 'payment_frequency'
+  >[],
   today: string,
 ): RowPolicy | null {
   const current = policies
@@ -84,7 +90,13 @@ export function rowPolicy(
     .sort((a, b) => (b.start_on ?? '').localeCompare(a.start_on ?? ''));
   const newest = current[0];
   if (newest === undefined || newest.end_on === null) return null;
-  return { insurer: newest.insurer, end_on: newest.end_on, more: current.length - 1 };
+  return {
+    insurer: newest.insurer,
+    end_on: newest.end_on,
+    number: newest.policy_number,
+    payment: newest.payment_frequency,
+    more: current.length - 1,
+  };
 }
 
 /** Insurer of the first current policy (not cancelled, not ended), or null. */

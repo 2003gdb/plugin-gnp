@@ -44,25 +44,6 @@ describe('directory metadata authority', () => {
     ).toBe(false);
     expect(fieldSchema.parse(input('name', 'Ana')).expectedUpdatedAt).toBe(STAMP);
   });
-  it('preserves valid calendar days, leap days and explicit clearing', () => {
-    expect(fieldPatch(fieldSchema.parse(input('nextContactOn', '2028-02-29')))).toEqual({
-      next_contact_on: '2028-02-29',
-    });
-    expect(fieldPatch(fieldSchema.parse(input('nextContactOn', '')))).toEqual({
-      next_contact_on: null,
-    });
-  });
-  it.each([
-    '0000-01-01',
-    '2026-02-29',
-    '2026-02-30',
-    '2026-04-31',
-    '2026-13-01',
-    '2026-01-32',
-    '29/11/2026',
-  ])('does not normalize invalid day %s into a different date', (value) => {
-    expect(fieldSchema.safeParse(input('nextContactOn', value)).success).toBe(false);
-  });
   it('refuses unknown commercial codes and oversized labels', () => {
     expect(fieldSchema.safeParse(input('clientType', 'asegurado')).success).toBe(false);
     expect(fieldSchema.safeParse(input('lines', ['barcos'])).success).toBe(false);

@@ -143,6 +143,8 @@ describe('rowPolicy', () => {
     start_on,
     end_on,
     cancelled,
+    policy_number: `${insurer}-${start_on}`,
+    payment_frequency: 'MENSUAL',
   });
   it('shows the newest current policy and counts the other current ones', () => {
     const policies = [
@@ -154,6 +156,8 @@ describe('rowPolicy', () => {
     expect(rowPolicy(policies, '2026-12-02')).toEqual({
       insurer: 'GNP',
       end_on: '2027-05-01',
+      number: 'GNP-2026-05-01',
+      payment: 'MENSUAL',
       more: 1,
     });
     expect(rowPolicy([p('GNP', ['2025-01-01', '2026-01-01'])], '2026-12-02')).toBeNull();

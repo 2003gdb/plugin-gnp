@@ -29,7 +29,7 @@ export async function withPolicies<R extends { id: string }>(
       ? { data: [], error: null }
       : await db
           .from('policies')
-          .select('id, insurer, cancelled, start_on, end_on')
+          .select('id, insurer, cancelled, start_on, end_on, policy_number, payment_frequency')
           .eq('agent_id', agentId)
           .in('id', ids);
   const error = links.error ?? policies.error;
