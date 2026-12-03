@@ -5,7 +5,6 @@ const TIME_ZONE = 'America/Mexico_City';
 /** "5215512345678" or "525512345678" -> "+52 55 1234 5678". Non numeric ids are returned unchanged. */
 export function formatPhone(waId: string | null): string {
   if (waId === null) return 'Sin teléfono';
-  if (waId.startsWith('sim-')) return 'Chat de prueba';
   const local = /^521?(\d{10})$/.exec(waId)?.[1];
   if (local !== undefined) return `+52 ${local.slice(0, 2)} ${local.slice(2, 6)} ${local.slice(6)}`;
   return /^\d+$/.test(waId) ? `+${waId}` : waId;

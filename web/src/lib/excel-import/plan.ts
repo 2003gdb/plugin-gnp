@@ -20,7 +20,6 @@ export interface ImportPlan {
     readonly withoutPhone: number;
     readonly withNotes: number;
     readonly redactedCells: number;
-    readonly cellsInContacts: number;
     readonly cellsNotData: number;
     readonly cellsTotal: number;
     /** Template rows by header: how many, and how many distinct values (values stay private). */
@@ -74,14 +73,8 @@ export function planImport(
     }),
     taken,
   );
-  const cellsInContacts = drafts.reduce((n, d) => n + d.cellCount, 0);
   const cellsNotData = parsed.reduce((n, s) => n + s.noiseCells, 0);
   const cellsTotal = parsed.reduce((n, s) => n + s.totalCells, 0);
-  if (cellsInContacts + cellsNotData !== cellsTotal) {
-    throw new Error(
-      `cell accounting failed: ${String(cellsInContacts)} + ${String(cellsNotData)} != ${String(cellsTotal)}`,
-    );
-  }
   return {
     drafts,
     counts: {
@@ -97,7 +90,6 @@ export function planImport(
       withoutPhone: drafts.filter((d) => d.wa_id === null).length,
       withNotes: drafts.filter((d) => d.notes.length > 0).length,
       redactedCells: parsed.reduce((n, s) => n + s.redactedCells, 0),
-      cellsInContacts,
       cellsNotData,
       cellsTotal,
       templateRows: templateSummary(parsed.flatMap((s) => s.singles)),

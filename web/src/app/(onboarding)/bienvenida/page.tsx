@@ -2,10 +2,12 @@ import { redirect } from 'next/navigation';
 import type { JSX } from 'react';
 import { requireAgent } from '@/lib/auth';
 import { ProfileStep } from '@/components/onboarding/profile-step';
-import { ConnectStep, GuideStep, TryStep } from '@/components/onboarding/steps';
+import { ConnectStep, GuideStep } from '@/components/onboarding/steps';
+import { createClient } from '@/lib/supabase/server';
 import { syncKapsoConnection } from '@/lib/whatsapp/kapso-onboarding';
+import { logger } from '@/platform/logger';
 
-// Step 1 is the profile (name, agent or broker); 2 to 4 are in components/onboarding/steps.tsx.
+// Step 1 is the profile (name, agent or broker); 2 and 3 are in components/onboarding/steps.tsx.
 export default async function BienvenidaPage({
   searchParams,
 }: PageProps<'/bienvenida'>): Promise<JSX.Element> {
@@ -23,5 +25,16 @@ export default async function BienvenidaPage({
   }
   // Agents who were already past the connect step before the profile question still answer it once.
   if (agent.agent_type === null) return <ProfileStep name={agent.name} />;
-  return <TryStep />;
+  // WhatsApp connected and profile answered: nothing left, the CRM opens.
+  await markOnboarded(agent.id);
+  redirect('/clientes');
+}
+
+async function markOnboarded(agentId: string): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.from('agents').update({ onboarding_step: 3 }).eq('id', agentId);
+  if (error !== null) {
+    logger.error('finish_onboarding_failed', { error });
+    throw new Error('No pudimos guardar. Intenta de nuevo.');
+  }
 }

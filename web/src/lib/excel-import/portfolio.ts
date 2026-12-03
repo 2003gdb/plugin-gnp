@@ -27,8 +27,8 @@ type Fields = Record<string, Json>;
 export type PortfolioPayload = {
   batch: string;
   contacts_batch: string;
-  /** Imported contacts to complete; `review` is their "⚠ Revisar" text under the current rules. */
-  people: { key: string; fields: Fields; review: string | null }[];
+  /** Imported contacts to complete. */
+  people: { key: string; fields: Fields }[];
   new_people: { ref: string; name: string }[];
   groups: { member: string; main: string }[];
   drop_contacts: string[];
@@ -349,7 +349,6 @@ export function buildPortfolio(
       payload.people.push({
         key: d.importKey,
         fields: { ...personFields(rs, d, input.today), rfc: d.rfc },
-        review: d.notes.length > 0 ? d.notes.join('\n') : null,
       });
     const ctx: RowContext = { payload, person, cars: new Map(), mainOf };
     for (const r of rs) addRow(ctx, r);
