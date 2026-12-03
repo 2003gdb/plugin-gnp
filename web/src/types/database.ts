@@ -328,9 +328,9 @@ isOneToOne: true
                            },"save_policy_finance":
 { Args: { "p_agent": string; "p_actor": string; "p_policy": string; "p_kind": string; "p_value": Json }; Returns: undefined
                            },"portfolio_add":
-{ Args: { "p_agent": string; "p_actor": string; "p_kind": string; "p_fields": Json; "p_contact"?: string; "p_vehicle"?: string }; Returns: string
+{ Args: { "p_agent": string; "p_actor": string; "p_kind": string; "p_fields": Json; "p_contact": string | null; "p_vehicle": string | null }; Returns: string
                            },"set_group":
-{ Args: { "p_agent": string; "p_actor": string; "p_op": string; "p_contact": string; "p_main"?: string }; Returns: undefined
+{ Args: { "p_agent": string; "p_actor": string; "p_op": string; "p_contact": string; "p_main": string | null }; Returns: undefined
                            },"import_portfolio":
 { Args: { "p_agent": string; "p_payload": Json; "p_dry_run"?: boolean }; Returns: Json
                            },"rollback_portfolio":

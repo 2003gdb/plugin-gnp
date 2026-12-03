@@ -80,7 +80,8 @@ export async function groupAction(input: {
     p_actor: who.actor,
     p_op: input.op,
     p_contact: input.contactId,
-    ...(input.mainId === undefined ? {} : { p_main: input.mainId }),
+    // The database function has no defaults: "remove" and "make_main" send no main.
+    p_main: input.mainId ?? null,
   });
   if (error !== null) {
     logger.error('group_change_failed', { op: input.op, code: error.code });
@@ -136,7 +137,8 @@ export async function addRecordAction(input: {
     p_kind: input.kind,
     p_fields: parsed.fields,
     p_contact: input.contactId,
-    ...(input.vehicleId === undefined ? {} : { p_vehicle: input.vehicleId }),
+    // The database function has no defaults: a person or a car is added without a car.
+    p_vehicle: input.vehicleId ?? null,
   });
   if (error !== null) {
     logger.error('portfolio_add_failed', { kind: input.kind, code: error.code });
