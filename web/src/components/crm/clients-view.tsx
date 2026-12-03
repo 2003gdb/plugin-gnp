@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { AttentionInfo } from '@/lib/crm/attention-reasons';
 import { listPaths } from '@/lib/crm/list-query';
+import { rowPolicy } from '@/lib/crm/portfolio-types';
 import { AttentionTable } from './attention-table';
 import { createClientCache, createDetailLoader, loadPage } from './client-cache';
 import { ClientDrawer } from './client-drawer';
@@ -22,7 +23,7 @@ interface Props {
   /** On the "Por atender" tab: why each client is there. Opened clients start on WhatsApp. */
   attention?: Readonly<Record<string, AttentionInfo>> | undefined;
 }
-const ROW_KEYS = ['name', 'client_type', 'lines'] as const;
+const ROW_KEYS = ['name', 'client_type'] as const;
 function urlWithClient(id: string | null): string {
   const url = new URL(window.location.href);
   if (id === null) {
@@ -257,6 +258,11 @@ function toRow(detail: ClientDetail): ClientRow {
     name: detail.name,
     wa_id: detail.wa_id,
     client_type: detail.client_type,
-    lines: detail.lines,
+    policy: rowPolicy(
+      (detail.portfolio?.policies ?? []).filter((p) =>
+        p.people.some((x) => x.contact_id === detail.id),
+      ),
+      new Date().toISOString().slice(0, 10),
+    ),
   };
 }

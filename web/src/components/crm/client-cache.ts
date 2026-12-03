@@ -24,7 +24,7 @@ const Row = z.object({
   name: z.string(),
   wa_id: z.string().nullable(),
   client_type: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
-  lines: z.array(z.string()),
+  policy: z.object({ insurer: z.string(), end_on: z.string(), more: z.number() }).nullable(),
 }) satisfies z.ZodType<ClientRow>;
 
 const Page = z.object({ rows: z.array(Row), more: z.boolean() });

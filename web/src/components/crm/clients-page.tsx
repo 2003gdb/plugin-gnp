@@ -31,8 +31,8 @@ export function ClientsPageView(props: {
   const waiting = REASONS.reduce((sum, r) => sum + attention.counts[r], 0);
   return (
     <div className="flex min-h-full flex-col">
-      <header className="border-b border-neutral-200/80 px-5 py-5 space-y-6">
-        <h2 className="text-lg font-semibold">Contactos y relación comercial</h2>
+      <header className="space-y-2 border-b border-neutral-200/80 px-5 pt-5">
+        <h2 className="text-lg font-semibold">Clientes</h2>
         <TypeTabs query={query} path={path} waiting={waiting} />
       </header>
       {query.attention === null ? (

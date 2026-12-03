@@ -16,17 +16,18 @@ import type { Contact } from '@/types';
 import type { Database } from '@/types/database';
 import { searchPattern } from './list-query';
 import { loadPortfolio } from './portfolio-data';
-import type { Portfolio } from './portfolio-types';
+import type { Portfolio, RowPolicy } from './portfolio-types';
+import { withPolicies } from './row-policies';
 import type { ListQuery } from './list-query';
 
 export const PAGE_SIZE = 50;
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-export type ClientRow = Pick<
-  Contact,
-  'id' | 'name' | 'wa_id' | 'client_type' | 'lines'
->;
+export type ClientRow = Pick<Contact, 'id' | 'name' | 'wa_id' | 'client_type'> & {
+  /** The newest current policy, for the "Póliza" column; null when there is none. */
+  policy: RowPolicy | null;
+};
 
 export type ClientDetail = Pick<
   Contact,
@@ -70,7 +71,7 @@ export async function contactLinks(
   return { ids: [...new Set([...byHand, ...byPhone])], message: null, mfa: false };
 }
 
-const ROW_COLUMNS = 'id, name, wa_id, client_type, lines';
+const ROW_COLUMNS = 'id, name, wa_id, client_type';
 const DETAIL_COLUMNS = 'id, updated_at, name, wa_id, client_type, lines, next_contact_on';
 
 type Db = SupabaseClient<Database>;
@@ -122,7 +123,10 @@ export async function queryClients(
     logger.error('clients_list_failed', { error });
     throw new Error('No se pudieron cargar los clientes.');
   }
-  return { rows: data.slice(0, PAGE_SIZE), more: data.length > PAGE_SIZE };
+  return {
+    rows: await withPolicies(db, agentId, data.slice(0, PAGE_SIZE)),
+    more: data.length > PAGE_SIZE,
+  };
 }
 
 /**

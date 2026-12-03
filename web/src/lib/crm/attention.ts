@@ -14,9 +14,11 @@ import type { Database } from '@/types/database';
 import { phoneKey, reasonOf, type AttentionInfo, type Reason } from './attention-reasons';
 import type { ClientRow } from './clients-data';
 import type { AttentionFilter } from './list-query';
+import { withPolicies } from './row-policies';
 
 type Db = SupabaseClient<Database>;
-const ROW_COLUMNS = 'id, name, wa_id, client_type, lines';
+type Contact = Omit<ClientRow, 'policy'>;
+const ROW_COLUMNS = 'id, name, wa_id, client_type';
 
 export interface Attention {
   /** How many conversations wait for each reason, for the tab and its filters. */
@@ -62,7 +64,7 @@ async function clientsByPhone(
   db: Db,
   agentId: string,
   keys: string[],
-): Promise<Map<string, ClientRow>> {
+): Promise<Map<string, Contact>> {
   if (keys.length === 0) return new Map();
   const { data, error } = await db
     .from('contacts')
@@ -73,7 +75,7 @@ async function clientsByPhone(
     logger.error('attention_clients_failed', { error });
     throw new Error('No se pudieron cargar los clientes por atender.');
   }
-  const byKey = new Map<string, ClientRow>();
+  const byKey = new Map<string, Contact>();
   for (const c of data) {
     const key = phoneKey(c.wa_id);
     if (key !== null && !byKey.has(key)) byKey.set(key, c);
@@ -113,7 +115,7 @@ async function rowsFor(
     await addProspects(db, agentId, [...new Set(missing)]);
     clients = await clientsByPhone(db, agentId, keys);
   }
-  const rows: ClientRow[] = [];
+  const rows: Contact[] = [];
   const info: Record<string, AttentionInfo> = {};
   for (const w of shown) {
     const client = clients.get(phoneKey(w.row.customer_whatsapp) ?? '');
@@ -121,7 +123,7 @@ async function rowsFor(
     rows.push(client);
     info[client.id] = { reason: w.reason, since: w.row.last_customer_message_at };
   }
-  return { rows, info };
+  return { rows: await withPolicies(db, agentId, rows), info };
 }
 
 /**

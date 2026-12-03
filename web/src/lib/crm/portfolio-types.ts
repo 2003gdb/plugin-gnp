@@ -69,6 +69,24 @@ export function policyStatus(
   return p.end_on >= today ? 'vigente' : 'vencida';
 }
 
+/** What the clients table shows of a client's policies: the newest current one and how many more. */
+export interface RowPolicy {
+  readonly insurer: string;
+  readonly end_on: string;
+  readonly more: number;
+}
+export function rowPolicy(
+  policies: Pick<PolicyView, 'insurer' | 'cancelled' | 'start_on' | 'end_on'>[],
+  today: string,
+): RowPolicy | null {
+  const current = policies
+    .filter((p) => policyStatus(p, today) === 'vigente')
+    .sort((a, b) => (b.start_on ?? '').localeCompare(a.start_on ?? ''));
+  const newest = current[0];
+  if (newest === undefined || newest.end_on === null) return null;
+  return { insurer: newest.insurer, end_on: newest.end_on, more: current.length - 1 };
+}
+
 /** Insurer of the first current policy (not cancelled, not ended), or null. */
 export function currentInsurer(
   policies: Pick<PolicyView, 'insurer' | 'cancelled' | 'end_on'>[],

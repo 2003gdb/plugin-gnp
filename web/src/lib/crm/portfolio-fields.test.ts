@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FIELDS, fieldDef, isMore, parseFieldValue, showValue } from './portfolio-fields';
-import { currentInsurer, patchPortfolio, policyStatus } from './portfolio-types';
+import { currentInsurer, patchPortfolio, policyStatus, rowPolicy } from './portfolio-types';
 
 const def = (entity: 'contact' | 'vehicle' | 'policy', field: string) => {
   const d = fieldDef(entity, field);
@@ -134,6 +134,29 @@ describe('family', () => {
       updatedAt: 't1',
     });
     expect(next.group.members).toEqual([{ id: 'm1', updated_at: 't1', age: 4 }]);
+  });
+});
+
+describe('rowPolicy', () => {
+  const p = (insurer: string, [start_on, end_on]: [string, string], cancelled = false) => ({
+    insurer,
+    start_on,
+    end_on,
+    cancelled,
+  });
+  it('shows the newest current policy and counts the other current ones', () => {
+    const policies = [
+      p('GNP', ['2025-01-01', '2026-01-01']),
+      p('Quálitas', ['2026-03-01', '2027-03-01']),
+      p('GNP', ['2026-05-01', '2027-05-01']),
+      p('AXA', ['2026-06-01', '2027-06-01'], true),
+    ];
+    expect(rowPolicy(policies, '2026-12-02')).toEqual({
+      insurer: 'GNP',
+      end_on: '2027-05-01',
+      more: 1,
+    });
+    expect(rowPolicy([p('GNP', ['2025-01-01', '2026-01-01'])], '2026-12-02')).toBeNull();
   });
 });
 

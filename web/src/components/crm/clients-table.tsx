@@ -4,15 +4,33 @@
 // link (cmd+click opens a tab) but a plain click opens the panel at once, and hovering prefetches it.
 import type { JSX, MouseEvent } from 'react';
 import type { ClientRow } from '@/lib/crm/clients-data';
-import { CLIENT_TYPES, LINES } from '@/types';
+import type { RowPolicy } from '@/lib/crm/portfolio-types';
+import { CLIENT_TYPES } from '@/types';
 import type { ClientType } from '@/types';
-import { Avatar } from './avatar';
-import { formatPhone } from './format';
+import { Avatar, Pill, type Tone } from './avatar';
+import { formatDay, formatPhone } from './format';
+
+const TYPE_TONE: Record<ClientType, Tone> = {
+  prospecto: 'blue',
+  cliente: 'green',
+  antiguo_cliente: 'gray',
+};
 
 const typeLabel = (t: ClientType): string => CLIENT_TYPES.find((x) => x.value === t)?.label ?? t;
-const lineLabel = (l: string): string => LINES.find((x) => x.value === l)?.label ?? l;
 
-const COLUMNS = ['Agenda comercial', 'Relación', 'Ramos de interés'];
+const COLUMNS = ['Nombre', 'Tipo', 'Póliza'];
+
+function Policy({ policy }: { policy: RowPolicy | null }): JSX.Element {
+  if (policy === null) return <span className="text-neutral-300">—</span>;
+  return (
+    <span className="whitespace-nowrap">
+      {policy.insurer} · vence {formatDay(policy.end_on)}
+      {policy.more > 0 ? (
+        <span className="ml-1.5 text-neutral-400">+{String(policy.more)}</span>
+      ) : null}
+    </span>
+  );
+}
 
 interface RowProps {
   client: ClientRow;
@@ -54,13 +72,11 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
           </div>
         </div>
       </td>
-      <td className="whitespace-nowrap px-4 py-2.5 text-neutral-600">{typeLabel(c.client_type)}</td>
+      <td className="px-4 py-2.5">
+        <Pill tone={TYPE_TONE[c.client_type]}>{typeLabel(c.client_type)}</Pill>
+      </td>
       <td className="py-2.5 pr-5 pl-4 text-neutral-600">
-        {c.lines.length === 0 ? (
-          <span className="text-neutral-300">—</span>
-        ) : (
-          <span className="line-clamp-1">{c.lines.map(lineLabel).join(', ')}</span>
-        )}
+        <Policy policy={c.policy} />
       </td>
     </tr>
   );
