@@ -8,8 +8,10 @@ import { useAutosave } from './use-autosave';
 
 type Result = { ok: true } | { ok: false; error: string };
 
+// The hover tint is off while another field has focus: after Tab the pointer still rests on the
+// row just left, and it must not look like the active one.
 const EDITABLE =
-  'w-full rounded-md bg-transparent px-2 py-1.5 text-[14px] text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 hover:bg-neutral-100/80 focus:bg-white focus:ring-1 focus:ring-neutral-300';
+  'w-full rounded-md bg-transparent px-2 py-1.5 text-[14px] text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 [body:not(:has(:is(input,textarea,select):focus))_&:hover]:bg-neutral-100/80 focus:bg-white focus:ring-1 focus:ring-neutral-300';
 
 export function PropRow({ label, children }: { label: string; children: ReactNode }): JSX.Element {
   return (
@@ -46,6 +48,8 @@ interface TextPropProps {
   disabled?: boolean;
   /** Values offered while typing (what César already wrote elsewhere). */
   suggestions?: readonly string[];
+  /** How the value reads once the field is left (money as $1,000.00). */
+  format?: (value: string) => string;
 }
 
 export function TextProp(props: TextPropProps): JSX.Element {
@@ -58,7 +62,10 @@ export function TextProp(props: TextPropProps): JSX.Element {
     value,
     placeholder: props.placeholder ?? 'Vacío',
     maxLength: props.maxLength ?? 200,
-    onBlur: autosave.flush,
+    onBlur: () => {
+      autosave.flush();
+      if (props.format !== undefined) setValue(props.format(value));
+    },
     className: EDITABLE,
   };
   return (

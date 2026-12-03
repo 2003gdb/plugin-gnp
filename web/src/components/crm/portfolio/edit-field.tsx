@@ -3,7 +3,7 @@
 // One field of a person, car or policy: it looks like text, a click edits it and it saves by itself.
 // Every change still lands in field_changes (who, when, old value).
 import type { JSX } from 'react';
-import { isLong, showValue, type FieldDef } from '@/lib/crm/portfolio-fields';
+import { isLong, parseFieldValue, showValue, type FieldDef } from '@/lib/crm/portfolio-fields';
 import { useContactEditing, type RowTarget } from '../contact-editing';
 import { DateProp, SelectProp, TextProp } from '../props';
 
@@ -13,6 +13,12 @@ const asInput = (value: unknown): string =>
     : typeof value === 'number' || typeof value === 'boolean'
       ? String(value)
       : '';
+
+/** A typed number as it reads once saved ("1000" → "$1,000.00"); text it can't parse stays as typed. */
+export function shownNumber(def: FieldDef, raw: string): string {
+  const parsed = parseFieldValue(def, raw);
+  return parsed.ok ? showValue(def, parsed.value) : raw;
+}
 
 export function FieldRow(props: {
   def: FieldDef;
@@ -55,6 +61,7 @@ export function FieldRow(props: {
       multiline={isLong(def)}
       disabled={editing.blocked}
       commit={commit}
+      {...(def.kind === 'number' ? { format: (raw: string) => shownNumber(def, raw) } : {})}
       {...(props.suggestions === undefined ? {} : { suggestions: props.suggestions })}
     />
   );

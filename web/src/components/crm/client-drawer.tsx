@@ -133,13 +133,12 @@ function DrawerTabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }): 
   );
 }
 function DrawerContent(props: Props & { detail: ClientDetail; tab: Tab }): JSX.Element {
-  const saved = (
-    <div className="mb-3 h-4">
-      <SaveIndicator />
-    </div>
-  );
   return (
     <SaveStatusProvider>
+      {/* One indicator for every tab: a hidden copy would replay «Guardado» on each tab switch. */}
+      <div className="mb-3 h-4">
+        <SaveIndicator />
+      </div>
       <ContactEditing
         detail={props.detail}
         viewAs={props.viewAs}
@@ -149,26 +148,16 @@ function DrawerContent(props: Props & { detail: ClientDetail; tab: Tab }): JSX.E
         <ContactPanels
           active={props.tab}
           data={
-            <>
-              {saved}
-              <ClientProfile
-                detail={props.detail}
-                viewAs={props.viewAs}
-                onReload={props.onReload}
-              />
-            </>
+            <ClientProfile detail={props.detail} viewAs={props.viewAs} onReload={props.onReload} />
           }
           quote={
-            <>
-              {saved}
-              {props.detail.portfolio === null ? null : (
-                <PortfolioDetails
-                  portfolio={props.detail.portfolio}
-                  agentId={props.viewAs}
-                  onDone={props.onReload}
-                />
-              )}
-            </>
+            props.detail.portfolio === null ? null : (
+              <PortfolioDetails
+                portfolio={props.detail.portfolio}
+                agentId={props.viewAs}
+                onDone={props.onReload}
+              />
+            )
           }
           finance={
             <ClientFinances
