@@ -5,7 +5,14 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
 import { logger } from '@/platform/logger';
-import type { GroupView, PersonView, Portfolio, PolicyView, VehicleView } from './portfolio-types';
+import {
+  currentInsurer,
+  type GroupView,
+  type PersonView,
+  type Portfolio,
+  type PolicyView,
+  type VehicleView,
+} from './portfolio-types';
 
 type Db = SupabaseClient<Database>;
 
@@ -26,25 +33,77 @@ interface Role {
 }
 const NO_ID = '00000000-0000-0000-0000-000000000000';
 
+const FAMILY_COLUMNS =
+  'id, name, updated_at, relationship, age, gender, phone, drives, other_insurance, other_insurer, direct_contact';
+
+/** For each person, the insurer of a current policy they are on (any role), or null. */
+async function readFamilyPolicies(
+  db: Db,
+  agentId: string,
+  ids: string[],
+): Promise<Map<string, string | null>> {
+  const links = must(
+    await db
+      .from('policy_people')
+      .select('contact_id, policy_id')
+      .eq('agent_id', agentId)
+      .in('contact_id', ids),
+    'family links',
+  );
+  const policyIds = [...new Set(links.map((l) => l.policy_id))];
+  const policies =
+    policyIds.length === 0
+      ? []
+      : must(
+          await db
+            .from('policies')
+            .select('id, insurer, end_on, cancelled')
+            .eq('agent_id', agentId)
+            .in('id', policyIds),
+          'family policies',
+        );
+  const byId = new Map(policies.map((p) => [p.id, p]));
+  const today = new Date().toISOString().slice(0, 10);
+  return new Map(
+    ids.map((id) => [
+      id,
+      currentInsurer(
+        links.filter((l) => l.contact_id === id).flatMap((l) => byId.get(l.policy_id) ?? []),
+        today,
+      ),
+    ]),
+  );
+}
+
 async function readGroup(db: Db, agentId: string, person: PersonView): Promise<GroupView> {
+  const mainId = person.group_main_id ?? person.id;
   const [mainRes, membersRes] = await Promise.all([
     person.group_main_id === null
       ? Promise.resolve({ data: null, error: null })
       : db
           .from('contacts')
-          .select('id, name')
+          .select(FAMILY_COLUMNS)
           .eq('agent_id', agentId)
           .eq('id', person.group_main_id)
           .maybeSingle(),
     db
       .from('contacts')
-      .select('id, name')
+      .select(FAMILY_COLUMNS)
       .eq('agent_id', agentId)
-      .eq('group_main_id', person.group_main_id ?? person.id)
+      .eq('group_main_id', mainId)
       .order('name'),
   ]);
-  const members = must(membersRes, 'members').filter((m) => m.id !== person.id);
-  return { main: person.group_main_id === null ? null : (mainRes.data ?? null), members };
+  const main = person.group_main_id === null ? null : (mainRes.data ?? null);
+  const others = must(membersRes, 'members').filter((m) => m.id !== person.id);
+  const policy = await readFamilyPolicies(db, agentId, [
+    ...(main === null ? [] : [main.id]),
+    ...others.map((m) => m.id),
+  ]);
+  const withPolicy = <T extends { id: string }>(m: T) => ({
+    ...m,
+    policy: policy.get(m.id) ?? null,
+  });
+  return { main: main === null ? null : withPolicy(main), members: others.map(withPolicy) };
 }
 
 /** The policies these people are on, newest first, with everyone's role on each. */

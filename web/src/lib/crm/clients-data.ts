@@ -116,6 +116,8 @@ export async function queryClients(
     .from('contacts')
     .select(ROW_COLUMNS)
     .eq('agent_id', agentId)
+    // A relative César does not contact himself lives only in the family of the card.
+    .eq('direct_contact', true)
     .order('last_message_at', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })

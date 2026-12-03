@@ -1,7 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FIELDS, fieldDef, isMore, parseFieldValue, showValue } from './portfolio-fields';
-import { patchPortfolio, policyStatus } from './portfolio-types';
+import { currentInsurer, patchPortfolio, policyStatus } from './portfolio-types';
 
 const def = (entity: 'contact' | 'vehicle' | 'policy', field: string) => {
   const d = fieldDef(entity, field);
@@ -42,16 +42,19 @@ describe('parseFieldValue', () => {
   });
 
   it('takes whole numbers only for counts', () => {
-    expect(parseFieldValue(def('contact', 'children_count'), '2')).toEqual({ ok: true, value: 2 });
-    expect(parseFieldValue(def('contact', 'children_count'), '2.5').ok).toBe(false);
+    expect(parseFieldValue(def('policy', 'payments_count'), '2.5').ok).toBe(false);
     expect(parseFieldValue(def('policy', 'net_premium'), '2.5').ok).toBe(true);
   });
 
   it('lists only columns the database function lets the portal edit', () => {
-    const sql = readFileSync(
-      new URL('../../../supabase/migrations/20261203025423_client_profile.sql', import.meta.url),
-      'utf8',
-    );
+    // The newest migration that defines portfolio_editable.
+    const dir = new URL('../../../supabase/migrations/', import.meta.url);
+    const sql =
+      readdirSync(dir)
+        .sort()
+        .map((f) => readFileSync(new URL(f, dir), 'utf8'))
+        .filter((text) => text.includes('function public.portfolio_editable'))
+        .at(-1) ?? '';
     for (const entity of ['contact', 'vehicle', 'policy'] as const) {
       const list =
         new RegExp(`when '${entity}' then array\\[([^\\]]+)\\]`, 'u').exec(sql)?.[1] ?? '';
@@ -96,10 +99,49 @@ describe('policy status', () => {
   });
 });
 
+describe('family', () => {
+  it('shows the insurer of a current policy, or none', () => {
+    const today = '2026-12-02';
+    expect(
+      currentInsurer([{ insurer: 'GNP', cancelled: false, end_on: '2027-01-01' }], today),
+    ).toBe('GNP');
+    expect(
+      currentInsurer([{ insurer: 'GNP', cancelled: false, end_on: '2026-01-01' }], today),
+    ).toBe(null);
+    expect(currentInsurer([{ insurer: 'GNP', cancelled: true, end_on: '2027-01-01' }], today)).toBe(
+      null,
+    );
+    expect(currentInsurer([], today)).toBe(null);
+  });
+
+  it('takes a whole age', () => {
+    expect(parseFieldValue(def('contact', 'age'), '34')).toEqual({ ok: true, value: 34 });
+    expect(parseFieldValue(def('contact', 'age'), '3.5').ok).toBe(false);
+  });
+
+  it('a relative edited in Familia changes in the group too', () => {
+    const p = {
+      person: { id: 'p1', updated_at: 't0' },
+      group: { main: null, members: [{ id: 'm1', updated_at: 't0', age: 3 }] },
+      vehicles: [],
+      policies: [],
+    };
+    const next = patchPortfolio(p, {
+      entity: 'contact',
+      id: 'm1',
+      field: 'age',
+      value: 4,
+      updatedAt: 't1',
+    });
+    expect(next.group.members).toEqual([{ id: 'm1', updated_at: 't1', age: 4 }]);
+  });
+});
+
 describe('patchPortfolio', () => {
   it('changes one field of one row and its stamp, nothing else', () => {
     const p = {
       person: { id: 'p1', updated_at: 't0', notes: null },
+      group: { main: null, members: [{ id: 'm1', updated_at: 't0', age: 3 }] },
       vehicles: [
         { id: 'v1', updated_at: 't0', plates: 'AAA' },
         { id: 'v2', updated_at: 't0', plates: 'BBB' },

@@ -151,7 +151,11 @@ function DrawerContent(
           data={
             <>
               {saved}
-              <ClientProfile detail={props.detail} />
+              <ClientProfile
+                detail={props.detail}
+                viewAs={props.viewAs}
+                onReload={props.onReload}
+              />
             </>
           }
           quote={

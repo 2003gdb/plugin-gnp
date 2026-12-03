@@ -39,7 +39,7 @@ Grupo (persona principal + integrantes)
 
 | Pestaña | Contenido |
 |---|---|
-| Perfil (abre primero) | Negocio, trabajo, esposa(o), hijos; relación comercial; notas (un texto libre) |
+| Perfil (abre primero) | Relación comercial; notas (un texto libre); negocio y trabajo (con autocompletar); Familia |
 | Cotización | Persona, domicilio, grupo, carros y pólizas; solo las columnas del Excel de César, el resto tras ⋯ |
 | Conversación anterior · Expedientes | Las que ya existen |
 
@@ -55,6 +55,11 @@ Perfil ──────────────┐     Cotización ───�
 - **Editar:** clic en el dato; se guarda solo (también RFC, serie y placas). Cada cambio queda en
   `field_changes`, menos las notas.
 - **Sin avisos** de "para cotizar falta".
+- **Familia** (Perfil): las personas del grupo con parentesco (`relationship`), edad, teléfono, género,
+  ¿maneja?, ¿seguro con otra? y si tienen póliza vigente con César. Un familiar con
+  `direct_contact = false` vive solo en la ficha (no sale en la tabla); "César la contacta" lo vuelve
+  principal. Sugerencias: clientes con mismo teléfono, domicilio o apellido (+ C.P.); un "No" queda en
+  `not_family` y no vuelve a salir. Migración `20261203034954_client_family.sql`.
 - **Migración `20261203025423_client_profile.sql`:** `contacts` gana `business`, `occupation`,
   `spouse_name`, `children_count` y `notes`; se editan con `edit_portfolio_field`.
 

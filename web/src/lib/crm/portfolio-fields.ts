@@ -27,6 +27,13 @@ const yesNo = [
   ['false', 'No'],
 ] as const;
 
+/** A relative's tie to the group's main person. */
+export const RELATIONSHIPS = [
+  ['pareja', 'Esposa(o)'],
+  ['hijo', 'Hijo(a)'],
+  ['otro', 'Otro'],
+] as const;
+
 const contact = (section: string, rows: Row[]) =>
   rows.map(([field, label, kind, max, options]): FieldDef => ({
     entity: 'contact',
@@ -62,9 +69,17 @@ export const FIELDS: readonly FieldDef[] = [
   ...contact('Perfil', [
     ['business', 'Negocio', 'text', 200],
     ['occupation', 'Trabajo', 'text', 200],
-    ['spouse_name', 'Esposa(o)', 'text', 120],
-    ['children_count', 'Hijos', 'number'],
     ['notes', 'Notas', 'text', 5000],
+  ]),
+  // A relative in Perfil → Familia: little is asked, mostly with one click.
+  ...contact('Familia', [
+    ['name', 'Nombre', 'text', 80],
+    ['relationship', 'Parentesco', 'select', undefined, RELATIONSHIPS],
+    ['age', 'Edad', 'number'],
+    ['drives', '¿Maneja?', 'bool', undefined, yesNo],
+    ['other_insurance', '¿Seguro con otra?', 'bool', undefined, yesNo],
+    ['other_insurer', '¿Con cuál?', 'text', 60],
+    ['direct_contact', 'César la contacta', 'bool', undefined, yesNo],
   ]),
   ...contact('Persona', [
     ['first_names', 'Nombre(s)', 'text', 120],
@@ -264,7 +279,7 @@ const LONG = new Set(['policy.observations', 'policy.beneficiary_clause', 'conta
 export const isLong = (def: FieldDef): boolean => LONG.has(`${def.entity}.${def.field}`);
 
 /** Counts: whole numbers only. */
-const INTEGER = new Set(['model_year', 'payments_count', 'children_count']);
+const INTEGER = new Set(['model_year', 'payments_count', 'age']);
 
 type Parsed = { ok: true; value: Json } | { ok: false; error: string };
 

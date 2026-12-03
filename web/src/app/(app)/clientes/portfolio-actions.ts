@@ -3,8 +3,8 @@
 // Edits of people, cars, policies and groups from the client panel. The agent edits their own clients;
 // an admin edits an agent's clients from "ver como" (agentId given). Both go through the database
 // functions of migration 20261202140000, which record who made each change.
-import { currentAdmin, isUuid } from '@/lib/admin/admins';
-import { readAgendaSession } from '@/lib/crm/agenda-session';
+import { isUuid } from '@/lib/admin/admins';
+import { actorFor } from '@/lib/crm/portfolio-actor';
 import { fieldDef, parseFieldValue, type Entity } from '@/lib/crm/portfolio-fields';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
@@ -15,19 +15,6 @@ export type ActionResult = { ok: true; id?: string } | { ok: false; error: strin
 const DENIED: ActionResult = { ok: false, error: 'No tienes permiso para cambiar este cliente.' };
 const FAILED_TEXT = 'No se pudo guardar. Intenta de nuevo.';
 const FAILED: ActionResult = { ok: false, error: FAILED_TEXT };
-
-/** Who acts and for which agent: the signed-in agent, or an admin acting for agentId. */
-async function actorFor(
-  agentId: string | undefined,
-): Promise<{ agent: string; actor: string } | null> {
-  if (agentId === undefined) {
-    const session = await readAgendaSession();
-    return session.ok ? { agent: session.value.agentId, actor: session.value.agentId } : null;
-  }
-  if (!isUuid(agentId)) return null;
-  const admin = await currentAdmin();
-  return admin === null ? null : { agent: agentId, actor: admin.id };
-}
 
 /** A saved field returns the row's new updated_at, so the next edit of that row can follow it. */
 export type EditResult =

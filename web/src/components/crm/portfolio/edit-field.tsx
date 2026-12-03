@@ -14,7 +14,12 @@ const asInput = (value: unknown): string =>
       ? String(value)
       : '';
 
-export function FieldRow(props: { def: FieldDef; value: unknown; target: RowTarget }): JSX.Element {
+export function FieldRow(props: {
+  def: FieldDef;
+  value: unknown;
+  target: RowTarget;
+  suggestions?: readonly string[];
+}): JSX.Element {
   const { def, value, target } = props;
   const editing = useContactEditing();
   const commit = (raw: string) => editing.saveRow(target, def.field, raw);
@@ -50,6 +55,7 @@ export function FieldRow(props: { def: FieldDef; value: unknown; target: RowTarg
       multiline={isLong(def)}
       disabled={editing.blocked}
       commit={commit}
+      {...(props.suggestions === undefined ? {} : { suggestions: props.suggestions })}
     />
   );
 }

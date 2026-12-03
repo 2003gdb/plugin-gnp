@@ -7,11 +7,29 @@ export type VehicleView = Tables['vehicles']['Row'];
 export type PolicyView = Tables['policies']['Row'] & {
   people: { contact_id: string; role: string; name: string }[];
 };
+/** A person of the group as Perfil → Familia shows and edits them. */
+export type FamilyMember = Pick<
+  PersonView,
+  | 'id'
+  | 'name'
+  | 'updated_at'
+  | 'relationship'
+  | 'age'
+  | 'gender'
+  | 'phone'
+  | 'drives'
+  | 'other_insurance'
+  | 'other_insurer'
+  | 'direct_contact'
+> & {
+  /** Insurer of a current policy they are on, or null when they have none with César. */
+  readonly policy: string | null;
+};
 export interface GroupView {
   /** The group's main person (null when this person is the main one or has no group). */
-  readonly main: { id: string; name: string } | null;
+  readonly main: FamilyMember | null;
   /** Everyone else in the group. */
-  readonly members: { id: string; name: string }[];
+  readonly members: FamilyMember[];
 }
 export interface ChangeView {
   readonly entity: string;
@@ -51,10 +69,23 @@ export function policyStatus(
   return p.end_on >= today ? 'vigente' : 'vencida';
 }
 
+/** Insurer of the first current policy (not cancelled, not ended), or null. */
+export function currentInsurer(
+  policies: Pick<PolicyView, 'insurer' | 'cancelled' | 'end_on'>[],
+  today: string,
+): string | null {
+  return policies.find((p) => policyStatus(p, today) === 'vigente')?.insurer ?? null;
+}
+
 /** The portfolio with one saved field: the new value and the row's new updated_at. */
 type Rows = { id: string }[];
 export function patchPortfolio<
-  P extends { person: { id: string }; vehicles: Rows; policies: Rows } = Portfolio,
+  P extends {
+    person: { id: string };
+    group: { main: { id: string } | null; members: Rows };
+    vehicles: Rows;
+    policies: Rows;
+  } = Portfolio,
 >(
   p: P,
   change: {
@@ -69,7 +100,15 @@ export function patchPortfolio<
     row.id === change.id
       ? { ...row, [change.field]: change.value, updated_at: change.updatedAt }
       : row;
-  if (change.entity === 'contact') return { ...p, person: set(p.person) };
+  if (change.entity === 'contact')
+    return {
+      ...p,
+      person: set(p.person),
+      group: {
+        main: p.group.main === null ? null : set(p.group.main),
+        members: p.group.members.map(set),
+      },
+    };
   if (change.entity === 'vehicle') return { ...p, vehicles: p.vehicles.map(set) };
   return { ...p, policies: p.policies.map(set) };
 }
