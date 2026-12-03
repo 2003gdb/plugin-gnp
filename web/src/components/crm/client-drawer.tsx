@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { Tab } from '@/lib/crm/list-query';
 import { Avatar } from './avatar';
 import { DetailsSkeleton } from './client-details';
 import { ClientProfile } from './client-profile';
 import { ContactEditing } from './contact-editing';
+import { ClientHistory } from './client-history';
 import { ClientFinances } from './finance/client-finances';
 import { ContactPanels } from './contact-panels';
 import { activateDrawer } from './drawer-focus';
@@ -72,7 +73,13 @@ export function ClientDrawer(props: Props): JSX.Element {
       className="panel-in fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none border-0 bg-white p-0 shadow-[-12px_0_40px_rgba(0,0,0,0.08)] backdrop:bg-neutral-900/15 sm:inset-y-2 sm:right-2 sm:h-[calc(100dvh-1rem)] sm:w-[min(720px,calc(100vw-2rem))] sm:rounded-xl sm:border sm:border-neutral-200/80"
     >
       <div className="flex h-full flex-col">
-        <Header summary={props.summary} onClose={props.onClose} />
+        <Header summary={props.summary} onClose={props.onClose}>
+          <ClientHistory
+            changes={props.detail?.portfolio?.changes ?? []}
+            loading={props.detail === undefined && props.error === undefined}
+            error={props.error !== undefined}
+          />
+        </Header>
         <DrawerTabs tab={tab} onPick={pick} />
         <div
           id="contact-panel"
@@ -125,9 +132,7 @@ function DrawerTabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }): 
     </div>
   );
 }
-function DrawerContent(
-  props: Props & { detail: ClientDetail; tab: Tab },
-): JSX.Element {
+function DrawerContent(props: Props & { detail: ClientDetail; tab: Tab }): JSX.Element {
   const saved = (
     <div className="mb-3 h-4">
       <SaveIndicator />
@@ -178,7 +183,11 @@ function DrawerContent(
     </SaveStatusProvider>
   );
 }
-function Header({ summary, onClose }: Pick<Props, 'summary' | 'onClose'>): JSX.Element {
+function Header({
+  summary,
+  onClose,
+  children,
+}: Pick<Props, 'summary' | 'onClose'> & { children: ReactNode }): JSX.Element {
   return (
     <header className="flex items-start gap-3 px-5 pt-5 pb-3">
       <Avatar name={summary.name} fallback={summary.wa_id ?? ''} size="lg" />
@@ -190,10 +199,11 @@ function Header({ summary, onClose }: Pick<Props, 'summary' | 'onClose'>): JSX.E
           {formatPhone(summary.wa_id)} · Agenda comercial
         </p>
       </div>
+      {children}
       <button
         type="button"
         aria-label="Cerrar ficha"
-        className="press h-8 w-8 shrink-0 rounded-lg hover:bg-neutral-100"
+        className="press h-10 w-10 shrink-0 rounded-lg hover:bg-neutral-100"
         onClick={onClose}
       >
         ✕

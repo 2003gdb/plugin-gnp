@@ -4,7 +4,7 @@
 // saves by itself; fields the Excel does not have wait behind ⋯.
 import { useState } from 'react';
 import type { JSX, ReactNode } from 'react';
-import { FIELDS, fieldDef, isMore, type Entity } from '@/lib/crm/portfolio-fields';
+import { FIELDS, isMore, type Entity } from '@/lib/crm/portfolio-fields';
 import {
   orText,
   policyStatus,
@@ -15,7 +15,6 @@ import {
 import {
   CarIcon,
   ChevronIcon,
-  ClockIcon,
   GroupIcon,
   HomeIcon,
   IconButton,
@@ -180,38 +179,6 @@ function PolicySection(props: { policy: PolicyView; carName: string | undefined 
   );
 }
 
-const ENTITIES: readonly Entity[] = ['contact', 'vehicle', 'policy'];
-
-function changeLabel(entity: string, field: string): string {
-  const e = ENTITIES.find((x) => x === entity);
-  return (e === undefined ? undefined : fieldDef(e, field)?.label) ?? field;
-}
-
-function ChangeHistory({ changes }: { changes: Portfolio['changes'] }): JSX.Element {
-  const text = (v: unknown): string =>
-    v === null || v === undefined ? '—' : typeof v === 'string' ? v : JSON.stringify(v);
-  return (
-    <Section icon={<ClockIcon />} title="Historial" meta={String(changes.length)}>
-      {changes.length === 0 ? (
-        <p className="text-sm text-neutral-500">—</p>
-      ) : (
-        <ul className="text-xs">
-          {changes.map((c, i) => (
-            <li key={`${c.entity_id}-${c.field}-${String(i)}`} className="py-1">
-              <span className="text-neutral-500">
-                {new Date(c.changed_at).toLocaleString('es-MX')}
-              </span>{' '}
-              {c.field === '(alta)'
-                ? 'alta'
-                : `${changeLabel(c.entity, c.field)}: ${text(c.old_value)} → ${text(c.new_value)}`}
-            </li>
-          ))}
-        </ul>
-      )}
-    </Section>
-  );
-}
-
 function GroupSection(props: {
   portfolio: Portfolio;
   agentId?: string | undefined;
@@ -236,7 +203,7 @@ export function PortfolioDetails(props: {
   agentId?: string | undefined;
   onDone: () => void;
 }): JSX.Element {
-  const { person, vehicles, policies, changes } = props.portfolio;
+  const { person, vehicles, policies } = props.portfolio;
   const common = { agentId: props.agentId, onDone: props.onDone };
   const carName = new Map(
     vehicles.map((v) => [
@@ -282,7 +249,6 @@ export function PortfolioDetails(props: {
         />
       ))}
       <AddForms portfolio={props.portfolio} {...common} />
-      <ChangeHistory changes={changes} />
     </div>
   );
 }
