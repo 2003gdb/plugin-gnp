@@ -6,6 +6,7 @@ import { notFound, redirect } from 'next/navigation';
 import { getCurrentAgent } from '@/lib/auth';
 import { readAgendaSession } from '@/lib/crm/agenda-session';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { portalRequiresMfa } from '@/platform/config/portal-mfa';
 import { serverConfig } from '@/platform/config/server';
 import { logger } from '@/platform/logger';
 
@@ -39,7 +40,7 @@ async function namedAdminIds(): Promise<string[]> {
   return data.map((r) => r.user_id);
 }
 
-/** The signed-in account (with MFA) and its admin role, or null. */
+/** The verified signed-in account and its admin role, or null. */
 export async function currentAdmin(): Promise<{ id: string; role: AdminRole } | null> {
   const access = await readAgendaSession();
   const id = access.ok ? access.value.agentId : null;
@@ -48,12 +49,12 @@ export async function currentAdmin(): Promise<{ id: string; role: AdminRole } | 
 }
 
 /**
- * The admin, for an admin page. An admin signed in without the second factor is sent to verify it (the
- * admin pages need MFA); anyone else gets a plain 404, so the routes are not revealed.
+ * The admin, for an admin page. When MFA is required, an admin signed in without it is sent to verify it; anyone else gets a plain 404, so the routes are not revealed.
  */
 export async function requireAdmin(): Promise<{ id: string; role: AdminRole }> {
   const admin = await currentAdmin();
   if (admin !== null) return admin;
+  if (!portalRequiresMfa()) notFound();
   const agent = await getCurrentAgent();
   if (
     agent !== null &&

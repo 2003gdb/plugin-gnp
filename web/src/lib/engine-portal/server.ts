@@ -1,5 +1,6 @@
 import 'server-only';
 import type { AppRole } from '@insurance-agent-platform/contracts';
+import { portalRequiresMfa } from '@/platform/config/portal-mfa';
 import { createClient } from '@/lib/supabase/server';
 import { publicConfig } from '@/platform/config/public';
 import { enginePortalConfig } from '@/platform/config/engine-portal';
@@ -20,7 +21,8 @@ export async function enginePortalSession(): Promise<PortalResult<PortalSession>
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
   if (error !== null || data === null) return { ok: false, error: 'session' };
-  const identity = portalIdentity(data.claims);
+  const requireMfa = portalRequiresMfa();
+  const identity = portalIdentity(data.claims, requireMfa);
   if (!identity.ok) return identity;
   const session = await supabase.auth.getSession();
   if (session.error !== null || session.data.session === null)
@@ -33,6 +35,7 @@ export async function enginePortalSession(): Promise<PortalResult<PortalSession>
       ...identity.value,
       actionsConfigured: backend.backendUrl !== undefined,
       client: portalClient({
+        requireMfa,
         supabaseUrl: config.supabaseUrl,
         publishableKey: config.supabasePublishableKey,
         accessToken: session.data.session.access_token,

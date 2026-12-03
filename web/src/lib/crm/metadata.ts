@@ -22,13 +22,13 @@ export interface MetadataWrite {
 export type MetadataStored =
   { status: 'saved'; updatedAt: string } | { status: 'missing' | 'conflict' | 'unavailable' };
 export interface MetadataPorts {
-  /** Verified MFA identity and directory owner, never browser claims. */
+  /** Verified identity and directory owner, never browser claims. */
   readonly identity: () => Promise<MetadataIdentity | null>;
   readonly compareAndSave: (write: MetadataWrite) => Promise<MetadataStored>;
 }
 const ERRORS = {
   invalid: 'Dato de agenda no válido. Los datos del expediente se corrigen en su caso.',
-  session: 'Verifica tu sesión y el segundo factor para guardar.',
+  session: 'Verifica tu sesión para guardar.',
   forbidden: 'Tu cuenta no puede modificar esta agenda.',
   missing: 'No encontramos este contacto.',
   conflict: 'El contacto cambió. Recarga su ficha y revisa tu cambio antes de guardarlo.',

@@ -63,8 +63,8 @@ function AgendaUnavailable({ issue }: { issue: PortalIssue }): JSX.Element {
           </Link>
         ) : null}
         <p className="text-sm text-neutral-500">
-          La agenda anterior requiere propietario y segundo factor. Los permisos de los expedientes
-          se comprueban por separado.
+          Solo el propietario puede acceder a esta agenda. Los permisos de los expedientes se
+          comprueban por separado.
         </p>
       </section>
     </div>

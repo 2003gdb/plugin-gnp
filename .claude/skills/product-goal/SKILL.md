@@ -32,6 +32,7 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 ### Onboarding
 - (2026-11-09) "un sitio súper minimalista con la menor cantidad de texto posible" that captures the agent's flow "con la menor cantidad de clics posible, siguiendo las mejores prácticas de la industria".
 - (2026-11-09) The agent creates their account and connects their WhatsApp Business inside the portal.
+- (2026-12-02) Temporarily pause the second-factor requirement for the portal: “desactives de moemnto el 2FA”.
 - (2026-11-09) Login: ideally Google or a code by email; "por hoy" email and password.
 - (2026-11-09) No third party portals for the agent: "ningún portal de 360 Dialog". Steps on Meta's side should stay inside our app where possible ("si se puede en nuestra app mejor, que no entre a business.facebook.com").
 - (2026-11-11) Sharing old chats when connecting (Meta's "Share all chats / Don't share chats"): "Agent decides". The portal explains both and recommends neither.
