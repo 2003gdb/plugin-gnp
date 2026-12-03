@@ -2,9 +2,8 @@
 
 // Above the clients table: tabs by client type, the insurer filter and a search that updates
 // as you type.
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { FilterLink, useFilterNavigation } from './filter-navigation';
+import { useEffect, useRef, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { ATTENTION_QUERY, listHref } from '@/lib/crm/list-query';
 import type { ListQuery } from '@/lib/crm/list-query';
@@ -43,7 +42,7 @@ export function TypeTabs({
   const attention = query.attention !== null;
   return (
     <nav aria-label="Relación comercial" className="flex gap-5 overflow-x-auto">
-      <Link
+      <FilterLink
         href={listHref(ATTENTION_QUERY, { path })}
         aria-current={attention ? 'page' : undefined}
         className={tabClass(attention)}
@@ -54,18 +53,18 @@ export function TypeTabs({
             {waiting}
           </span>
         ) : null}
-      </Link>
+      </FilterLink>
       {TABS.map((t) => {
         const active = !attention && query.type === t.value;
         return (
-          <Link
+          <FilterLink
             key={t.label}
             href={listHref({ ...query, type: t.value, attention: null }, { path })}
             aria-current={active ? 'page' : undefined}
             className={tabClass(active)}
           >
             {t.label}
-          </Link>
+          </FilterLink>
         );
       })}
     </nav>
@@ -97,13 +96,13 @@ export function FilterBar({
 
 function Chip({ href, children }: { href: string; children: ReactNode }): JSX.Element {
   return (
-    <Link
+    <FilterLink
       href={href}
       className="press flex shrink-0 items-center gap-1 rounded-md bg-neutral-100 px-2 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-200/70"
     >
       {children}
       <span aria-label="Quitar filtro">✕</span>
-    </Link>
+    </FilterLink>
   );
 }
 
@@ -119,14 +118,14 @@ function MenuItem({
   children: ReactNode;
 }): JSX.Element {
   return (
-    <Link
+    <FilterLink
       href={href}
       onClick={onPick}
       className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] text-neutral-700 hover:bg-neutral-100"
     >
       {children}
       {active ? <span aria-hidden>✓</span> : null}
-    </Link>
+    </FilterLink>
   );
 }
 
@@ -183,28 +182,23 @@ function FiltersMenu({
 }
 
 function Search({ query, path }: { query: ListQuery; path: string | undefined }): JSX.Element {
-  const router = useRouter();
+  const { visit } = useFilterNavigation();
   const [value, setValue] = useState(query.q);
-  // In a transition the current list stays on screen until the new one is ready: no flash.
-  const [searching, startSearch] = useTransition();
-  const latest = useRef(query);
+  const [previous, setPrevious] = useState(query.q);
+  if (previous !== query.q) {
+    setPrevious(query.q);
+    setValue(query.q);
+  }
   useEffect(() => {
-    latest.current = query;
-  });
-
-  useEffect(() => {
-    if (value.trim() === latest.current.q) return;
+    const normalized = value.trim().slice(0, 80);
+    if (normalized === query.q) return;
     const timer = setTimeout(() => {
-      startSearch(() => {
-        router.replace(listHref({ ...latest.current, q: value.trim() }, { path }), {
-          scroll: false,
-        });
-      });
+      visit(listHref({ ...query, q: normalized }, { path }), true);
     }, SEARCH_DELAY);
     return () => {
       clearTimeout(timer);
     };
-  }, [value, router, path]);
+  }, [value, query, path, visit]);
 
   return (
     <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-2 py-1.5 text-neutral-400 focus-within:text-neutral-600">
@@ -230,13 +224,6 @@ function Search({ query, path }: { query: ListQuery; path: string | undefined })
         }}
         className="min-w-0 flex-1 bg-transparent text-[13px] text-neutral-900 outline-none placeholder:text-neutral-400"
       />
-      {searching ? (
-        <span
-          role="status"
-          aria-label="Buscando"
-          className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-neutral-300 border-t-neutral-600"
-        />
-      ) : null}
     </label>
   );
 }

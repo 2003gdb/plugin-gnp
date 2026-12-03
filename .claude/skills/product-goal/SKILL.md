@@ -59,6 +59,7 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - (2026-11-09) "construir la app y despues conectar el numero y poder probar todo antes de tenerla corriendo en whatsapp".
 
 ### Web portal (CRM)
+- (2026-12-03) Switching between client filters should feel immediate: “the experience of clicking around on the app, it's almost immediate”.
 - (2026-11-09) "Dentro de la plataforma debe haber un CRM. Poco a poco vamos a ir añadiendo cosas."
 - (2026-11-05) "a portal web portal ... very simple where he logs in and it works as a crm".
 - (2026-11-05) "it should be a web app, not matter window or mac".

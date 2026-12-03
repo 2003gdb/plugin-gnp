@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import { FilterLink } from './filter-navigation';
 import type { JSX } from 'react';
 import { REASON_LABEL, REASONS, type Reason } from '@/lib/crm/attention-reasons';
 import { ATTENTION_QUERY, listHref, type AttentionFilter } from '@/lib/crm/list-query';
@@ -20,7 +20,7 @@ export function AttentionFilters({
   return (
     <nav aria-label="Por atender" className="flex gap-1.5 border-b border-neutral-200/80 px-5 py-2">
       {items.map(([value, label, count]) => (
-        <Link
+        <FilterLink
           key={value}
           href={listHref({ ...ATTENTION_QUERY, attention: value }, { path })}
           aria-current={active === value ? 'page' : undefined}
@@ -32,7 +32,7 @@ export function AttentionFilters({
         >
           {label}
           <span className="tabular-nums opacity-70">{count}</span>
-        </Link>
+        </FilterLink>
       ))}
     </nav>
   );

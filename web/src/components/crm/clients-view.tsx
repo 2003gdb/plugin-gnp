@@ -5,9 +5,10 @@ import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { AttentionInfo } from '@/lib/crm/attention-reasons';
 import { financeToday } from '@/lib/crm/finance';
 import { rowPolicy, stageFromPolicies } from '@/lib/crm/portfolio-types';
-import { listPaths } from '@/lib/crm/list-query';
+import { listPaths, listHref, type ListQuery } from '@/lib/crm/list-query';
 import { AttentionTable } from './attention-table';
-import { createClientCache, createDetailLoader, loadPage } from './client-cache';
+import type { FilterCache } from './filter-cache';
+import { createClientCache, createDetailLoader } from './client-cache';
 import { ClientDrawer } from './client-drawer';
 import type { Tab } from './client-drawer';
 import { ClientsTable } from './clients-table';
@@ -17,6 +18,10 @@ interface Props {
   initialRows: ClientRow[];
   initialMore: boolean;
   initialOpen: ClientDetail | null;
+  initialId: string | null;
+  query: ListQuery;
+  cache: FilterCache;
+  onListChange: () => void;
   initialTab: Tab;
   emptyText: string;
   /** The agent an admin is looking at ("ver como"); absent on the agent's own list. */
@@ -64,6 +69,10 @@ function useContactDetails(props: Props) {
   function prefetch(id: string): void {
     void cache.load(id).catch(() => undefined);
   }
+  const { initialId, initialOpen } = props;
+  useEffect(() => {
+    if (initialId !== null && initialOpen === null) show(initialId);
+  }, [initialId, initialOpen, show]);
   return { detail, error, revision, show, change, reload, prefetch };
 }
 function usePanelNavigation(initial: string | null, show: (id: string | null) => void) {
@@ -86,19 +95,20 @@ function usePanelNavigation(initial: string | null, show: (id: string | null) =>
   }, [select]);
   function open(next: string): void {
     if (next === id) return;
-    window.history.pushState(window.history.state, '', urlWithClient(next));
+    window.history.pushState(null, '', urlWithClient(next));
     select(next);
   }
   function close(): void {
-    window.history.pushState(window.history.state, '', urlWithClient(null));
+    window.history.pushState(null, '', urlWithClient(null));
     select(null);
   }
   return { id, open, close };
 }
 function useClientRows(props: Props) {
-  const { api } = listPaths(props.viewAs);
+  const { cache, query } = props;
   const [rows, setRows] = useState(props.initialRows);
   const [more, setMore] = useState(props.initialMore);
+  const [offset, setOffset] = useState(props.initialRows.length);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
@@ -110,12 +120,14 @@ function useClientRows(props: Props) {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
         setLoading(true);
-        loadPage(new URL(window.location.href).searchParams, rows.length, api)
+        cache
+          .load(query, offset)
           .then((page) => {
-            setRows((current) => [
-              ...current,
-              ...page.rows.filter((row) => !current.some((item) => item.id === row.id)),
-            ]);
+            setRows((current) => {
+              const seen = new Set(current.map((row) => row.id));
+              return [...current, ...page.rows.filter((row) => !seen.has(row.id))];
+            });
+            setOffset(offset + page.rows.length);
             setMore(page.more);
           })
           .catch(() => {
@@ -131,8 +143,9 @@ function useClientRows(props: Props) {
     return () => {
       observer.disconnect();
     };
-  }, [more, loading, error, rows.length, sentinel, api]);
+  }, [more, loading, error, offset, sentinel, cache, query]);
   function replace(detail: ClientDetail): void {
+    props.onListChange();
     const updated = toRow(detail);
     setRows((current) => current.map((row) => (row.id === updated.id ? updated : row)));
   }
@@ -150,7 +163,7 @@ function useClientRows(props: Props) {
 
 export function ClientsView(props: Props): JSX.Element {
   const details = useContactDetails(props);
-  const panel = usePanelNavigation(props.initialOpen?.id ?? null, details.show);
+  const panel = usePanelNavigation(props.initialId, details.show);
   const { sentinel, ...list } = useClientRows(props);
   const { path } = listPaths(props.viewAs);
   function change(patch: Partial<ClientDetail>): void {
@@ -167,7 +180,7 @@ export function ClientsView(props: Props): JSX.Element {
           {props.attention === undefined ? (
             <ClientsTable
               clients={list.rows}
-              hrefFor={(id) => `${path}?cliente=${encodeURIComponent(id)}`}
+              hrefFor={(id) => listHref(props.query, { path, cliente: id })}
               openId={panel.id}
               onOpen={panel.open}
               onPrefetch={details.prefetch}
@@ -176,7 +189,7 @@ export function ClientsView(props: Props): JSX.Element {
             <AttentionTable
               clients={list.rows}
               info={props.attention}
-              hrefFor={(id) => `${path}?atender=todas&cliente=${encodeURIComponent(id)}`}
+              hrefFor={(id) => listHref(props.query, { path, cliente: id })}
               openId={panel.id}
               onOpen={panel.open}
             />
@@ -191,7 +204,7 @@ export function ClientsView(props: Props): JSX.Element {
 }
 /** The panel tab a client opens on: the URL's for the first one, WhatsApp on "Por atender". */
 function openingTab(props: Props, id: string | null): Tab {
-  if (props.initialOpen !== null && props.initialOpen.id === id) return props.initialTab;
+  if (props.initialId !== null && props.initialId === id) return props.initialTab;
   return props.attention === undefined ? 'datos' : 'whatsapp';
 }
 function SelectedClient({
@@ -224,6 +237,7 @@ function SelectedClient({
           onClose={panel.close}
           onChange={onChange}
           onReload={() => {
+            props.onListChange();
             if (panel.id !== null) details.reload(panel.id, list.replace);
           }}
         />
@@ -256,7 +270,9 @@ function PaginationStatus({
 }
 function toRow(detail: ClientDetail): ClientRow {
   const quotes = detail.portfolio?.quotes ?? [];
-  const quote = quotes.find(({ status }) => status === 'cotizando' || status === 'cotizada');
+  const openStatus = quotes
+    .map(({ status }) => status)
+    .find((status) => status === 'cotizando' || status === 'cotizada');
   const policies =
     detail.portfolio?.policies.filter((policy) =>
       policy.people.some(
@@ -267,11 +283,11 @@ function toRow(detail: ClientDetail): ClientRow {
   return {
     id: detail.id,
     name: detail.name,
+    insurers: detail.portfolio?.person.insurers ?? [],
     wa_id: detail.wa_id,
     client_type:
       detail.portfolio === null ? detail.client_type : stageFromPolicies(policies, today),
-    quoteStatus:
-      quote?.status === 'cotizando' || quote?.status === 'cotizada' ? quote.status : null,
+    quoteStatus: openStatus ?? null,
     policy: rowPolicy(policies, today),
   };
 }

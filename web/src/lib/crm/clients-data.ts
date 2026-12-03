@@ -17,7 +17,8 @@ import type { Database } from '@/types/database';
 import { searchPattern } from './list-query';
 import { loadPortfolio } from './portfolio-data';
 import type { Portfolio, RowPolicy } from './portfolio-types';
-import { withPolicies } from './row-policies';
+import { rowPolicy } from './portfolio-types';
+import { financeToday } from './finance';
 import type { ListQuery } from './list-query';
 
 export const PAGE_SIZE = 50;
@@ -27,6 +28,7 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 export type OpenQuoteStatus = 'cotizando' | 'cotizada';
 
 export type ClientRow = Pick<Contact, 'id' | 'name' | 'wa_id' | 'client_type'> & {
+  insurers: string[];
   /** Status of the client's newest open quote. */
   quoteStatus: OpenQuoteStatus | null;
   /** The newest current policy, for the "Póliza" column; null when there is none. */
@@ -75,7 +77,10 @@ export async function contactLinks(
   return { ids: [...new Set([...byHand, ...byPhone])], message: null, mfa: false };
 }
 
-const ROW_COLUMNS = 'id, name, wa_id, client_type';
+const ROW_COLUMNS = `id, name, wa_id, client_type, insurers,
+  policy_people!policy_people_agent_id_contact_id_fkey(
+    policies!policy_people_agent_id_policy_id_fkey(insurer, cancelled, start_on, end_on, policy_number, payment_frequency, cancel_ot, cancel_date)
+  ), quotes!quotes_agent_id_contact_id_fkey(status)`;
 const DETAIL_COLUMNS = 'id, updated_at, name, wa_id, client_type, lines';
 
 type Db = SupabaseClient<Database>;
@@ -103,6 +108,11 @@ export async function queryClients(
     .eq('agent_id', agentId)
     // A relative César does not contact himself lives only in the family of the card.
     .eq('direct_contact', true)
+    .eq('policy_people.role', 'contratante')
+    .in('quotes.status', ['cotizando', 'cotizada'])
+    .order('created_at', { referencedTable: 'quotes', ascending: false })
+    .order('id', { referencedTable: 'quotes', ascending: false })
+    .limit(1, { referencedTable: 'quotes' })
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .range(offset, offset + PAGE_SIZE);
@@ -127,38 +137,21 @@ export async function queryClients(
     logger.error('clients_list_failed', { error });
     throw new Error('No se pudieron cargar los clientes.');
   }
-  const rows = data.slice(0, PAGE_SIZE);
-  const [policies, quotes] = await Promise.all([
-    withPolicies(db, agentId, rows),
-    latestQuoteStatuses(
-      db,
-      agentId,
-      rows.map((row) => row.id),
-    ),
-  ]);
+  const today = financeToday();
   return {
-    rows: policies.map((row) => ({ ...row, quoteStatus: quotes.get(row.id) ?? null })),
+    rows: data.slice(0, PAGE_SIZE).map(({ policy_people, quotes, ...contact }) => {
+      const status = quotes[0]?.status;
+      return {
+        ...contact,
+        quoteStatus: status === 'cotizando' || status === 'cotizada' ? status : null,
+        policy: rowPolicy(
+          policy_people.map(({ policies }) => policies),
+          today,
+        ),
+      };
+    }),
     more: data.length > PAGE_SIZE,
   };
-}
-
-async function latestQuoteStatuses(
-  db: Db,
-  agentId: string,
-  ids: string[],
-): Promise<Map<string, OpenQuoteStatus>> {
-  const result = new Map<string, OpenQuoteStatus>();
-  if (ids.length === 0) return result;
-  const { data, error } = await db.rpc('latest_open_quotes', { p_agent: agentId, p_contacts: ids });
-  if (error !== null) {
-    logger.error('client_quotes_failed', { error });
-    throw new Error('No se pudieron cargar las cotizaciones.');
-  }
-  for (const quote of data) {
-    if (quote.status === 'cotizando' || quote.status === 'cotizada')
-      result.set(quote.contact_id, quote.status);
-  }
-  return result;
 }
 
 /**

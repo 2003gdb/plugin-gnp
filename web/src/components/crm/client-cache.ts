@@ -4,6 +4,8 @@
 // uses its result. One request per client at a time; edits patch the cached copy.
 import { z } from 'zod';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
+import type { FilterPage } from './filter-cache';
+import { REASONS } from '@/lib/crm/attention-reasons';
 import type { Portfolio } from '@/lib/crm/portfolio-types';
 
 const Detail = z.object({
@@ -19,6 +21,7 @@ const Detail = z.object({
 }) satisfies z.ZodType<ClientDetail>;
 
 const Row = z.object({
+  insurers: z.array(z.string()),
   id: z.string(),
   name: z.string(),
   wa_id: z.string().nullable(),
@@ -36,7 +39,34 @@ const Row = z.object({
     .nullable(),
 }) satisfies z.ZodType<ClientRow>;
 
-const Page = z.object({ rows: z.array(Row), more: z.boolean() });
+const Counts = z.record(z.enum(REASONS), z.number());
+const Metadata = z.object({ counts: Counts, insurers: z.array(z.string()) });
+export async function loadListMetadata(api: string): Promise<z.infer<typeof Metadata>> {
+  const response = await fetch(api + '?metadatos=1', { cache: 'no-store' });
+  if (!response.ok) throw new Error('No se pudieron actualizar los filtros.');
+  return Metadata.parse(await response.json());
+}
+
+const Page = z.object({
+  rows: z.array(Row),
+  more: z.boolean(),
+  attention: z
+    .object({
+      counts: Counts,
+      byReason: z
+        .partialRecord(
+          z.enum(REASONS),
+          z.array(z.object({ id: z.string(), since: z.string().nullable() })),
+        )
+        .optional(),
+      addedProspects: z.boolean().optional(),
+      info: z.record(
+        z.string(),
+        z.object({ reason: z.enum(REASONS), since: z.string().nullable() }),
+      ),
+    })
+    .optional(),
+});
 
 export interface ClientCache {
   readonly scope: string;
@@ -123,7 +153,7 @@ export async function loadPage(
   params: URLSearchParams,
   offset: number,
   api = '/api/clientes',
-): Promise<{ rows: ClientRow[]; more: boolean }> {
+): Promise<FilterPage> {
   const query = new URLSearchParams(params);
   query.delete('cliente');
   query.delete('tab');
@@ -131,6 +161,7 @@ export async function loadPage(
   const res = await fetch(`${api}?${query.toString()}`, { cache: 'no-store' });
   const json: unknown = await res.json().catch(() => ({}));
   const parsed = Page.safeParse(json);
-  if (!res.ok || !parsed.success) throw new Error('No se pudieron cargar más contactos.');
+  if (!res.ok || !parsed.success || (query.has('atender') && parsed.data.attention === undefined))
+    throw new Error('No se pudieron cargar los contactos.');
   return parsed.data;
 }

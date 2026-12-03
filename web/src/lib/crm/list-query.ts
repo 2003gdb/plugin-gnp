@@ -36,10 +36,6 @@ export function parseListQuery(params: Record<string, string | string[] | undefi
 export const isFiltered = (query: ListQuery): boolean =>
   query.type !== null || query.insurer !== null || query.q !== '';
 
-/** One string per list state: a change starts a fresh list. */
-export const listKey = (query: ListQuery): string =>
-  [query.type ?? '', query.insurer ?? '', query.q, query.attention ?? ''].join('|');
-
 /** The list page (/clientes, or an admin's "ver como") with this list state, plus the open client. */
 export function listHref(
   query: ListQuery,

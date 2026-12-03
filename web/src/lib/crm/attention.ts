@@ -17,11 +17,14 @@ import type { AttentionFilter } from './list-query';
 
 type Db = SupabaseClient<Database>;
 type Contact = Omit<ClientRow, 'policy' | 'quoteStatus'>;
-const ROW_COLUMNS = 'id, name, wa_id, client_type';
+const ROW_COLUMNS = 'id, name, wa_id, client_type, insurers';
 
 export interface Attention {
   /** How many conversations wait for each reason, for the tab and its filters. */
   readonly counts: Readonly<Record<Reason, number>>;
+  /** One client may have conversations in several queues, at different positions. */
+  readonly byReason?: Partial<Record<Reason, { id: string; since: string | null }[]>> | undefined;
+  readonly addedProspects?: boolean | undefined;
   /** Only on the "Por atender" tab: the clients, longest waiting first, and why each one is there. */
   readonly rows: ClientRow[];
   readonly info: Readonly<Record<string, AttentionInfo>>;
@@ -83,7 +86,7 @@ async function clientsByPhone(
 }
 
 /** New people who wrote to the bot become prospects, with their WhatsApp number and no name yet. */
-async function addProspects(db: Db, agentId: string, phones: string[]): Promise<void> {
+async function addProspects(db: Db, agentId: string, phones: string[]): Promise<boolean> {
   const { error } = await db.from('contacts').upsert(
     phones.map((wa_id) => ({
       agent_id: agentId,
@@ -95,13 +98,14 @@ async function addProspects(db: Db, agentId: string, phones: string[]): Promise<
   );
   if (error !== null) logger.error('attention_prospects_failed', { code: error.code });
   else logger.info('attention_prospects_added', { agentId, count: phones.length });
+  return error === null;
 }
 
 async function rowsFor(
   db: Db,
   agentId: string,
   shown: Waiting[],
-): Promise<Pick<Attention, 'rows' | 'info'>> {
+): Promise<Omit<Attention, 'counts'>> {
   const keys = [...new Set(shown.flatMap((w) => phoneKey(w.row.customer_whatsapp) ?? []))];
   let clients = await clientsByPhone(db, agentId, keys);
   const missing = shown.flatMap((w) => {
@@ -110,19 +114,28 @@ async function rowsFor(
       ? []
       : [(w.row.customer_whatsapp ?? '').replace(/\D/gu, '')];
   });
+  let addedProspects = false;
   if (missing.length > 0) {
-    await addProspects(db, agentId, [...new Set(missing)]);
+    addedProspects = await addProspects(db, agentId, [...new Set(missing)]);
     clients = await clientsByPhone(db, agentId, keys);
   }
   const rows: ClientRow[] = [];
   const info: Record<string, AttentionInfo> = {};
+  const byReason: NonNullable<Attention['byReason']> = {};
+  const seen = new Set<string>();
   for (const w of shown) {
     const client = clients.get(phoneKey(w.row.customer_whatsapp) ?? '');
-    if (client === undefined || client.id in info) continue;
+    if (client === undefined) continue;
+    const key = w.reason + client.id;
+    if (!seen.has(key)) {
+      (byReason[w.reason] ??= []).push({ id: client.id, since: w.row.last_customer_message_at });
+      seen.add(key);
+    }
+    if (client.id in info) continue;
     rows.push({ ...client, policy: null, quoteStatus: null });
     info[client.id] = { reason: w.reason, since: w.row.last_customer_message_at };
   }
-  return { rows, info };
+  return { rows, info, byReason, addedProspects };
 }
 
 /**
