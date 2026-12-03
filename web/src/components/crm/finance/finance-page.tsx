@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import type { JSX } from 'react';
+import { MonthFilter } from './month-filter';
 import { financeData } from '@/lib/crm/finance-data';
 import { financeClientLinks } from '@/lib/crm/finance-links';
 import {
   financeReport,
   financeToday,
+  isFinanceMonth,
   moneyText,
   type FinancePolicy,
   type FinanceReport,
@@ -20,10 +22,7 @@ export async function FinancePage({
   filter: string | string[] | undefined;
 }): Promise<JSX.Element> {
   const today = financeToday();
-  const month =
-    typeof filter === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/u.test(filter)
-      ? filter
-      : today.slice(0, 7);
+  const month = isFinanceMonth(filter) ? filter : today.slice(0, 7);
   const report = financeReport(await financeData(agent), month, today);
   const { totals, pending, unconfirmed, renewals } = report;
   const ids = [
@@ -93,29 +92,6 @@ function PaymentTables({
         </details>
       )}
     </>
-  );
-}
-
-function MonthFilter({ base, month }: { base: string; month: string }): JSX.Element {
-  return (
-    <header className="flex flex-wrap items-end justify-between gap-3">
-      <h1 className="text-2xl font-semibold tracking-tight">Finanzas</h1>
-      <form action={`${base}/finanzas`} className="flex items-end gap-2">
-        <label className="grid gap-1 text-sm font-medium">
-          Mes
-          <input
-            type="month"
-            name="mes"
-            defaultValue={month}
-            className="rounded-md border border-neutral-300 px-2 py-1.5"
-            required
-          />
-        </label>
-        <button className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100">
-          Ver
-        </button>
-      </form>
-    </header>
   );
 }
 

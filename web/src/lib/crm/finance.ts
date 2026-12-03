@@ -235,3 +235,7 @@ export function financeReport(
     renewals: renewalWindow(active, today),
   };
 }
+
+export function isFinanceMonth(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/u.test(value);
+}
