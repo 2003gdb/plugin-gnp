@@ -35,17 +35,10 @@ export function EmbeddedCases({
   const selected = selectedLinkedCase(links.ids, choice);
   return (
     <section className="space-y-4">
-      <p className="text-sm text-neutral-500">
-        Elige el expediente. Los sujetos, datos, historial y controles pertenecen a ese caso, no al
-        contacto de la agenda.
-      </p>
       <CasePicker links={links} selected={selected} onSelect={setChoice} />
       {selected === '' ? null : (
         <EmbeddedCase key={selected} conversationId={selected} viewAs={viewAs} />
       )}
-      <Link href={listPaths(viewAs).path} className="text-sm underline">
-        Consultar todos los expedientes
-      </Link>
     </section>
   );
 }

@@ -12,10 +12,7 @@ import { ContactPanels } from './contact-panels';
 import { activateDrawer } from './drawer-focus';
 import { EmbeddedCases } from './embedded-case';
 import { formatPhone } from './format';
-import { HistoricalDetails, hasHistory } from './historical-details';
-import { ClockIcon } from './icons';
 import { PortfolioDetails } from './portfolio/portfolio-details';
-import { MessageThread } from './message-thread';
 import { SaveIndicator, SaveStatusProvider } from './save-status';
 
 export type { Tab } from '@/lib/crm/list-query';
@@ -35,8 +32,7 @@ const TABS = [
   ['datos', 'Perfil'],
   ['cotizacion', 'Cotización'],
   ['finanzas', 'Finanzas'],
-  ['conversacion', 'Conversación anterior'],
-  ['expedientes', 'Expedientes'],
+  ['whatsapp', 'WhatsApp'],
 ] as const;
 
 function useDrawerDialog() {
@@ -97,7 +93,6 @@ export function ClientDrawer(props: Props): JSX.Element {
               {...props}
               detail={props.detail}
               tab={tab}
-              onPick={pick}
             />
           )}
         </div>
@@ -131,7 +126,7 @@ function DrawerTabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }): 
   );
 }
 function DrawerContent(
-  props: Props & { detail: ClientDetail; tab: Tab; onPick: (tab: Tab) => void },
+  props: Props & { detail: ClientDetail; tab: Tab },
 ): JSX.Element {
   const saved = (
     <div className="mb-3 h-4">
@@ -161,16 +156,13 @@ function DrawerContent(
           quote={
             <>
               {saved}
-              <div className="space-y-2">
-                {props.detail.portfolio === null ? null : (
-                  <PortfolioDetails
-                    portfolio={props.detail.portfolio}
-                    agentId={props.viewAs}
-                    onDone={props.onReload}
-                  />
-                )}
-                {hasHistory(props.detail) ? <OldPortal detail={props.detail} /> : null}
-              </div>
+              {props.detail.portfolio === null ? null : (
+                <PortfolioDetails
+                  portfolio={props.detail.portfolio}
+                  agentId={props.viewAs}
+                  onDone={props.onReload}
+                />
+              )}
             </>
           }
           finance={
@@ -180,55 +172,12 @@ function DrawerContent(
               viewAs={props.viewAs}
             />
           }
-          conversation={<PreviousConversation detail={props.detail} onPick={props.onPick} />}
-          cases={<EmbeddedCases links={props.detail.links} viewAs={props.viewAs} />}
+          whatsapp={<EmbeddedCases links={props.detail.links} viewAs={props.viewAs} />}
         />
       </ContactEditing>
     </SaveStatusProvider>
   );
 }
-function OldPortal({ detail }: { detail: ClientDetail }): JSX.Element {
-  return (
-    <details className="group rounded-lg border border-neutral-200/80">
-      <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3 py-2.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
-        <span className="text-neutral-400">
-          <ClockIcon />
-        </span>
-        Portal anterior
-      </summary>
-      <div className="px-3 pb-3">
-        <HistoricalDetails detail={detail} />
-      </div>
-    </details>
-  );
-}
-function PreviousConversation({
-  detail,
-  onPick,
-}: {
-  detail: ClientDetail;
-  onPick: (tab: Tab) => void;
-}): JSX.Element {
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-neutral-500">
-        Historial del portal anterior · solo lectura. Las respuestas y controles actuales se
-        gestionan en el expediente elegido.
-      </p>
-      <button
-        type="button"
-        className="text-sm underline"
-        onClick={() => {
-          onPick('expedientes');
-        }}
-      >
-        Elegir expediente para responder
-      </button>
-      <MessageThread messages={detail.messages} />
-    </div>
-  );
-}
-
 function Header({ summary, onClose }: Pick<Props, 'summary' | 'onClose'>): JSX.Element {
   return (
     <header className="flex items-start gap-3 px-5 pt-5 pb-3">

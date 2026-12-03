@@ -41,7 +41,7 @@ Grupo (persona principal + integrantes)
 |---|---|
 | Perfil (abre primero) | Relación comercial; notas (un texto libre); negocio y trabajo (con autocompletar); Familia |
 | Cotización | Persona, domicilio, grupo, carros y pólizas; solo las columnas del Excel de César, el resto tras ⋯ |
-| Conversación anterior · Expedientes | Las que ya existen |
+| WhatsApp | La conversación actual del bot; ahí contesta César |
 
 ```
 Perfil ──────────────┐     Cotización ─────────────────────────────┐
@@ -93,9 +93,9 @@ Perfil ──────────────┐     Cotización ───�
 
   ```
   /admin/ver/<agente>/          (layout: AppShell con viewAs + "Regresar a admin")
-    clientes   casos/<id>   probar   ajustes
-        │           │                   │
-        └── mismos componentes que /clientes, /clientes/casos/<id>, /probar, /ajustes
+    clientes   casos/<id>   ajustes
+        │           │          │
+        └── mismos componentes que /clientes, /clientes/casos/<id>, /ajustes
   ```
 
   - misma barra izquierda (nombre, menú, estado del asistente) y mismas páginas; arriba, un botón para regresar a `/admin`;
@@ -138,5 +138,5 @@ Pestaña de la lista de clientes con las conversaciones del bot que necesitan a 
 | Bot en pausa | nadie le contesta mientras el bot está pausado |
 
 - Cada conversación se junta con el cliente que tiene el mismo teléfono (últimos 10 dígitos); si no hay, se crea como prospecto sin nombre.
-- Al abrir un cliente desde ahí, la ficha abre en "Expedientes", donde César contesta. Expedientes también muestra las conversaciones con el teléfono del cliente, no solo las ligadas a mano.
+- Al abrir un cliente desde ahí, la ficha abre en "WhatsApp", donde César contesta. WhatsApp también muestra las conversaciones con el teléfono del cliente, no solo las ligadas a mano.
 - Código: `lib/crm/attention.ts`, `lib/crm/attention-reasons.ts`.

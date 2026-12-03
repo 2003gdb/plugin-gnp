@@ -4,7 +4,6 @@ import 'server-only';
 // client. The query* functions take the agent and a client; the agent's own page passes its signed-in
 // client (RLS), the admin "ver como" passes the service client (lib/admin/view-as.ts).
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { formatMessageTime } from '@/components/crm/format';
 import { createClient } from '@/lib/supabase/server';
 import { logger } from '@/platform/logger';
 import { listCases } from '@/lib/engine-portal/case-file';
@@ -13,7 +12,7 @@ import { phoneKey } from './attention-reasons';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import { requireAgendaReader } from './agenda-session';
 import type { PortalSession } from '@/lib/engine-portal/server';
-import type { Contact, Message } from '@/types';
+import type { Contact } from '@/types';
 import type { Database } from '@/types/database';
 import { searchPattern } from './list-query';
 import { loadPortfolio } from './portfolio-data';
@@ -21,7 +20,6 @@ import type { Portfolio } from './portfolio-types';
 import type { ListQuery } from './list-query';
 
 export const PAGE_SIZE = 50;
-const MESSAGE_LIMIT = 200;
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -32,25 +30,8 @@ export type ClientRow = Pick<
 
 export type ClientDetail = Pick<
   Contact,
-  | 'id'
-  | 'updated_at'
-  | 'name'
-  | 'wa_id'
-  | 'stage'
-  | 'data'
-  | 'bot_paused'
-  | 'client_type'
-  | 'lines'
-  | 'next_contact_on'
-  | 'policy_number'
-  | 'policy_start_on'
-  | 'coverage'
-  | 'rfc'
-  | 'vin'
-  | 'plates'
+  'id' | 'updated_at' | 'name' | 'wa_id' | 'stage' | 'client_type' | 'lines' | 'next_contact_on'
 > & {
-  messages: Pick<Message, 'id' | 'sender' | 'body' | 'created_at' | 'status' | 'error'>[];
-  lastContact: string | null;
   links: ContactLinks;
   canEditCommercial: boolean;
   portfolio: Portfolio | null;
@@ -90,8 +71,7 @@ export async function contactLinks(
 }
 
 const ROW_COLUMNS = 'id, name, wa_id, stage, client_type, lines, last_contact_at';
-const DETAIL_COLUMNS =
-  'id, updated_at, name, wa_id, stage, data, bot_paused, client_type, lines, next_contact_on, policy_number, policy_start_on, coverage, rfc, vin, plates, last_contact_at';
+const DETAIL_COLUMNS = 'id, updated_at, name, wa_id, stage, client_type, lines, next_contact_on';
 
 type Db = SupabaseClient<Database>;
 export interface ClientPage {
@@ -166,29 +146,18 @@ export async function queryClientRecord(
   agentId: string,
   id: string,
 ): Promise<ClientRecord | null> {
-  const [contactRes, messagesRes] = await Promise.all([
-    db.from('contacts').select(DETAIL_COLUMNS).eq('id', id).eq('agent_id', agentId).maybeSingle(),
-    db
-      .from('messages')
-      .select('id, sender, body, created_at, status, error')
-      .eq('contact_id', id)
-      .eq('agent_id', agentId)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false })
-      .limit(MESSAGE_LIMIT),
-  ]);
-  if (contactRes.error !== null || messagesRes.error !== null) {
-    logger.error('client_detail_failed', { error: contactRes.error ?? messagesRes.error });
+  const { data, error } = await db
+    .from('contacts')
+    .select(DETAIL_COLUMNS)
+    .eq('id', id)
+    .eq('agent_id', agentId)
+    .maybeSingle();
+  if (error !== null) {
+    logger.error('client_detail_failed', { error });
     throw new Error('No se pudo cargar este cliente.');
   }
-  if (contactRes.data === null) return null;
-  const { last_contact_at: lastAt, ...contact } = contactRes.data;
-  return {
-    ...contact,
-    portfolio: await loadPortfolio(db, agentId, id),
-    messages: [...messagesRes.data].reverse(), // oldest first
-    lastContact: lastAt !== null ? formatMessageTime(lastAt) : null,
-  };
+  if (data === null) return null;
+  return { ...data, portfolio: await loadPortfolio(db, agentId, id) };
 }
 
 /** One page of the signed-in agent's clients. */

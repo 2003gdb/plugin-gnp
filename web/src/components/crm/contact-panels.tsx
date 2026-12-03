@@ -6,8 +6,7 @@ interface PanelsProps {
   readonly data: ReactNode;
   readonly quote: ReactNode;
   readonly finance?: ReactNode;
-  readonly conversation: ReactNode;
-  readonly cases: ReactNode;
+  readonly whatsapp: ReactNode;
 }
 /** Stable types, positions and keys keep editors, drafts and receipts alive between tabs. */
 export function ContactPanels(props: PanelsProps): JSX.Element {
@@ -15,8 +14,7 @@ export function ContactPanels(props: PanelsProps): JSX.Element {
     ['datos', props.data],
     ['cotizacion', props.quote],
     ...(props.finance === undefined ? [] : [['finanzas', props.finance] as const]),
-    ['conversacion', props.conversation],
-    ['expedientes', props.cases],
+    ['whatsapp', props.whatsapp],
   ];
   return (
     <>

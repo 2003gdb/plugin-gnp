@@ -54,17 +54,6 @@ export function formatShortDate(iso: string, now = new Date()): string {
   }).format(date);
 }
 
-/** Date and time for message bubbles: "12 oct, 10:42". */
-export function formatMessageTime(iso: string): string {
-  return new Intl.DateTimeFormat('es-MX', {
-    timeZone: TIME_ZONE,
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(iso));
-}
-
 /** A calendar date with no time ("2026-12-01") -> "1 dic 2026". Read as is, never shifted by time zone. */
 export function formatDay(day: string): string {
   const [year, month, date] = day.split('-').map(Number);

@@ -19,7 +19,7 @@ interface Props {
   emptyText: string;
   /** The agent an admin is looking at ("ver como"); absent on the agent's own list. */
   viewAs?: string | undefined;
-  /** On the "Por atender" tab: why each client is there. Opened clients start on Expedientes. */
+  /** On the "Por atender" tab: why each client is there. Opened clients start on WhatsApp. */
   attention?: Readonly<Record<string, AttentionInfo>> | undefined;
 }
 const ROW_KEYS = ['name', 'client_type', 'lines'] as const;
@@ -186,10 +186,10 @@ export function ClientsView(props: Props): JSX.Element {
     </>
   );
 }
-/** The panel tab a client opens on: the URL's for the first one, Expedientes on "Por atender". */
+/** The panel tab a client opens on: the URL's for the first one, WhatsApp on "Por atender". */
 function openingTab(props: Props, id: string | null): Tab {
   if (props.initialOpen !== null && props.initialOpen.id === id) return props.initialTab;
-  return props.attention === undefined ? 'datos' : 'expedientes';
+  return props.attention === undefined ? 'datos' : 'whatsapp';
 }
 function SelectedClient({
   props,

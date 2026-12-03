@@ -85,6 +85,7 @@ describe('listPaths', () => {
 describe('parseTab', () => {
   it('keeps a known tab and falls back to the summary', () => {
     expect(parseTab('cotizacion')).toBe('cotizacion');
+    expect(parseTab('whatsapp')).toBe('whatsapp');
     expect(parseTab('otra')).toBe('datos');
     expect(parseTab(undefined)).toBe('datos');
   });

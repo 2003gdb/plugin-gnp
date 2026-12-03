@@ -61,15 +61,9 @@ export function listHref(
 }
 
 /** The client panel's tabs, also kept in the URL (?tab=). */
-export type Tab = 'datos' | 'cotizacion' | 'finanzas' | 'conversacion' | 'expedientes';
+export type Tab = 'datos' | 'cotizacion' | 'finanzas' | 'whatsapp';
 export function parseTab(value: string | string[] | undefined): Tab {
-  if (
-    value === 'cotizacion' ||
-    value === 'finanzas' ||
-    value === 'conversacion' ||
-    value === 'expedientes'
-  )
-    return value;
+  if (value === 'cotizacion' || value === 'finanzas' || value === 'whatsapp') return value;
   return 'datos';
 }
 
@@ -121,6 +115,6 @@ export const ATTENTION_QUERY: ListQuery = {
   attention: 'todas',
 };
 
-/** The panel tab to open: the one in the URL; on "Por atender", Expedientes, where César answers. */
+/** The panel tab to open: the one in the URL; on "Por atender", WhatsApp, where César answers. */
 export const panelTab = (query: ListQuery, raw: string | string[] | undefined): Tab =>
-  raw === undefined && query.attention !== null ? 'expedientes' : parseTab(raw);
+  raw === undefined && query.attention !== null ? 'whatsapp' : parseTab(raw);
