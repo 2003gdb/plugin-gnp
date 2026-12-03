@@ -18,6 +18,11 @@ function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 }
 
+/** Days from today in Mexico City to a calendar date ("2026-12-15"): 0 today, negative when past. */
+export function daysUntil(day: string, now = new Date()): number {
+  return daysBetween(dayKey(now), day);
+}
+
 /** Short date for lists: "10:42", "Ayer", "lun", or "12 oct". */
 export function formatShortDate(iso: string, now = new Date()): string {
   const date = new Date(iso);

@@ -8,7 +8,7 @@ import type { RowPolicy } from '@/lib/crm/portfolio-types';
 import { CLIENT_TYPES } from '@/types';
 import type { ClientType } from '@/types';
 import { Avatar, Pill, type Tone } from './avatar';
-import { formatDay, formatPhone } from './format';
+import { daysUntil, formatDay, formatPhone } from './format';
 
 const TYPE_TONE: Record<ClientType, Tone> = {
   prospecto: 'blue',
@@ -20,11 +20,24 @@ const typeLabel = (t: ClientType): string => CLIENT_TYPES.find((x) => x.value ==
 
 const COLUMNS = ['Nombre', 'Tipo', 'Póliza'];
 
+/** Within this many days a policy is about to end: renewing it is the next sale. */
+const SOON = 30;
+
+function ending(endOn: string): { text: string; soon: boolean } {
+  const days = daysUntil(endOn);
+  if (days > SOON) return { text: `vence ${formatDay(endOn)}`, soon: false };
+  if (days === 0) return { text: 'vence hoy', soon: true };
+  if (days === 1) return { text: 'vence mañana', soon: true };
+  return { text: `vence en ${String(days)} días`, soon: true };
+}
+
 function Policy({ policy }: { policy: RowPolicy | null }): JSX.Element {
   if (policy === null) return <span className="text-neutral-300">—</span>;
+  const end = ending(policy.end_on);
   return (
     <span className="whitespace-nowrap">
-      {policy.insurer} · vence {formatDay(policy.end_on)}
+      {policy.insurer} ·{' '}
+      <span className={end.soon ? 'font-medium text-amber-700' : undefined}>{end.text}</span>
       {policy.more > 0 ? (
         <span className="ml-1.5 text-neutral-400">+{String(policy.more)}</span>
       ) : null}
