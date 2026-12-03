@@ -32,13 +32,7 @@ export function ClientsPageView(props: {
   return (
     <div className="flex min-h-full flex-col">
       <header className="border-b border-neutral-200/80 px-5 py-5 space-y-6">
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold">Contactos y relación comercial</h2>
-          <p className="text-sm text-neutral-500">
-            Los datos históricos se conservan separados. Abre un expediente para consultar sujetos,
-            corregir datos y responder.
-          </p>
-        </div>
+        <h2 className="text-lg font-semibold">Contactos y relación comercial</h2>
         <TypeTabs query={query} path={path} waiting={waiting} />
       </header>
       {query.attention === null ? (
