@@ -3,7 +3,6 @@ import { readAgendaSession } from '@/lib/crm/agenda-session';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import type { PortalIssue } from '@/lib/engine-portal/result';
 import Link from 'next/link';
-import { EngineCases } from '@/components/crm/engine-cases';
 import type { JSX } from 'react';
 import { ClientsPageView } from '@/components/crm/clients-page';
 import { listClients, listInsurers, loadClientDetail } from '@/lib/crm/clients-data';
@@ -46,7 +45,6 @@ export default async function ClientesPage({
 function AgendaUnavailable({ issue }: { issue: PortalIssue }): JSX.Element {
   return (
     <div className="space-y-6 px-5 py-6">
-      <EngineCases />
       <section role="alert" className="space-y-3 rounded-xl border border-amber-200 p-4">
         <h2 className="font-semibold">Agenda comercial protegida</h2>
         <p>{ISSUE_TEXT[issue]}</p>

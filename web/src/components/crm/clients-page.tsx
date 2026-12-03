@@ -3,9 +3,8 @@ import type { ClientDetail, ClientPage } from '@/lib/crm/clients-data';
 import { isFiltered, listKey, listPaths, type ListQuery, type Tab } from '@/lib/crm/list-query';
 import { FilterBar, TypeTabs } from './clients-toolbar';
 import { ClientsView } from './clients-view';
-import { EngineCases } from './engine-cases';
 
-// The clients page: engine cases, tabs by client type, filters and search, the table and the client
+// The clients page: tabs by client type, filters and search, the table and the client
 // panel. The agent's own /clientes and an admin's "ver como" (viewAs) render exactly this.
 export function ClientsPageView(props: {
   /** Owner of the in-memory client cache: one per signed-in list. */
@@ -21,7 +20,6 @@ export function ClientsPageView(props: {
   return (
     <div className="flex min-h-full flex-col">
       <header className="border-b border-neutral-200/80 px-5 py-5 space-y-6">
-        <EngineCases viewAs={props.viewAs} />
         <div className="space-y-1">
           <h2 className="text-lg font-semibold">Contactos y relación comercial</h2>
           <p className="text-sm text-neutral-500">
