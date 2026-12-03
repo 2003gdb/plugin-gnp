@@ -7,6 +7,7 @@ import { Avatar } from './avatar';
 import { DetailsSkeleton } from './client-details';
 import { ClientProfile } from './client-profile';
 import { ContactEditing } from './contact-editing';
+import { ClientFinances } from './finance/client-finances';
 import { ContactPanels } from './contact-panels';
 import { activateDrawer } from './drawer-focus';
 import { EmbeddedCases } from './embedded-case';
@@ -33,6 +34,7 @@ interface Props {
 const TABS = [
   ['datos', 'Perfil'],
   ['cotizacion', 'Cotización'],
+  ['finanzas', 'Finanzas'],
   ['conversacion', 'Conversación anterior'],
   ['expedientes', 'Expedientes'],
 ] as const;
@@ -108,7 +110,7 @@ function DrawerTabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }): 
     <div
       role="tablist"
       aria-label="Ficha del contacto"
-      className="flex gap-4 border-b border-neutral-200 px-5"
+      className="flex gap-4 overflow-x-auto border-b border-neutral-200 px-5"
     >
       {TABS.map(([id, label]) => (
         <button
@@ -117,7 +119,7 @@ function DrawerTabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }): 
           role="tab"
           aria-selected={tab === id}
           aria-controls="contact-panel"
-          className={`border-b-2 py-3 text-[13px] ${tab === id ? 'border-neutral-900 font-medium' : 'border-transparent text-neutral-500'}`}
+          className={`shrink-0 border-b-2 py-3 text-[13px] ${tab === id ? 'border-neutral-900 font-medium' : 'border-transparent text-neutral-500'}`}
           onClick={() => {
             onPick(id);
           }}
@@ -166,6 +168,13 @@ function DrawerContent(
                 {hasHistory(props.detail) ? <OldPortal detail={props.detail} /> : null}
               </div>
             </>
+          }
+          finance={
+            <ClientFinances
+              active={props.tab === 'finanzas'}
+              policies={props.detail.portfolio?.policies ?? []}
+              viewAs={props.viewAs}
+            />
           }
           conversation={<PreviousConversation detail={props.detail} onPick={props.onPick} />}
           cases={<EmbeddedCases links={props.detail.links} viewAs={props.viewAs} />}

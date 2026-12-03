@@ -88,6 +88,15 @@ portal was `apps/web`. `spec/`, `P-xx` and PR numbers below refer to that reposi
 - (2026-12-01) Admins: Carlos enters an agent's account as admin "para poder ver lo que él vería", and from his account makes other existing accounts admins "con un dropdown".
 - (2026-12-01) The clients table filters by insurer: "Agrega un filtro para elegir solo a clientes con GNP o solo con Qualitas o si hay algun otro cotizador igual". A client with policies in both shows under each.
 
+### Finanzas
+- (2026-12-02) Customer payments are recorded by receipt. When asked how César should record installment payments for a policy, the owner answered "por recibo".
+- (2026-12-02) For imported receipts with missing amounts or due dates, the owner chose "Capturar datos reales". Keep the imported status until César fills in the receipt data needed to calculate the balance or overdue status.
+- (2026-12-02) For insurer commission deposits, the owner chose "Abonos por póliza". Each deposit has an amount and date. The policy shows the commission collected and the remaining balance.
+- (2026-12-02) The owner accepted an optional expected commission payment date ("usemos tu recomendacion"). Use it to place the outstanding commission in the forecast month. If the date is missing, the commission stays visible as outstanding without a forecast month.
+- (2026-12-02) Intermediated premiums sum the total premium of policies whose coverage starts in the selected period. For a January filter, the owner chose "Pólizas que iniciaron vigencia en enero".
+- (2026-12-02) Upcoming renewals show "Pólizas que vencen en los próximos 30 días", excluding canceled policies and policies with a registered renewal, as specified in the selected option.
+- (2026-12-02) A commission already marked paid in the Excel stays "Cobrada, sin fecha" until César records the actual deposit. Only dated deposits count toward a month.
+
 ### Importing clients from Excel
 - (2026-11-05) "ones he logs in he just needs to upload his excel, it should not matter how its organized a tool should detect and organize it for us, so he confirms everything".
 - (2026-12-01) Nothing from the Excel is left out: "no omitamos el dato, dado que cesar lo tiene por algo". Doubtful rows are imported with a "⚠ revisar" note, not held back. Every column becomes a field; rarely used ones go under "Más datos". People named in a row (driver, insured) are added: "si tienen un nombre hay que agregarlos".
