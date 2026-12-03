@@ -138,9 +138,9 @@ function PolicySection(props: { policy: PolicyView; carName: string | undefined 
   const receipts = p.receipts instanceof Array ? p.receipts : [];
   const meta = (
     <>
-      {orText(props.carName ?? '', 'sin carro')} · vence {dateMx(p.end_on)} ·{' '}
       <span className={STATUS_STYLE[status]}>{status}</span>
-      {maybeCancelled ? <span className="text-amber-700"> · posible cancelación</span> : null}
+      {maybeCancelled ? <span className="text-amber-700"> · posible cancelación</span> : null} ·
+      vence {dateMx(p.end_on)} · {orText(props.carName ?? '', 'sin carro')}
     </>
   );
   return (
