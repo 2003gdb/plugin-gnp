@@ -106,3 +106,17 @@ si alguien ya editó algo de lo importado.
 5. Agregar persona, carro y póliza.
 6. Ajustes de GNP de César.
 7. Admin "ver como" con edición, registrando quién hizo cada cambio.
+
+## Por atender (2026-12-02)
+
+Pestaña de la lista de clientes con las conversaciones del bot que necesitan a César, la que más lleva esperando primero.
+
+| Filtro | Cuándo |
+|---|---|
+| Te busca | el cliente pidió una persona o reportó un siniestro |
+| Por cotizar | el bot ya juntó todos los datos |
+| Bot en pausa | nadie le contesta mientras el bot está pausado |
+
+- Cada conversación se junta con el cliente que tiene el mismo teléfono (últimos 10 dígitos); si no hay, se crea como prospecto sin nombre.
+- Al abrir un cliente desde ahí, la ficha abre en "Expedientes", donde César contesta. Expedientes también muestra las conversaciones con el teléfono del cliente, no solo las ligadas a mano.
+- Código: `lib/crm/attention.ts`, `lib/crm/attention-reasons.ts`.

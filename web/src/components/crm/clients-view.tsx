@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
+import type { AttentionInfo } from '@/lib/crm/attention-reasons';
 import { listPaths } from '@/lib/crm/list-query';
+import { AttentionTable } from './attention-table';
 import { createClientCache, createDetailLoader, loadPage } from './client-cache';
 import { ClientDrawer } from './client-drawer';
 import type { Tab } from './client-drawer';
@@ -17,6 +19,8 @@ interface Props {
   emptyText: string;
   /** The agent an admin is looking at ("ver como"); absent on the agent's own list. */
   viewAs?: string | undefined;
+  /** On the "Por atender" tab: why each client is there. Opened clients start on Expedientes. */
+  attention?: Readonly<Record<string, AttentionInfo>> | undefined;
 }
 const ROW_KEYS = ['name', 'client_type', 'lines'] as const;
 function urlWithClient(id: string | null): string {
@@ -157,13 +161,23 @@ export function ClientsView(props: Props): JSX.Element {
         <p className="px-5 py-16 text-center text-[14px] text-neutral-400">{props.emptyText}</p>
       ) : (
         <div className="overflow-x-auto">
-          <ClientsTable
-            clients={list.rows}
-            hrefFor={(id) => `${path}?cliente=${encodeURIComponent(id)}`}
-            openId={panel.id}
-            onOpen={panel.open}
-            onPrefetch={details.prefetch}
-          />
+          {props.attention === undefined ? (
+            <ClientsTable
+              clients={list.rows}
+              hrefFor={(id) => `${path}?cliente=${encodeURIComponent(id)}`}
+              openId={panel.id}
+              onOpen={panel.open}
+              onPrefetch={details.prefetch}
+            />
+          ) : (
+            <AttentionTable
+              clients={list.rows}
+              info={props.attention}
+              hrefFor={(id) => `${path}?atender=todas&cliente=${encodeURIComponent(id)}`}
+              openId={panel.id}
+              onOpen={panel.open}
+            />
+          )}
           <div ref={sentinel} aria-hidden className="h-px" />
           <PaginationStatus list={list} />
         </div>
@@ -171,6 +185,11 @@ export function ClientsView(props: Props): JSX.Element {
       <SelectedClient props={props} details={details} panel={panel} list={list} onChange={change} />
     </>
   );
+}
+/** The panel tab a client opens on: the URL's for the first one, Expedientes on "Por atender". */
+function openingTab(props: Props, id: string | null): Tab {
+  if (props.initialOpen !== null && props.initialOpen.id === id) return props.initialTab;
+  return props.attention === undefined ? 'datos' : 'expedientes';
 }
 function SelectedClient({
   props,
@@ -197,7 +216,7 @@ function SelectedClient({
           revision={details.revision}
           detail={details.detail?.id === panel.id ? details.detail : undefined}
           error={details.error}
-          initialTab={props.initialOpen?.id === panel.id ? props.initialTab : 'datos'}
+          initialTab={openingTab(props, panel.id)}
           viewAs={props.viewAs}
           onClose={panel.close}
           onChange={onChange}

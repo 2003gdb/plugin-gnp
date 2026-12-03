@@ -7,7 +7,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { formatMessageTime } from '@/components/crm/format';
 import { createClient } from '@/lib/supabase/server';
 import { logger } from '@/platform/logger';
+import { listCases } from '@/lib/engine-portal/case-file';
 import { readLegacyLinks } from '@/lib/engine-portal/legacy-links';
+import { phoneKey } from './attention-reasons';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import { requireAgendaReader } from './agenda-session';
 import type { PortalSession } from '@/lib/engine-portal/server';
@@ -60,21 +62,31 @@ export interface ContactLinks {
   readonly mfa: boolean;
 }
 
-/** The engine cases linked to this client, read with the given engine session. */
+/**
+ * The engine cases of this client, read with the given engine session: the ones linked by hand and the
+ * ones whose customer has the client's phone (same last 10 digits).
+ */
 export async function contactLinks(
-  contactId: string,
+  contact: { id: string; wa_id: string | null },
   session: PortalSession,
 ): Promise<ContactLinks> {
-  const result = await readLegacyLinks(session.client, session.tenantId);
-  if (!result.ok)
-    return { ids: [], message: ISSUE_TEXT[result.error], mfa: result.error === 'mfa' };
-  return {
-    ids: result.value
-      .filter((row) => row.legacy_contact_id === contactId)
-      .map((row) => row.conversation_id),
-    message: null,
-    mfa: false,
-  };
+  const [linked, cases] = await Promise.all([
+    readLegacyLinks(session.client, session.tenantId),
+    listCases(session.client, session.tenantId),
+  ]);
+  const key = phoneKey(contact.wa_id);
+  const byPhone =
+    cases.ok && key !== null
+      ? cases.value
+          .filter((row) => phoneKey(row.customer_whatsapp) === key)
+          .map((row) => row.conversation_id)
+      : [];
+  if (!linked.ok)
+    return { ids: byPhone, message: ISSUE_TEXT[linked.error], mfa: linked.error === 'mfa' };
+  const byHand = linked.value
+    .filter((row) => row.legacy_contact_id === contact.id)
+    .map((row) => row.conversation_id);
+  return { ids: [...new Set([...byHand, ...byPhone])], message: null, mfa: false };
 }
 
 const ROW_COLUMNS = 'id, name, wa_id, stage, client_type, lines, last_contact_at';
@@ -201,5 +213,5 @@ export async function loadClientDetail(
   const reader = await requireAgendaReader();
   const record = await queryClientRecord(supabase ?? (await createClient()), reader.agentId, id);
   if (record === null) return null;
-  return { ...record, canEditCommercial: true, links: await contactLinks(id, reader.session) };
+  return { ...record, canEditCommercial: true, links: await contactLinks(record, reader.session) };
 }

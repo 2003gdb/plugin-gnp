@@ -12,7 +12,8 @@ import {
   type ClientDetail,
   type ClientPage,
 } from '@/lib/crm/clients-data';
-import type { ListQuery } from '@/lib/crm/list-query';
+import { loadAttention, type Attention } from '@/lib/crm/attention';
+import type { AttentionFilter, ListQuery } from '@/lib/crm/list-query';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
@@ -52,6 +53,19 @@ export function viewedInsurers(agentId: string): Promise<string[]> {
   return queryInsurers(createAdminClient(), agentId);
 }
 
+/** The agent's "Por atender" counts and, with a filter, its rows (new people become prospects). */
+export async function viewedAttention(
+  agentId: string,
+  filter: AttentionFilter | null,
+): Promise<Attention> {
+  return loadAttention({
+    db: createAdminClient(),
+    agentId,
+    session: await viewAsPortalSession(agentId),
+    filter,
+  });
+}
+
 /** The agent's client panel, with the agent's linked cases (read only). Commercial edits stay with the agent. */
 export async function viewedClient(
   adminId: string,
@@ -66,7 +80,7 @@ export async function viewedClient(
   if (record === null) return null;
   logger.info('admin_view_client', { adminId, agentId, contactId: id });
   const links = session.ok
-    ? await contactLinks(id, session.value)
+    ? await contactLinks(record, session.value)
     : { ids: [], message: ISSUE_TEXT[session.error], mfa: false };
   return { ...record, canEditCommercial: false, links };
 }

@@ -5,33 +5,39 @@ describe('parseListQuery', () => {
   it('keeps known values and drops the rest', () => {
     expect(
       parseListQuery({ tipo: 'cliente', etapa: 'listo', aseguradora: ' Quálitas ', q: '  ana ' }),
-    ).toEqual({ type: 'cliente', stage: 'listo', insurer: 'Quálitas', q: 'ana' });
+    ).toEqual({ type: 'cliente', stage: 'listo', insurer: 'Quálitas', q: 'ana', attention: null });
     expect(parseListQuery({ tipo: 'vip', etapa: ['x'], aseguradora: '  ' })).toEqual({
       type: null,
       stage: null,
       insurer: null,
       q: '',
+      attention: null,
     });
   });
 });
 
 describe('listHref', () => {
   it('builds the URL with only what is set', () => {
-    expect(listHref({ type: null, stage: null, insurer: null, q: '' })).toBe('/clientes');
+    expect(listHref({ type: null, stage: null, insurer: null, q: '', attention: null })).toBe(
+      '/clientes',
+    );
     expect(
-      listHref({ type: 'cliente', stage: null, insurer: 'GNP', q: 'ana' }, { cliente: 'abc' }),
+      listHref(
+        { type: 'cliente', stage: null, insurer: 'GNP', q: 'ana', attention: null },
+        { cliente: 'abc' },
+      ),
     ).toBe('/clientes?tipo=cliente&aseguradora=GNP&q=ana&cliente=abc');
   });
 
   it('stays on the admin "ver como" page when given its path', () => {
     const { path } = listPaths('8b4ab96a-21d8-4ddf-a594-583d3b9a11a2');
-    expect(listHref({ type: null, stage: null, insurer: null, q: 'abc' }, { path })).toBe(
-      '/admin/ver/8b4ab96a-21d8-4ddf-a594-583d3b9a11a2/clientes?q=abc',
-    );
+    expect(
+      listHref({ type: null, stage: null, insurer: null, q: 'abc', attention: null }, { path }),
+    ).toBe('/admin/ver/8b4ab96a-21d8-4ddf-a594-583d3b9a11a2/clientes?q=abc');
   });
 
   it('round-trips an insurer with an accent', () => {
-    const href = listHref({ type: null, stage: null, insurer: 'Quálitas', q: '' });
+    const href = listHref({ type: null, stage: null, insurer: 'Quálitas', q: '', attention: null });
     const params = Object.fromEntries(new URLSearchParams(href.split('?')[1]));
     expect(parseListQuery(params).insurer).toBe('Quálitas');
   });
@@ -45,6 +51,17 @@ describe('searchPattern', () => {
     expect(searchPattern('ABC-123-D')).toBe('%abc123d%');
     expect(searchPattern('GAMC900101AB1')).toBe('%gamc900101ab1%');
     expect(searchPattern(' , ')).toBeNull();
+  });
+});
+
+describe('attention tab', () => {
+  it('keeps a known reason in the URL and drops anything else', () => {
+    expect(parseListQuery({ atender: 'pausa' }).attention).toBe('pausa');
+    expect(parseListQuery({ atender: 'todas' }).attention).toBe('todas');
+    expect(parseListQuery({ atender: 'otra' }).attention).toBeNull();
+    expect(listHref({ ...parseListQuery({}), attention: 'te_busca' })).toBe(
+      '/clientes?atender=te_busca',
+    );
   });
 });
 

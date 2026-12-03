@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import type { JSX, ReactNode } from 'react';
-import { listHref } from '@/lib/crm/list-query';
+import { ATTENTION_QUERY, listHref } from '@/lib/crm/list-query';
 import type { ListQuery } from '@/lib/crm/list-query';
 import { CLIENT_TYPES, STAGES } from '@/types';
 
@@ -20,22 +20,49 @@ function plural(label: string): string {
   return label === 'Antiguo cliente' ? 'Antiguos' : `${label}s`;
 }
 
-/** `path`: the list page, /clientes by default (an admin's "ver como" passes its own). */
-export function TypeTabs({ query, path }: { query: ListQuery; path?: string }): JSX.Element {
+const tabClass = (active: boolean): string =>
+  `-mb-px flex shrink-0 items-center gap-1.5 border-b-2 py-3 text-[14px] transition-colors ${
+    active
+      ? 'border-neutral-900 font-medium text-neutral-900'
+      : 'border-transparent text-neutral-500 hover:text-neutral-800'
+  }`;
+
+/**
+ * `path`: the list page, /clientes by default (an admin's "ver como" passes its own). `waiting`: how many
+ * bot conversations need the agent ("Por atender").
+ */
+export function TypeTabs({
+  query,
+  path,
+  waiting,
+}: {
+  query: ListQuery;
+  path?: string;
+  waiting: number;
+}): JSX.Element {
+  const attention = query.attention !== null;
   return (
     <nav aria-label="Relación comercial" className="flex gap-5 overflow-x-auto">
+      <Link
+        href={listHref(ATTENTION_QUERY, { path })}
+        aria-current={attention ? 'page' : undefined}
+        className={tabClass(attention)}
+      >
+        Por atender
+        {waiting > 0 ? (
+          <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-medium text-white tabular-nums">
+            {waiting}
+          </span>
+        ) : null}
+      </Link>
       {TABS.map((t) => {
-        const active = query.type === t.value;
+        const active = !attention && query.type === t.value;
         return (
           <Link
             key={t.label}
-            href={listHref({ ...query, type: t.value }, { path })}
+            href={listHref({ ...query, type: t.value, attention: null }, { path })}
             aria-current={active ? 'page' : undefined}
-            className={`-mb-px shrink-0 border-b-2 py-3 text-[14px] transition-colors ${
-              active
-                ? 'border-neutral-900 font-medium text-neutral-900'
-                : 'border-transparent text-neutral-500 hover:text-neutral-800'
-            }`}
+            className={tabClass(active)}
           >
             {t.label}
           </Link>

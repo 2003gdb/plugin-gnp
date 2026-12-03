@@ -6,9 +6,11 @@ import Link from 'next/link';
 import type { JSX } from 'react';
 import { ClientsPageView } from '@/components/crm/clients-page';
 import { listClients, listInsurers, loadClientDetail } from '@/lib/crm/clients-data';
-import { parseListQuery, parseTab } from '@/lib/crm/list-query';
+import { loadAttention } from '@/lib/crm/attention';
+import { panelTab, parseListQuery } from '@/lib/crm/list-query';
 import { createClient } from '@/lib/supabase/server';
 
+const NO_PAGE = { rows: [], more: false };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // First page of clients and, for a shared link (?cliente=), that client's panel. After this render
@@ -25,18 +27,25 @@ export default async function ClientesPage({
   const openId = typeof cliente === 'string' && UUID.test(cliente) ? cliente : null;
 
   const supabase = await createClient();
-  const [page, open, insurers] = await Promise.all([
-    listClients(query, 0, supabase),
+  const [page, open, insurers, attention] = await Promise.all([
+    query.attention === null ? listClients(query, 0, supabase) : Promise.resolve(NO_PAGE),
     openId !== null ? loadClientDetail(openId, supabase) : Promise.resolve(null),
     listInsurers(supabase),
+    loadAttention({
+      db: supabase,
+      agentId: agent.id,
+      session: { ok: true, value: access.value.session },
+      filter: query.attention,
+    }),
   ]);
   return (
     <ClientsPageView
       scope={agent.id}
       query={query}
       page={page}
+      attention={attention}
       open={open}
-      tab={parseTab(params['tab'])}
+      tab={panelTab(query, params['tab'])}
       insurers={insurers}
     />
   );

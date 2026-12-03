@@ -1,10 +1,16 @@
 import type { JSX } from 'react';
 import { ClientsPageView } from '@/components/crm/clients-page';
 import { isUuid } from '@/lib/admin/admins';
-import { requireViewAs, viewedClient, viewedClients, viewedInsurers } from '@/lib/admin/view-as';
-import { parseListQuery, parseTab } from '@/lib/crm/list-query';
+import {
+  requireViewAs,
+  viewedAttention,
+  viewedClient,
+  viewedClients,
+  viewedInsurers,
+} from '@/lib/admin/view-as';
+import { panelTab, parseListQuery } from '@/lib/crm/list-query';
 
-// The agent's clients page in "ver como": same engine cases, tabs, filters, search, table and panel.
+// The agent's clients page in "ver como": same tabs, filters, search, table and panel.
 // People, cars, policies and groups can be edited; each change is recorded with the admin as author.
 export default async function ViewAsClientsPage({
   params,
@@ -16,10 +22,13 @@ export default async function ViewAsClientsPage({
   const query = parseListQuery(search);
   const cliente = search['cliente'];
   const openId = typeof cliente === 'string' && isUuid(cliente) ? cliente : null;
-  const [page, open, insurers] = await Promise.all([
-    viewedClients(agentId, query, 0),
+  const [page, open, insurers, attention] = await Promise.all([
+    query.attention === null
+      ? viewedClients(agentId, query, 0)
+      : Promise.resolve({ rows: [], more: false }),
     openId === null ? Promise.resolve(null) : viewedClient(adminId, agentId, openId),
     viewedInsurers(agentId),
+    viewedAttention(agentId, query.attention),
   ]);
   return (
     <ClientsPageView
@@ -27,8 +36,9 @@ export default async function ViewAsClientsPage({
       viewAs={agentId}
       query={query}
       page={page}
+      attention={attention}
       open={open}
-      tab={parseTab(search['tab'])}
+      tab={panelTab(query, search['tab'])}
       insurers={insurers}
     />
   );
