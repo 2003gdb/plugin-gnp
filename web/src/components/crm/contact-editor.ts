@@ -1,13 +1,11 @@
-import type { ClientField } from '@/lib/crm/field';
-
 type Result = { ok: true; updatedAt: string } | { ok: false; error: string; code?: string };
 interface Change {
-  readonly field: ClientField;
+  readonly field: string;
   readonly value: unknown;
 }
 type Commit = (input: Change & { expectedUpdatedAt: string }) => Promise<Result>;
 
-/** One queue and one CAS stamp for all administrative edits in a contact panel. */
+/** One queue and one CAS stamp for all edits of one row (a contact, car or policy) in the panel. */
 export function createContactEditor(
   initialStamp: string,
   commit: Commit,

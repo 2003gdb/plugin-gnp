@@ -1,19 +1,19 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { Tab } from '@/lib/crm/list-query';
 import { Avatar } from './avatar';
-import { ClientDetails, DetailsSkeleton } from './client-details';
+import { DetailsSkeleton } from './client-details';
+import { ClientProfile } from './client-profile';
 import { ContactEditing } from './contact-editing';
+import { ClientHistory } from './client-history';
+import { ClientFinances } from './finance/client-finances';
 import { ContactPanels } from './contact-panels';
 import { activateDrawer } from './drawer-focus';
 import { EmbeddedCases } from './embedded-case';
 import { formatPhone } from './format';
-import { HistoricalDetails } from './historical-details';
 import { PortfolioDetails } from './portfolio/portfolio-details';
-import { PortfolioSummary } from './portfolio/portfolio-summary';
-import { MessageThread } from './message-thread';
 import { SaveIndicator, SaveStatusProvider } from './save-status';
 
 export type { Tab } from '@/lib/crm/list-query';
@@ -30,10 +30,10 @@ interface Props {
   viewAs?: string | undefined;
 }
 const TABS = [
-  ['datos', 'Resumen'],
-  ['mas', 'Más información'],
-  ['conversacion', 'Conversación anterior'],
-  ['expedientes', 'Expedientes'],
+  ['datos', 'Perfil'],
+  ['cotizacion', 'Cotización'],
+  ['finanzas', 'Finanzas'],
+  ['whatsapp', 'WhatsApp'],
 ] as const;
 
 function useDrawerDialog() {
@@ -73,7 +73,13 @@ export function ClientDrawer(props: Props): JSX.Element {
       className="panel-in fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none border-0 bg-white p-0 shadow-[-12px_0_40px_rgba(0,0,0,0.08)] backdrop:bg-neutral-900/15 sm:inset-y-2 sm:right-2 sm:h-[calc(100dvh-1rem)] sm:w-[min(720px,calc(100vw-2rem))] sm:rounded-xl sm:border sm:border-neutral-200/80"
     >
       <div className="flex h-full flex-col">
-        <Header summary={props.summary} onClose={props.onClose} />
+        <Header summary={props.summary} onClose={props.onClose}>
+          <ClientHistory
+            changes={props.detail?.portfolio?.changes ?? []}
+            loading={props.detail === undefined && props.error === undefined}
+            error={props.error !== undefined}
+          />
+        </Header>
         <DrawerTabs tab={tab} onPick={pick} />
         <div
           id="contact-panel"
@@ -94,7 +100,6 @@ export function ClientDrawer(props: Props): JSX.Element {
               {...props}
               detail={props.detail}
               tab={tab}
-              onPick={pick}
             />
           )}
         </div>
@@ -107,7 +112,7 @@ function DrawerTabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }): 
     <div
       role="tablist"
       aria-label="Ficha del contacto"
-      className="flex gap-4 border-b border-neutral-200 px-5"
+      className="flex gap-4 overflow-x-auto border-b border-neutral-200 px-5"
     >
       {TABS.map(([id, label]) => (
         <button
@@ -116,7 +121,7 @@ function DrawerTabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }): 
           role="tab"
           aria-selected={tab === id}
           aria-controls="contact-panel"
-          className={`border-b-2 py-3 text-[13px] ${tab === id ? 'border-neutral-900 font-medium' : 'border-transparent text-neutral-500'}`}
+          className={`shrink-0 border-b-2 py-3 text-[13px] ${tab === id ? 'border-neutral-900 font-medium' : 'border-transparent text-neutral-500'}`}
           onClick={() => {
             onPick(id);
           }}
@@ -127,72 +132,51 @@ function DrawerTabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }): 
     </div>
   );
 }
-function DrawerContent(
-  props: Props & { detail: ClientDetail; tab: Tab; onPick: (tab: Tab) => void },
-): JSX.Element {
+function DrawerContent(props: Props & { detail: ClientDetail; tab: Tab }): JSX.Element {
   return (
-    <ContactPanels
-      active={props.tab}
-      data={
-        <SaveStatusProvider>
-          <ContactEditing detail={props.detail} onChange={props.onChange} onReload={props.onReload}>
-            <div className="mb-3">
-              <SaveIndicator />
-            </div>
-            {props.detail.portfolio === null ? null : (
-              <div className="mb-6">
-                <PortfolioSummary portfolio={props.detail.portfolio} />
-              </div>
-            )}
-            <ClientDetails detail={props.detail} />
-          </ContactEditing>
-        </SaveStatusProvider>
-      }
-      more={
-        <div className="space-y-6">
-          {props.detail.portfolio === null ? null : (
-            <PortfolioDetails
-              portfolio={props.detail.portfolio}
-              agentId={props.viewAs}
-              onDone={props.onReload}
-            />
-          )}
-          <HistoricalDetails detail={props.detail} />
-        </div>
-      }
-      conversation={<PreviousConversation detail={props.detail} onPick={props.onPick} />}
-      cases={<EmbeddedCases links={props.detail.links} />}
-    />
-  );
-}
-function PreviousConversation({
-  detail,
-  onPick,
-}: {
-  detail: ClientDetail;
-  onPick: (tab: Tab) => void;
-}): JSX.Element {
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-neutral-500">
-        Historial del portal anterior · solo lectura. Las respuestas y controles actuales se
-        gestionan en el expediente elegido.
-      </p>
-      <button
-        type="button"
-        className="text-sm underline"
-        onClick={() => {
-          onPick('expedientes');
-        }}
+    <SaveStatusProvider>
+      {/* One indicator for every tab: a hidden copy would replay «Guardado» on each tab switch. */}
+      <div className="mb-3 h-4">
+        <SaveIndicator />
+      </div>
+      <ContactEditing
+        detail={props.detail}
+        viewAs={props.viewAs}
+        onChange={props.onChange}
+        onReload={props.onReload}
       >
-        Elegir expediente para responder
-      </button>
-      <MessageThread messages={detail.messages} />
-    </div>
+        <ContactPanels
+          active={props.tab}
+          data={
+            <ClientProfile detail={props.detail} viewAs={props.viewAs} onReload={props.onReload} />
+          }
+          quote={
+            props.detail.portfolio === null ? null : (
+              <PortfolioDetails
+                portfolio={props.detail.portfolio}
+                agentId={props.viewAs}
+                onDone={props.onReload}
+              />
+            )
+          }
+          finance={
+            <ClientFinances
+              active={props.tab === 'finanzas'}
+              policies={props.detail.portfolio?.policies ?? []}
+              viewAs={props.viewAs}
+            />
+          }
+          whatsapp={<EmbeddedCases links={props.detail.links} viewAs={props.viewAs} />}
+        />
+      </ContactEditing>
+    </SaveStatusProvider>
   );
 }
-
-function Header({ summary, onClose }: Pick<Props, 'summary' | 'onClose'>): JSX.Element {
+function Header({
+  summary,
+  onClose,
+  children,
+}: Pick<Props, 'summary' | 'onClose'> & { children: ReactNode }): JSX.Element {
   return (
     <header className="flex items-start gap-3 px-5 pt-5 pb-3">
       <Avatar name={summary.name} fallback={summary.wa_id ?? ''} size="lg" />
@@ -204,10 +188,11 @@ function Header({ summary, onClose }: Pick<Props, 'summary' | 'onClose'>): JSX.E
           {formatPhone(summary.wa_id)} · Agenda comercial
         </p>
       </div>
+      {children}
       <button
         type="button"
         aria-label="Cerrar ficha"
-        className="press h-8 w-8 shrink-0 rounded-lg hover:bg-neutral-100"
+        className="press h-10 w-10 shrink-0 rounded-lg hover:bg-neutral-100"
         onClick={onClose}
       >
         ✕

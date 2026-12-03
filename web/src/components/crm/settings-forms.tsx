@@ -9,15 +9,28 @@ import { updateAgentName } from '@/app/actions/crm';
 import { SaveIndicator, SaveStatusProvider } from './save-status';
 import { useAutosave } from './use-autosave';
 
-export function AgentNameForm({ name }: { name: string }): JSX.Element {
+/** `readOnly`: an admin's "ver como" shows the agent's name without saving changes. */
+export function AgentNameForm({
+  name,
+  readOnly = false,
+}: {
+  name: string;
+  readOnly?: boolean;
+}): JSX.Element {
   return (
     <SaveStatusProvider>
-      <AgentNameField name={name} />
+      <AgentNameField name={name} readOnly={readOnly} />
     </SaveStatusProvider>
   );
 }
 
-function AgentNameField({ name: initial }: { name: string }): JSX.Element {
+function AgentNameField({
+  name: initial,
+  readOnly,
+}: {
+  name: string;
+  readOnly: boolean;
+}): JSX.Element {
   const [name, setName] = useState(initial);
   const autosave = useAutosave(updateAgentName);
   return (
@@ -33,9 +46,10 @@ function AgentNameField({ name: initial }: { name: string }): JSX.Element {
         value={name}
         maxLength={80}
         autoComplete="name"
+        readOnly={readOnly}
         onChange={(e) => {
           setName(e.target.value);
-          if (e.target.value.trim() !== '') autosave.schedule(e.target.value);
+          if (!readOnly && e.target.value.trim() !== '') autosave.schedule(e.target.value);
         }}
         onBlur={autosave.flush}
         className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-[14px] outline-none focus:border-neutral-400 focus:ring-4 focus:ring-neutral-900/5"

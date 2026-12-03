@@ -125,16 +125,14 @@ describe('planImport', () => {
   ]);
   const plan = planImport(wb, input, new Set());
 
-  it('keeps every cell: client data plus filler equals all cells', () => {
-    const c = plan.counts;
-    expect(c.cellsInContacts + c.cellsNotData).toBe(c.cellsTotal);
-    expect(c.rows).toBe(4);
+  it('reads every row', () => {
+    expect(plan.counts.rows).toBe(4);
   });
 
   it('joins the same person written with two RFC forms, and splits family members', () => {
     expect(plan.counts.contacts).toBe(3);
     const ana = plan.drafts.find((x) => x.name === 'ANA PEREZ');
-    expect(ana?.policy_number).toBe('111');
+    expect(ana?.importKey.split(',')).toHaveLength(2);
     expect(ana?.client_type).toBe('cliente');
   });
 

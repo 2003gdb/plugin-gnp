@@ -1,20 +1,20 @@
 import type { JSX, ReactNode } from 'react';
 
-type ContactTab = 'datos' | 'mas' | 'conversacion' | 'expedientes';
+import type { Tab } from '@/lib/crm/list-query';
 interface PanelsProps {
-  readonly active: ContactTab;
+  readonly active: Tab;
   readonly data: ReactNode;
-  readonly more: ReactNode;
-  readonly conversation: ReactNode;
-  readonly cases: ReactNode;
+  readonly quote: ReactNode;
+  readonly finance?: ReactNode;
+  readonly whatsapp: ReactNode;
 }
 /** Stable types, positions and keys keep editors, drafts and receipts alive between tabs. */
 export function ContactPanels(props: PanelsProps): JSX.Element {
-  const panels: readonly [ContactTab, ReactNode][] = [
+  const panels: readonly (readonly [Tab, ReactNode])[] = [
     ['datos', props.data],
-    ['mas', props.more],
-    ['conversacion', props.conversation],
-    ['expedientes', props.cases],
+    ['cotizacion', props.quote],
+    ...(props.finance === undefined ? [] : [['finanzas', props.finance] as const]),
+    ['whatsapp', props.whatsapp],
   ];
   return (
     <>

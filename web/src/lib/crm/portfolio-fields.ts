@@ -1,8 +1,9 @@
 // People, cars and policies as the client panel shows and edits them. Shared by the screen and the
 // server: the server validates every edit against FIELDS, the database only accepts the same columns.
 import type { Json } from '@/types/database';
+import { QUOTE_FIELDS } from './quote-fields';
 
-export type Entity = 'contact' | 'vehicle' | 'policy';
+export type Entity = 'contact' | 'vehicle' | 'policy' | 'quote';
 type Kind = 'text' | 'date' | 'number' | 'bool' | 'select';
 type Row = readonly [
   string,
@@ -25,6 +26,13 @@ export interface FieldDef {
 const yesNo = [
   ['true', 'Sí'],
   ['false', 'No'],
+] as const;
+
+/** A relative's tie to the group's main person. */
+export const RELATIONSHIPS = [
+  ['pareja', 'Esposa(o)'],
+  ['hijo', 'Hijo(a)'],
+  ['otro', 'Otro'],
 ] as const;
 
 const contact = (section: string, rows: Row[]) =>
@@ -59,10 +67,26 @@ const policy = (section: string, rows: Row[]) =>
   }));
 
 export const FIELDS: readonly FieldDef[] = [
+  ...QUOTE_FIELDS,
+  ...contact('Perfil', [
+    ['business', 'Negocio', 'text', 200],
+    ['occupation', 'Trabajo', 'text', 200],
+    ['notes', 'Notas', 'text', 5000],
+  ]),
+  // A relative in Perfil → Familia: little is asked, mostly with one click.
+  ...contact('Familia', [
+    ['name', 'Nombre', 'text', 80],
+    ['relationship', 'Parentesco', 'select', undefined, RELATIONSHIPS],
+    ['age', 'Edad', 'number'],
+    ['drives', '¿Maneja?', 'bool', undefined, yesNo],
+    ['other_insurance', '¿Seguro con otra?', 'bool', undefined, yesNo],
+    ['other_insurer', '¿Con cuál?', 'text', 60],
+    ['direct_contact', 'César la contacta', 'bool', undefined, yesNo],
+  ]),
   ...contact('Persona', [
     ['first_names', 'Nombre(s)', 'text', 120],
-    ['last_name_1', 'Primer apellido', 'text', 80],
-    ['last_name_2', 'Segundo apellido', 'text', 80],
+    ['last_name_1', 'Apellido paterno', 'text', 80],
+    ['last_name_2', 'Apellido materno', 'text', 80],
     ['rfc', 'RFC', 'text', 13],
     [
       'person_type',
@@ -215,6 +239,50 @@ export const FIELDS: readonly FieldDef[] = [
 export const fieldDef = (entity: Entity, field: string): FieldDef | undefined =>
   FIELDS.find((f) => f.entity === entity && f.field === field);
 
+/** Fields César's Excel does not have: the client card shows them only after "⋯". */
+const MORE = new Set([
+  ...[
+    'person_type',
+    'birth_date',
+    'gender',
+    'nationality',
+    'birth_country',
+    'phone_type',
+    'pep',
+    'pep_agency',
+    'pep_role',
+    'business_name',
+    'incorporation_date',
+    'mercantile_folio',
+    'address_type',
+    'ext_number',
+    'int_number',
+    'state',
+    'country',
+    'fiscal_name',
+    'fiscal_regime',
+    'fiscal_address_same',
+  ].map((f) => `contact.${f}`),
+  ...['sub_brand', 'vehicle_type', 'origin', 'gnp_catalog_key', 'insured'].map(
+    (f) => `vehicle.${f}`,
+  ),
+  ...[
+    'business_name',
+    'indemnity_type',
+    'beneficiary_clause',
+    'special_authorization',
+    'payment_channel',
+  ].map((f) => `policy.${f}`),
+]);
+export const isMore = (def: FieldDef): boolean => MORE.has(`${def.entity}.${def.field}`);
+
+/** Long free text: a box that grows with the text. */
+const LONG = new Set(['policy.observations', 'policy.beneficiary_clause', 'contact.notes', 'quote.notes']);
+export const isLong = (def: FieldDef): boolean => LONG.has(`${def.entity}.${def.field}`);
+
+/** Counts: whole numbers only. */
+const INTEGER = new Set(['model_year', 'payments_count', 'age']);
+
 type Parsed = { ok: true; value: Json } | { ok: false; error: string };
 
 /** Stored in capitals, however the user types them. */
@@ -229,9 +297,12 @@ const PARSERS: Record<Kind, (def: FieldDef, v: string) => Parsed> = {
     /^\d{4}-\d{2}-\d{2}$/u.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
       ? { ok: true, value: v }
       : { ok: false, error: 'Fecha no válida.' },
-  number: (_def, v) => {
+  number: (def, v) => {
     const n = Number(v.replace(/[$,\s]/gu, ''));
-    return Number.isFinite(n) ? { ok: true, value: n } : { ok: false, error: 'Número no válido.' };
+    if (!Number.isFinite(n)) return { ok: false, error: 'Número no válido.' };
+    if (INTEGER.has(def.field) && !Number.isInteger(n))
+      return { ok: false, error: 'Escribe un número entero.' };
+    return { ok: true, value: n };
   },
   bool: (_def, v) =>
     v === 'true' || v === 'false'
@@ -250,7 +321,8 @@ export function parseFieldValue(def: FieldDef, raw: string): Parsed {
 }
 
 const isMoney = (def: FieldDef): boolean =>
-  def.kind === 'number' && def.section === 'Pagos' && def.field !== 'payments_count';
+  def.kind === 'number' &&
+  ((def.section === 'Pagos' && def.field !== 'payments_count') || def.entity === 'quote');
 
 function optionLabel(def: FieldDef, value: unknown): string {
   const label = def.options?.find(([o]) => o === value)?.[1];

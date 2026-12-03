@@ -1,8 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { JSX } from 'react';
 import { requireAgent } from '@/lib/auth';
-import { ConnectionBanner } from '@/components/crm/connection-banner';
-import { Sidebar } from '@/components/shell/sidebar';
+import { AppShell } from '@/components/shell/app-shell';
 import { createClient } from '@/lib/supabase/server';
 import { engineSidebarStatus } from '@/components/shell/engine-status';
 import { enginePortalSession } from '@/lib/engine-portal/server';
@@ -26,24 +25,18 @@ export default async function AppLayout({ children }: LayoutProps<'/'>): Promise
   const settings = session.ok
     ? await readAssistantSettings(session.value.client, session.value.tenantId)
     : session;
-  const disconnected = connection?.provider === 'kapso' && connection.status === 'disconnected';
 
   return (
-    <div className="flex min-h-dvh flex-col md:h-dvh md:flex-row">
-      <Sidebar
-        name={agent.name}
-        email={agent.email}
-        status={engineSidebarStatus(
-          settings.ok ? settings.value.assistant_enabled : null,
-          error === null ? connection : null,
-        )}
-      />
-      <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white md:rounded-xl md:border md:border-neutral-200/80 md:shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
-          {disconnected ? <ConnectionBanner reason={connection.status_reason} /> : null}
-          <main className="relative min-h-0 flex-1 overflow-y-auto">{children}</main>
-        </div>
-      </div>
-    </div>
+    <AppShell
+      name={agent.name}
+      email={agent.email}
+      status={engineSidebarStatus(
+        settings.ok ? settings.value.assistant_enabled : null,
+        error === null ? connection : null,
+      )}
+      connection={connection}
+    >
+      {children}
+    </AppShell>
   );
 }

@@ -1,34 +1,42 @@
 'use client';
 import type { JSX } from 'react';
 import type { ClientDetail } from '@/lib/crm/clients-data';
-import { CLIENT_TYPES, LINES } from '@/types';
-import type { ClientType, Line } from '@/types';
+import { fieldDef } from '@/lib/crm/portfolio-fields';
+import { LINES } from '@/types';
+import type { Line } from '@/types';
 import { useContactEditing } from './contact-editing';
-import { ChipsProp, DateProp, PropSection, SelectProp, TextProp } from './props';
+import { FieldRow } from './portfolio/edit-field';
+import { ChipsProp, PropSection, TextProp } from './props';
+
+const NAME_FIELDS = ['first_names', 'last_name_1', 'last_name_2'] as const;
 
 export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element {
   const editing = useContactEditing();
+  const person = detail.portfolio?.person;
   return (
     <div className="space-y-6">
       <PropSection title="Relación comercial">
-        <p className="pb-2 text-xs text-neutral-500">
-          Estos datos organizan tu agenda; no modifican a las personas ni los hechos de un
-          expediente.
-        </p>
-        <TextProp
-          label="Nombre en la agenda"
-          value={detail.name}
-          maxLength={80}
-          disabled={editing.disabled}
-          commit={(value) => editing.save('name', value, { name: value.trim() })}
-        />
-        <SelectProp
-          label="Relación"
-          value={detail.client_type}
-          options={CLIENT_TYPES}
-          disabled={editing.disabled}
-          commit={(value: ClientType) => editing.save('clientType', value, { client_type: value })}
-        />
+        {person === undefined || person.person_type === 'moral' ? (
+          <TextProp
+            label="Nombre"
+            value={detail.name}
+            maxLength={80}
+            disabled={editing.disabled}
+            commit={(value) => editing.save('name', value, { name: value.trim() })}
+          />
+        ) : (
+          NAME_FIELDS.map((field) => {
+            const def = fieldDef('contact', field);
+            return def === undefined ? null : (
+              <FieldRow
+                key={field}
+                def={def}
+                value={person[field]}
+                target={{ entity: 'contact', id: person.id, updatedAt: person.updated_at }}
+              />
+            );
+          })
+        )}
         <ChipsProp
           label="Ramos de interés"
           value={detail.lines}
@@ -36,17 +44,6 @@ export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element
           disabled={editing.disabled}
           commit={(value: Line[]) => editing.save('lines', value, { lines: value })}
         />
-        <DateProp
-          label="Próximo contacto"
-          value={detail.next_contact_on}
-          disabled={editing.disabled}
-          commit={(value) =>
-            editing.save('nextContactOn', value, { next_contact_on: value === '' ? null : value })
-          }
-        />
-        <p className="pt-1 text-xs text-neutral-500">
-          La fecha es un recordatorio de agenda; no programa mensajes automáticos.
-        </p>
       </PropSection>
     </div>
   );

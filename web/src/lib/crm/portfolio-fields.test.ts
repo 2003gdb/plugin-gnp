@@ -1,6 +1,13 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FIELDS, fieldDef, parseFieldValue, showValue } from './portfolio-fields';
-import { missingToQuote, policyStatus } from './portfolio-types';
+import { FIELDS, fieldDef, isMore, parseFieldValue, showValue } from './portfolio-fields';
+import {
+  currentInsurer,
+  patchPortfolio,
+  policyStatus,
+  rowPolicy,
+  stageFromPolicies,
+} from './portfolio-types';
 
 const def = (entity: 'contact' | 'vehicle' | 'policy', field: string) => {
   const d = fieldDef(entity, field);
@@ -40,10 +47,43 @@ describe('parseFieldValue', () => {
     expect(parseFieldValue(def('policy', 'cancelled'), 'true')).toEqual({ ok: true, value: true });
   });
 
+  it('takes whole numbers only for counts', () => {
+    expect(parseFieldValue(def('policy', 'payments_count'), '2.5').ok).toBe(false);
+    expect(parseFieldValue(def('policy', 'net_premium'), '2.5').ok).toBe(true);
+  });
+
+  it('lists only columns the database function lets the portal edit', () => {
+    // The newest migration that defines portfolio_editable.
+    const dir = new URL('../../../supabase/migrations/', import.meta.url);
+    const sql =
+      readdirSync(dir)
+        .sort()
+        .map((f) => readFileSync(new URL(f, dir), 'utf8'))
+        .filter((text) => text.includes('function public.portfolio_editable'))
+        .at(-1) ?? '';
+    for (const entity of ['contact', 'vehicle', 'policy', 'quote'] as const) {
+      const list =
+        new RegExp(`when '${entity}' then array\\[([^\\]]+)\\]`, 'u').exec(sql)?.[1] ?? '';
+      const editable = new Set([...list.matchAll(/'([a-z_0-9]+)'/gu)].map((m) => m[1]));
+      const missing = FIELDS.filter((f) => f.entity === entity && !editable.has(f.field));
+      expect(missing.map((f) => f.field)).toEqual([]);
+    }
+  });
+
   it('only lists columns the database lets the portal edit', () => {
-    const db = new Set(['contact', 'vehicle', 'policy']);
+    const db = new Set(['contact', 'vehicle', 'policy', 'quote']);
     expect(FIELDS.every((f) => db.has(f.entity))).toBe(true);
     expect(FIELDS.some((f) => f.field === 'agent_id' || f.field === 'id')).toBe(false);
+  });
+});
+
+describe('isMore', () => {
+  it("hides what César's Excel does not have behind ⋯", () => {
+    expect(isMore(def('contact', 'pep'))).toBe(true);
+    expect(isMore(def('vehicle', 'origin'))).toBe(true);
+    expect(isMore(def('contact', 'rfc'))).toBe(false);
+    expect(isMore(def('vehicle', 'plates'))).toBe(false);
+    expect(isMore(def('policy', 'total_premium'))).toBe(false);
   });
 });
 
@@ -56,31 +96,126 @@ describe('showValue', () => {
   });
 });
 
-describe('policy status and what is missing to quote', () => {
+describe('policy status', () => {
   it('reads the status from the dates unless César cancelled it', () => {
     expect(policyStatus({ cancelled: false, end_on: '2027-01-01' }, '2026-12-02')).toBe('vigente');
     expect(policyStatus({ cancelled: false, end_on: '2026-01-01' }, '2026-12-02')).toBe('vencida');
     expect(policyStatus({ cancelled: true, end_on: '2027-01-01' }, '2026-12-02')).toBe('cancelada');
     expect(policyStatus({ cancelled: false, end_on: null }, '2026-12-02')).toBe('sin fecha');
   });
+});
 
-  it('names what GNP needs and the person or their car lacks', () => {
-    const person = {
-      id: 'p1',
-      rfc: 'PELA800101',
-      birth_date: null,
-      gender: null,
-      person_type: 'fisica',
-      postal_code: '06600',
+describe('family', () => {
+  it('shows the insurer of a current policy, or none', () => {
+    const today = '2026-12-02';
+    expect(
+      currentInsurer([{ insurer: 'GNP', cancelled: false, end_on: '2027-01-01' }], today),
+    ).toBe('GNP');
+    expect(
+      currentInsurer([{ insurer: 'GNP', cancelled: false, end_on: '2026-01-01' }], today),
+    ).toBe(null);
+    expect(currentInsurer([{ insurer: 'GNP', cancelled: true, end_on: '2027-01-01' }], today)).toBe(
+      null,
+    );
+    expect(currentInsurer([], today)).toBe(null);
+  });
+
+  it('takes a whole age', () => {
+    expect(parseFieldValue(def('contact', 'age'), '34')).toEqual({ ok: true, value: 34 });
+    expect(parseFieldValue(def('contact', 'age'), '3.5').ok).toBe(false);
+  });
+
+  it('a relative edited in Familia changes in the group too', () => {
+    const p = {
+      person: { id: 'p1', updated_at: 't0' },
+      group: { main: null, members: [{ id: 'm1', updated_at: 't0', age: 3 }] },
+      vehicles: [],
+      policies: [],
+      quotes: [],
     };
-    const car = { contact_id: 'p1', insured: true, vehicle_type: null, vin: 'SHORT' };
-    const missing = missingToQuote({ person, vehicles: [car] });
-    expect(missing).toEqual([
-      'homoclave del RFC',
-      'fecha de nacimiento',
-      'género',
-      'tipo de vehículo',
-      'serie completa (17)',
-    ]);
+    const next = patchPortfolio(p, {
+      entity: 'contact',
+      id: 'm1',
+      field: 'age',
+      value: 4,
+      updatedAt: 't1',
+    });
+    expect(next.group.members).toEqual([{ id: 'm1', updated_at: 't1', age: 4 }]);
+  });
+});
+
+describe('rowPolicy', () => {
+  const p = (insurer: string, [start_on, end_on]: [string, string], cancelled = false) => ({
+    insurer,
+    start_on,
+    end_on,
+    cancelled,
+    cancel_date: null,
+    cancel_ot: null,
+    policy_number: `${insurer}-${start_on}`,
+    payment_frequency: 'MENSUAL',
+  });
+  it('shows the newest current policy and counts the other current ones', () => {
+    const policies = [
+      p('GNP', ['2025-01-01', '2026-01-01']),
+      p('Quálitas', ['2026-03-01', '2027-03-01']),
+      p('GNP', ['2026-05-01', '2027-05-01']),
+      p('AXA', ['2026-06-01', '2027-06-01'], true),
+    ];
+    expect(rowPolicy(policies, '2026-12-02')).toEqual({
+      insurer: 'GNP',
+      end_on: '2027-05-01',
+      number: 'GNP-2026-05-01',
+      payment: 'MENSUAL',
+      more: 1,
+      possibleCancellation: false,
+    });
+    expect(rowPolicy([p('GNP', ['2025-01-01', '2026-01-01'])], '2026-12-02')).toBeNull();
+  });
+  it('derives the stage using valid coverage and keeps the last day active', () => {
+    const today = '2026-12-02';
+    const active = p('GNP', ['2025-12-02', today]);
+    const possibleCancellation = { ...active, cancel_ot: 'OT123' };
+    expect(stageFromPolicies([], today)).toBe('prospecto');
+    expect(stageFromPolicies([possibleCancellation], today)).toBe('antiguo_cliente');
+    expect(stageFromPolicies([active, possibleCancellation], today)).toBe('cliente');
+    expect(stageFromPolicies([active], '2026-12-03')).toBe('antiguo_cliente');
+  });
+
+  it('marks an O.T. as a possible cancellation and skips confirmed cancellations', () => {
+    const proposed = { ...p('GNP', ['2026-05-01', '2027-05-01']), cancel_ot: 'OT123' };
+    const confirmed = { ...p('AXA', ['2026-06-01', '2027-06-01']), cancel_date: '2026-08-01' };
+    expect(rowPolicy([proposed, confirmed], '2026-12-02')).toMatchObject({
+      insurer: 'GNP',
+      more: 0,
+      possibleCancellation: true,
+    });
+  });
+});
+
+describe('patchPortfolio', () => {
+  it('changes one field of one row and its stamp, nothing else', () => {
+    const p = {
+      person: { id: 'p1', updated_at: 't0', notes: null },
+      group: { main: null, members: [{ id: 'm1', updated_at: 't0', age: 3 }] },
+      vehicles: [
+        { id: 'v1', updated_at: 't0', plates: 'AAA' },
+        { id: 'v2', updated_at: 't0', plates: 'BBB' },
+      ],
+      policies: [],
+      quotes: [],
+    };
+    const next = patchPortfolio(p, {
+      entity: 'vehicle',
+      id: 'v2',
+      field: 'plates',
+      value: 'CCC',
+      updatedAt: 't1',
+    });
+    expect(next).toEqual({
+      ...p,
+      vehicles: [p.vehicles[0], { id: 'v2', updated_at: 't1', plates: 'CCC' }],
+    });
+    expect(p.vehicles[1]?.plates).toBe('BBB');
   });
 });

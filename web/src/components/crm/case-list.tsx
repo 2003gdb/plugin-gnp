@@ -7,8 +7,11 @@ import { CASE_STAGE } from './case-labels';
 
 export function CaseList({
   result,
+  casePath = '/clientes/casos',
 }: {
   readonly result: PortalResult<readonly ConversationStatusRow[]>;
+  /** Where each case opens, followed by /<conversation>. */
+  readonly casePath?: string;
 }): JSX.Element {
   return (
     <section className="space-y-3" aria-label="Casos del motor">
@@ -29,7 +32,7 @@ export function CaseList({
           {result.value.map((row) => (
             <li key={row.conversation_id}>
               <Link
-                href={`/clientes/casos/${row.conversation_id}`}
+                href={`${casePath}/${row.conversation_id}`}
                 className="block min-w-0 space-y-1 rounded-xl border border-neutral-200/80 bg-white p-4 hover:bg-neutral-50"
               >
                 <p className="break-all font-medium">Caso {row.conversation_id}</p>

@@ -44,6 +44,7 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'synthetic-publishable-key');
   vi.stubEnv('SUPABASE_SECRET_KEY', 'synthetic-server-secret');
   vi.stubEnv('APP_URL', 'http://127.0.0.1:4300');
+  vi.stubEnv('PORTAL_REQUIRE_MFA', 'true');
   vi.stubEnv('PORTAL_BACKEND_URL', 'http://127.0.0.1:4301');
   vi.stubEnv('PORTAL_BACKEND_BYPASS_SECRET', 'synthetic-backend-bypass');
   sdk.claims.mockReset().mockResolvedValue({ data: { claims: verified }, error: null });
@@ -73,6 +74,20 @@ describe('CRM-01 · verified session composes with the real portal and server ac
       expect(await loadCaseWorkspace(CONVERSATION)).toEqual({ ok: false, error });
       expect(sdk.session).not.toHaveBeenCalled();
       expect(fetcher).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([undefined, 'false'])(
+    'accepts a verified password session when MFA is paused (%s)',
+    async (setting) => {
+      vi.stubEnv('PORTAL_REQUIRE_MFA', setting);
+      sdk.claims.mockResolvedValue({ data: { claims: { ...verified, aal: 'aal1' } }, error: null });
+      fetcher.mockResolvedValue(Response.json({}, { status: 403 }));
+      expect((await enginePortalSession()).ok).toBe(true);
+      expect(await loadCaseWorkspace(CONVERSATION)).toMatchObject({
+        ok: false,
+        error: 'forbidden',
+      });
     },
   );
 

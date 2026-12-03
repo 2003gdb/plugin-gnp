@@ -1,33 +1,68 @@
 'use client';
 
-// The clients table: five columns. Everything else is in the panel that opens on click. A row is a real
+// The clients table: four columns. Everything else is in the panel that opens on click. A row is a real
 // link (cmd+click opens a tab) but a plain click opens the panel at once, and hovering prefetches it.
 import type { JSX, MouseEvent } from 'react';
 import type { ClientRow } from '@/lib/crm/clients-data';
-import { CLIENT_TYPES, LINES } from '@/types';
-import type { ClientType, Stage } from '@/types';
-import { Avatar, Pill } from './avatar';
-import type { Tone } from './avatar';
-import { formatPhone, formatShortDate, stageLabel } from './format';
+import type { RowPolicy } from '@/lib/crm/portfolio-types';
+import { CLIENT_TYPES } from '@/types';
+import type { ClientType } from '@/types';
+import { Avatar, Pill, type Tone } from './avatar';
+import { daysUntil, formatDay, formatPhone } from './format';
 
-const STAGE_TONE: Record<Stage, Tone> = {
-  nuevo: 'blue',
-  en_proceso: 'violet',
-  listo: 'amber',
-  cotizado: 'green',
-  cerrado: 'gray',
+const TYPE_TONE: Record<ClientType, Tone> = {
+  prospecto: 'blue',
+  cliente: 'green',
+  antiguo_cliente: 'gray',
 };
 
-const typeLabel = (t: ClientType): string => CLIENT_TYPES.find((x) => x.value === t)?.label ?? t;
-const lineLabel = (l: string): string => LINES.find((x) => x.value === l)?.label ?? l;
+const OPEN_QUOTE = {
+  cotizando: { label: 'Cotizando', tone: 'blue' },
+  cotizada: { label: 'Cotizada', tone: 'violet' },
+} as const;
 
-const COLUMNS = [
-  'Agenda comercial',
-  'Etapa anterior',
-  'Relación',
-  'Ramos de interés',
-  'Contacto anterior',
-];
+const typeLabel = (t: ClientType): string => CLIENT_TYPES.find((x) => x.value === t)?.label ?? t;
+/** "MENSUAL" -> "Mensual". */
+const sentence = (text: string): string => text.charAt(0) + text.slice(1).toLowerCase();
+
+const COLUMNS = ['Nombre', 'Etapa', 'Cotización', 'Póliza'];
+
+const NONE = <span className="text-neutral-300">—</span>;
+
+/** Within this many days a policy is about to end: renewing it is the next sale. */
+const SOON = 30;
+
+function ending(endOn: string): { text: string; soon: boolean } {
+  const days = daysUntil(endOn);
+  if (days > SOON) return { text: `vence ${formatDay(endOn)}`, soon: false };
+  if (days === 0) return { text: 'vence hoy', soon: true };
+  if (days === 1) return { text: 'vence mañana', soon: true };
+  return { text: `vence en ${String(days)} días`, soon: true };
+}
+
+function Policy({ policy }: { policy: RowPolicy | null }): JSX.Element {
+  if (policy === null) return NONE;
+  const end = policy.possibleCancellation
+    ? { text: 'Posible cancelación', soon: true }
+    : ending(policy.end_on);
+  const detail = [policy.number, policy.payment === null ? null : sentence(policy.payment)].filter(
+    (x) => x !== null,
+  );
+  return (
+    <div className="whitespace-nowrap">
+      <p>
+        {policy.insurer} ·{' '}
+        <span className={end.soon ? 'font-medium text-amber-700' : undefined}>{end.text}</span>
+        {policy.more > 0 ? (
+          <span className="ml-1.5 text-neutral-400">+{String(policy.more)}</span>
+        ) : null}
+      </p>
+      {detail.length > 0 ? (
+        <p className="text-xs text-neutral-500 tabular-nums">{detail.join(' · ')}</p>
+      ) : null}
+    </div>
+  );
+}
 
 interface RowProps {
   client: ClientRow;
@@ -38,13 +73,13 @@ interface RowProps {
 }
 
 function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Element {
-  const last = c.last_contact_at;
   function click(e: MouseEvent<HTMLAnchorElement>): void {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // new tab: let the browser do it
     e.preventDefault();
     onOpen(c.id);
   }
   const phone = formatPhone(c.wa_id);
+  const quote = c.quoteStatus === null ? null : OPEN_QUOTE[c.quoteStatus];
   return (
     <tr
       onPointerEnter={() => {
@@ -71,18 +106,13 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
         </div>
       </td>
       <td className="px-4 py-2.5">
-        <Pill tone={STAGE_TONE[c.stage]}>{stageLabel(c.stage)}</Pill>
+        <Pill tone={TYPE_TONE[c.client_type]}>{typeLabel(c.client_type)}</Pill>
       </td>
-      <td className="whitespace-nowrap px-4 py-2.5 text-neutral-600">{typeLabel(c.client_type)}</td>
-      <td className="px-4 py-2.5 text-neutral-600">
-        {c.lines.length === 0 ? (
-          <span className="text-neutral-300">—</span>
-        ) : (
-          <span className="line-clamp-1">{c.lines.map(lineLabel).join(', ')}</span>
-        )}
+      <td className="px-4 py-2.5">
+        {quote === null ? NONE : <Pill tone={quote.tone}>{quote.label}</Pill>}
       </td>
-      <td className="whitespace-nowrap py-2.5 pr-5 pl-4 text-neutral-500 tabular-nums">
-        {last !== null ? formatShortDate(last) : <span className="text-neutral-300">—</span>}
+      <td className="py-2.5 pr-5 pl-4 text-neutral-600">
+        <Policy policy={c.policy} />
       </td>
     </tr>
   );

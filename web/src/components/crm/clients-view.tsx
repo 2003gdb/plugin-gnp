@@ -2,8 +2,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
-import { listPaths } from '@/lib/crm/list-query';
-import { createClientCache, createDetailLoader, loadPage } from './client-cache';
+import type { AttentionInfo } from '@/lib/crm/attention-reasons';
+import { financeToday } from '@/lib/crm/finance';
+import { rowPolicy, stageFromPolicies } from '@/lib/crm/portfolio-types';
+import { listPaths, listHref, type ListQuery } from '@/lib/crm/list-query';
+import { AttentionTable } from './attention-table';
+import type { FilterCache } from './filter-cache';
+import { createClientCache, createDetailLoader } from './client-cache';
 import { ClientDrawer } from './client-drawer';
 import type { Tab } from './client-drawer';
 import { ClientsTable } from './clients-table';
@@ -13,12 +18,17 @@ interface Props {
   initialRows: ClientRow[];
   initialMore: boolean;
   initialOpen: ClientDetail | null;
+  initialId: string | null;
+  query: ListQuery;
+  cache: FilterCache;
+  onListChange: () => void;
   initialTab: Tab;
   emptyText: string;
   /** The agent an admin is looking at ("ver como"); absent on the agent's own list. */
   viewAs?: string | undefined;
+  /** On the "Por atender" tab: why each client is there. Opened clients start on WhatsApp. */
+  attention?: Readonly<Record<string, AttentionInfo>> | undefined;
 }
-const ROW_KEYS = ['name', 'client_type', 'lines'] as const;
 function urlWithClient(id: string | null): string {
   const url = new URL(window.location.href);
   if (id === null) {
@@ -47,14 +57,22 @@ function useContactDetails(props: Props) {
     cache.patch(id, patch);
     setDetail((current) => (current?.id === id ? { ...current, ...patch } : current));
   }
-  function reload(id: string): void {
+  function reload(id: string, onLoaded: (detail: ClientDetail) => void): void {
     void loader.select(id, true).then((loaded) => {
-      if (loaded) setRevision((value) => value + 1);
+      if (!loaded) return;
+      const current = cache.get(id);
+      if (current === undefined) return;
+      onLoaded(current);
+      setRevision((value) => value + 1);
     });
   }
   function prefetch(id: string): void {
     void cache.load(id).catch(() => undefined);
   }
+  const { initialId, initialOpen } = props;
+  useEffect(() => {
+    if (initialId !== null && initialOpen === null) show(initialId);
+  }, [initialId, initialOpen, show]);
   return { detail, error, revision, show, change, reload, prefetch };
 }
 function usePanelNavigation(initial: string | null, show: (id: string | null) => void) {
@@ -77,19 +95,20 @@ function usePanelNavigation(initial: string | null, show: (id: string | null) =>
   }, [select]);
   function open(next: string): void {
     if (next === id) return;
-    window.history.pushState(window.history.state, '', urlWithClient(next));
+    window.history.pushState(null, '', urlWithClient(next));
     select(next);
   }
   function close(): void {
-    window.history.pushState(window.history.state, '', urlWithClient(null));
+    window.history.pushState(null, '', urlWithClient(null));
     select(null);
   }
   return { id, open, close };
 }
 function useClientRows(props: Props) {
-  const { api } = listPaths(props.viewAs);
+  const { cache, query } = props;
   const [rows, setRows] = useState(props.initialRows);
   const [more, setMore] = useState(props.initialMore);
+  const [offset, setOffset] = useState(props.initialRows.length);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
@@ -101,12 +120,14 @@ function useClientRows(props: Props) {
         if (!entries.some((entry) => entry.isIntersecting)) return;
         observer.disconnect();
         setLoading(true);
-        loadPage(new URL(window.location.href).searchParams, rows.length, api)
+        cache
+          .load(query, offset)
           .then((page) => {
-            setRows((current) => [
-              ...current,
-              ...page.rows.filter((row) => !current.some((item) => item.id === row.id)),
-            ]);
+            setRows((current) => {
+              const seen = new Set(current.map((row) => row.id));
+              return [...current, ...page.rows.filter((row) => !seen.has(row.id))];
+            });
+            setOffset(offset + page.rows.length);
             setMore(page.more);
           })
           .catch(() => {
@@ -122,19 +143,18 @@ function useClientRows(props: Props) {
     return () => {
       observer.disconnect();
     };
-  }, [more, loading, error, rows.length, sentinel, api]);
-  function change(id: string, patch: Partial<ClientDetail>): void {
-    const rowPatch = Object.fromEntries(
-      ROW_KEYS.filter((key) => key in patch).map((key) => [key, patch[key]]),
-    );
-    setRows((current) => current.map((row) => (row.id === id ? { ...row, ...rowPatch } : row)));
+  }, [more, loading, error, offset, sentinel, cache, query]);
+  function replace(detail: ClientDetail): void {
+    props.onListChange();
+    const updated = toRow(detail);
+    setRows((current) => current.map((row) => (row.id === updated.id ? updated : row)));
   }
   return {
     rows,
     loading,
+    replace,
     error,
     sentinel: setSentinel,
-    change,
     retry: () => {
       setError(undefined);
     },
@@ -143,13 +163,13 @@ function useClientRows(props: Props) {
 
 export function ClientsView(props: Props): JSX.Element {
   const details = useContactDetails(props);
-  const panel = usePanelNavigation(props.initialOpen?.id ?? null, details.show);
+  const panel = usePanelNavigation(props.initialId, details.show);
   const { sentinel, ...list } = useClientRows(props);
   const { path } = listPaths(props.viewAs);
   function change(patch: Partial<ClientDetail>): void {
     if (panel.id === null) return;
     details.change(panel.id, patch);
-    list.change(panel.id, patch);
+    if (details.detail?.id === panel.id) list.replace({ ...details.detail, ...patch });
   }
   return (
     <>
@@ -157,13 +177,23 @@ export function ClientsView(props: Props): JSX.Element {
         <p className="px-5 py-16 text-center text-[14px] text-neutral-400">{props.emptyText}</p>
       ) : (
         <div className="overflow-x-auto">
-          <ClientsTable
-            clients={list.rows}
-            hrefFor={(id) => `${path}?cliente=${encodeURIComponent(id)}`}
-            openId={panel.id}
-            onOpen={panel.open}
-            onPrefetch={details.prefetch}
-          />
+          {props.attention === undefined ? (
+            <ClientsTable
+              clients={list.rows}
+              hrefFor={(id) => listHref(props.query, { path, cliente: id })}
+              openId={panel.id}
+              onOpen={panel.open}
+              onPrefetch={details.prefetch}
+            />
+          ) : (
+            <AttentionTable
+              clients={list.rows}
+              info={props.attention}
+              hrefFor={(id) => listHref(props.query, { path, cliente: id })}
+              openId={panel.id}
+              onOpen={panel.open}
+            />
+          )}
           <div ref={sentinel} aria-hidden className="h-px" />
           <PaginationStatus list={list} />
         </div>
@@ -171,6 +201,11 @@ export function ClientsView(props: Props): JSX.Element {
       <SelectedClient props={props} details={details} panel={panel} list={list} onChange={change} />
     </>
   );
+}
+/** The panel tab a client opens on: the URL's for the first one, WhatsApp on "Por atender". */
+function openingTab(props: Props, id: string | null): Tab {
+  if (props.initialId !== null && props.initialId === id) return props.initialTab;
+  return props.attention === undefined ? 'datos' : 'whatsapp';
 }
 function SelectedClient({
   props,
@@ -197,12 +232,13 @@ function SelectedClient({
           revision={details.revision}
           detail={details.detail?.id === panel.id ? details.detail : undefined}
           error={details.error}
-          initialTab={props.initialOpen?.id === panel.id ? props.initialTab : 'datos'}
+          initialTab={openingTab(props, panel.id)}
           viewAs={props.viewAs}
           onClose={panel.close}
           onChange={onChange}
           onReload={() => {
-            if (panel.id !== null) details.reload(panel.id);
+            props.onListChange();
+            if (panel.id !== null) details.reload(panel.id, list.replace);
           }}
         />
       )}
@@ -233,13 +269,25 @@ function PaginationStatus({
   );
 }
 function toRow(detail: ClientDetail): ClientRow {
+  const quotes = detail.portfolio?.quotes ?? [];
+  const openStatus = quotes
+    .map(({ status }) => status)
+    .find((status) => status === 'cotizando' || status === 'cotizada');
+  const policies =
+    detail.portfolio?.policies.filter((policy) =>
+      policy.people.some(
+        ({ contact_id, role }) => contact_id === detail.id && role === 'contratante',
+      ),
+    ) ?? [];
+  const today = financeToday();
   return {
     id: detail.id,
     name: detail.name,
+    insurers: detail.portfolio?.person.insurers ?? [],
     wa_id: detail.wa_id,
-    stage: detail.stage,
-    client_type: detail.client_type,
-    lines: detail.lines,
-    last_contact_at: null,
+    client_type:
+      detail.portfolio === null ? detail.client_type : stageFromPolicies(policies, today),
+    quoteStatus: openStatus ?? null,
+    policy: rowPolicy(policies, today),
   };
 }
