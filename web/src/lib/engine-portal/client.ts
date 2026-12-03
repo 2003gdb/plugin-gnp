@@ -1,15 +1,17 @@
 import {
   actionAcceptedSchema,
-  captureFieldsSchema,
+  autoIntakeAssessmentSchema,
+  captureCatalogSchema,
   problemSchema,
   problemStatuses,
 } from '@insurance-agent-platform/contracts';
 import type {
   ActionAccepted,
+  AutoIntakeAssessment,
   PortalAction,
   ProblemReason,
   SpecError,
-  CaptureFields,
+  CaptureCatalog,
 } from '@insurance-agent-platform/contracts';
 import { z } from 'zod';
 import type { PortalFailure, PortalIssue, PortalResult } from './result';
@@ -48,14 +50,56 @@ interface ReadRequest<T> {
 export interface PortalClient {
   read<T>(request: ReadRequest<T>): Promise<PortalResult<readonly T[]>>;
   capture(action: PortalAction): Promise<PortalResult<ActionAccepted>>;
-  catalog(): Promise<PortalResult<CaptureFields>>;
+  catalog(): Promise<PortalResult<CaptureCatalog>>;
+  autoIntake(conversationId: string): Promise<PortalResult<AutoIntakeAssessment>>;
 }
 
-async function catalog(options: PortalClientOptions): Promise<PortalResult<CaptureFields>> {
+async function autoIntake(
+  options: PortalClientOptions,
+  conversationId: string,
+): Promise<PortalResult<AutoIntakeAssessment>> {
   if (options.backendUrl === undefined) return { ok: false, error: 'not_configured' };
   try {
     const response = await (options.fetcher ?? fetch)(
-      new URL('/portal/v1/capture-fields', options.backendUrl),
+      new URL(
+        `/portal/v1/conversations/${encodeURIComponent(conversationId)}/auto-intake`,
+        options.backendUrl,
+      ),
+      {
+        cache: 'no-store',
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
+        headers: {
+          Authorization: `Bearer ${options.accessToken}`,
+          ...(options.bypassSecret === undefined
+            ? {}
+            : { 'x-vercel-protection-bypass': options.bypassSecret }),
+        },
+      },
+    );
+    if (!response.ok)
+      return {
+        ok: false,
+        error: response.status === 404 ? 'not_configured' : failure(response.status),
+      };
+    const parsed = autoIntakeAssessmentSchema.safeParse(await response.json());
+    if (
+      !parsed.success ||
+      parsed.data.tenant_id !== options.tenantId ||
+      parsed.data.conversation_id !== conversationId
+    )
+      return { ok: false, error: 'invalid_data' };
+    return { ok: true, value: parsed.data };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
+}
+
+async function catalog(options: PortalClientOptions): Promise<PortalResult<CaptureCatalog>> {
+  if (options.backendUrl === undefined) return { ok: false, error: 'not_configured' };
+  try {
+    const response = await (options.fetcher ?? fetch)(
+      new URL('/portal/v1/capture-fields?catalog=auto-common-v1', options.backendUrl),
       {
         cache: 'no-store',
         redirect: 'error',
@@ -74,7 +118,7 @@ async function catalog(options: PortalClientOptions): Promise<PortalResult<Captu
         error: response.status === 404 ? 'not_configured' : failure(response.status),
       };
     const json: unknown = await response.json();
-    const parsed = captureFieldsSchema.safeParse(json);
+    const parsed = captureCatalogSchema.safeParse(json);
     return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: 'invalid_data' };
   } catch {
     return { ok: false, error: 'unavailable' };
@@ -238,5 +282,6 @@ export function portalClient(options: PortalClientOptions): PortalClient {
     read: (input) => read(options, input),
     capture: (action) => capture(options, action),
     catalog: () => catalog(options),
+    autoIntake: (conversationId) => autoIntake(options, conversationId),
   };
 }

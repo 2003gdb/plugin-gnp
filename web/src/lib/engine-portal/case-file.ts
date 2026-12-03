@@ -11,6 +11,7 @@ import {
 } from '@insurance-agent-platform/contracts';
 import type {
   AgentNoticeRow,
+  AutoIntakeAssessment,
   CaseFileFactRow,
   CaseFileFactVersionRow,
   CaseSubjectRow,
@@ -18,7 +19,7 @@ import type {
   ConversationPendingRow,
   ConversationStatusRow,
   PortalActionRow,
-  CaptureFields,
+  CaptureCatalog,
 } from '@insurance-agent-platform/contracts';
 import type { PortalClient } from './client';
 import type { PortalResult } from './result';
@@ -33,7 +34,8 @@ export interface CaseFile {
   readonly messages: readonly ConversationMessageRow[];
   readonly actions: readonly PortalActionRow[];
   /** Missing metadata leaves the case readable; no editor may invent a field catalog. */
-  readonly catalog: PortalResult<CaptureFields>;
+  readonly catalog: PortalResult<CaptureCatalog>;
+  readonly autoIntake: PortalResult<AutoIntakeAssessment>;
 }
 
 /** Serializable case data and server-computed capabilities; never a session or bearer token. */
@@ -60,7 +62,44 @@ interface CaseKey {
   readonly tenantId: string;
   readonly conversationId: string;
 }
-type Sections = Omit<CaseFile, 'status' | 'catalog'>;
+type Sections = Omit<CaseFile, 'status' | 'catalog' | 'autoIntake'>;
+
+/** Compare complete PostgreSQL fractions as well as the instant; JS Date alone drops microseconds. */
+function instantKey(instant: string): string {
+  const fraction = /\.(\d+)(?:Z|[+-]\d{2}:\d{2})$/u.exec(instant)?.[1] ?? '';
+  return `${String(Math.floor(Date.parse(instant) / 1000))}:${fraction.padEnd(9, '0')}`;
+}
+
+function sameAssessment(
+  assessment: AutoIntakeAssessment,
+  status: ConversationStatusRow,
+  sections: Sections,
+): boolean {
+  return (
+    assessment.last_turn === status.last_turn &&
+    instantKey(assessment.updated_at) === instantKey(status.updated_at) &&
+    assessment.fields.every((field) =>
+      field.subject_id === null
+        ? field.subject_kind === null
+        : sections.subjects.some(
+            (subject) =>
+              subject.subject_id === field.subject_id &&
+              subject.subject_kind === field.subject_kind,
+          ),
+    )
+  );
+}
+
+function assessmentIsStale(input: {
+  readonly catalog: CaseFile['catalog'];
+  readonly autoIntake: CaseFile['autoIntake'];
+  readonly status: ConversationStatusRow;
+  readonly sections: Sections;
+}): boolean {
+  if (!input.autoIntake.ok) return false;
+  if (!sameAssessment(input.autoIntake.value, input.status, input.sections)) return true;
+  return input.catalog.ok && input.autoIntake.value.spec_hash !== input.catalog.value.spec_hash;
+}
 
 async function readStatus(
   client: PortalClient,
@@ -171,7 +210,10 @@ export async function loadCaseFile(
   if (!initial.ok) return initial;
   const sections = await readSections(client, key.conversationId);
   if (!sections.ok) return sections;
-  const catalog = await client.catalog();
+  const [catalog, autoIntake] = await Promise.all([
+    client.catalog(),
+    client.autoIntake(key.conversationId),
+  ]);
   // Deliberately after all pages, not in their Promise.all: bracket the entire read with status.
   const latest = await readStatus(client, key);
   if (!latest.ok) return latest;
@@ -182,5 +224,7 @@ export async function loadCaseFile(
     latest.value.last_turn !== initial.value.last_turn
   )
     return { ok: false, error: 'stale' };
-  return { ok: true, value: { status: latest.value, ...sections.value, catalog } };
+  if (assessmentIsStale({ catalog, autoIntake, status: latest.value, sections: sections.value }))
+    return { ok: false, error: 'stale' };
+  return { ok: true, value: { status: latest.value, ...sections.value, catalog, autoIntake } };
 }

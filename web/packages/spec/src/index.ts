@@ -5,6 +5,9 @@
 /** Name of this package. */
 export const packageName = '@insurance-agent-platform/spec';
 
+export { autoIntakeSchema } from './schema/auto-intake.ts';
+export type { AutoIntake } from './schema/auto-intake.ts';
+
 export {
   fieldCaptureSchema,
   fieldCaptureFieldSchema,
@@ -64,6 +67,7 @@ export {
   specParametersSchema,
   textWithMarkers,
   VERSION_MARKERS,
+  VEHICLE_REFERENCE_MARKERS,
 } from './schema/parameters.ts';
 
 export type { Condition, EqualsSubject } from './schema/condition.ts';

@@ -2,6 +2,7 @@
 // Objects are strict: a key the export adds or drops fails here until the schema follows it.
 import { z } from 'zod';
 import { fieldCaptureSchema } from './field-capture.ts';
+import { autoIntakeSchema } from './auto-intake.ts';
 import { conditionSchema } from './condition.ts';
 import {
   botMessageIdSchema,
@@ -158,6 +159,12 @@ export const specShapeSchema = z
     condition_fields: z.record(fieldNameSchema, z.array(text).min(1).readonly()).readonly(),
     plugin_fields: z.array(pluginFieldSchema).min(1).readonly(),
     field_capture: fieldCaptureSchema.default({ fields: [], questions: [], signals: [] }),
+    auto_intake: autoIntakeSchema.default({
+      branch: 'AUTO',
+      version: 1,
+      fields: [],
+      requirements: [],
+    }),
     profiles: z.array(profileSchema).min(1).readonly(),
     scenarios: z.array(scenarioSchema).readonly(),
   })

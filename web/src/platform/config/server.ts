@@ -16,12 +16,22 @@ const optional = z
     return trimmed === undefined || trimmed === '' ? undefined : trimmed;
   });
 
+/** Comma separated auth user ids allowed to open /admin (read-only "ver como"). Empty = nobody. */
+const idList = optional.pipe(
+  z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined ? [] : v.split(',').map((id) => id.trim())))
+    .pipe(z.array(z.uuid())),
+);
+
 const serverSchema = z.object({
   supabaseSecretKey: z.string().min(1),
   appUrl: z.url(),
   kapsoApiKey: optional,
   kapsoWebhookSecret: optional,
   jotformApiKey: optional,
+  adminUserIds: idList,
 });
 
 export type ServerConfig = PublicConfig & z.infer<typeof serverSchema>;
@@ -32,6 +42,7 @@ export type ServerEnv = Readonly<{
   KAPSO_API_KEY: string | undefined;
   KAPSO_WEBHOOK_SECRET: string | undefined;
   JOTFORM_API_KEY: string | undefined;
+  ADMIN_USER_IDS?: string | undefined;
 }>;
 
 let cached: ServerConfig | undefined;
@@ -45,6 +56,7 @@ export function serverConfig(): ServerConfig {
       KAPSO_API_KEY: process.env['KAPSO_API_KEY'],
       KAPSO_WEBHOOK_SECRET: process.env['KAPSO_WEBHOOK_SECRET'],
       JOTFORM_API_KEY: process.env['JOTFORM_API_KEY'],
+      ADMIN_USER_IDS: process.env['ADMIN_USER_IDS'],
     }),
   };
   return cached;
@@ -58,6 +70,7 @@ export function parseServer(env: ServerEnv): z.infer<typeof serverSchema> {
     kapsoApiKey: env.KAPSO_API_KEY,
     kapsoWebhookSecret: env.KAPSO_WEBHOOK_SECRET,
     jotformApiKey: env.JOTFORM_API_KEY,
+    adminUserIds: env.ADMIN_USER_IDS,
   });
   if (!result.success) {
     const fields = result.error.issues.map((issue) => issue.path.join('.')).join(', ');

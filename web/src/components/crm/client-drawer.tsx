@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
+import type { Tab } from '@/lib/crm/list-query';
 import { Avatar } from './avatar';
 import { ClientDetails, DetailsSkeleton } from './client-details';
 import { ContactEditing } from './contact-editing';
@@ -9,10 +10,13 @@ import { ContactPanels } from './contact-panels';
 import { activateDrawer } from './drawer-focus';
 import { EmbeddedCases } from './embedded-case';
 import { formatPhone } from './format';
+import { HistoricalDetails } from './historical-details';
+import { PortfolioDetails } from './portfolio/portfolio-details';
+import { PortfolioSummary } from './portfolio/portfolio-summary';
 import { MessageThread } from './message-thread';
 import { SaveIndicator, SaveStatusProvider } from './save-status';
 
-export type Tab = 'datos' | 'conversacion' | 'expedientes';
+export type { Tab } from '@/lib/crm/list-query';
 interface Props {
   summary: ClientRow;
   detail: ClientDetail | undefined;
@@ -22,9 +26,12 @@ interface Props {
   onClose: () => void;
   onChange: (patch: Partial<ClientDetail>) => void;
   onReload: () => void;
+  /** The agent an admin is looking at ("ver como"): portfolio edits act for that agent. */
+  viewAs?: string | undefined;
 }
 const TABS = [
-  ['datos', 'Datos'],
+  ['datos', 'Resumen'],
+  ['mas', 'Más información'],
   ['conversacion', 'Conversación anterior'],
   ['expedientes', 'Expedientes'],
 ] as const;
@@ -132,9 +139,26 @@ function DrawerContent(
             <div className="mb-3">
               <SaveIndicator />
             </div>
+            {props.detail.portfolio === null ? null : (
+              <div className="mb-6">
+                <PortfolioSummary portfolio={props.detail.portfolio} />
+              </div>
+            )}
             <ClientDetails detail={props.detail} />
           </ContactEditing>
         </SaveStatusProvider>
+      }
+      more={
+        <div className="space-y-6">
+          {props.detail.portfolio === null ? null : (
+            <PortfolioDetails
+              portfolio={props.detail.portfolio}
+              agentId={props.viewAs}
+              onDone={props.onReload}
+            />
+          )}
+          <HistoricalDetails detail={props.detail} />
+        </div>
       }
       conversation={<PreviousConversation detail={props.detail} onPick={props.onPick} />}
       cases={<EmbeddedCases links={props.detail.links} />}
@@ -171,7 +195,7 @@ function PreviousConversation({
 function Header({ summary, onClose }: Pick<Props, 'summary' | 'onClose'>): JSX.Element {
   return (
     <header className="flex items-start gap-3 px-5 pt-5 pb-3">
-      <Avatar name={summary.name} fallback={summary.wa_id} size="lg" />
+      <Avatar name={summary.name} fallback={summary.wa_id ?? ''} size="lg" />
       <div className="min-w-0 flex-1">
         <h2 id="contact-title" className="break-words text-[19px] font-semibold">
           {summary.name === '' ? formatPhone(summary.wa_id) : summary.name}

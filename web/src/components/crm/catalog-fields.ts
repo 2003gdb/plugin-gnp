@@ -1,4 +1,4 @@
-import type { CaseSubjectRow, FieldCaptureField } from '@insurance-agent-platform/contracts';
+import type { CaseSubjectRow, CaptureCatalogField } from '@insurance-agent-platform/contracts';
 import type { CaseFile } from '@/lib/engine-portal/case-file';
 import { currentVersion } from '@/lib/engine-portal/correction';
 import type { CorrectionTarget } from './case-correction';
@@ -7,7 +7,7 @@ import type { CorrectionTarget } from './case-correction';
 export function availableCatalogFields(
   file: CaseFile,
   subject: CaseSubjectRow,
-): readonly FieldCaptureField[] {
+): readonly CaptureCatalogField[] {
   if (
     !file.catalog.ok ||
     !file.subjects.some(
@@ -17,6 +17,11 @@ export function availableCatalogFields(
     return [];
   const displayed = new Set([
     ...file.versions.filter((row) => row.subject_id === subject.subject_id).map((row) => row.field),
+    ...(file.autoIntake.ok
+      ? file.autoIntake.value.fields
+          .filter((field) => field.subject_id === subject.subject_id)
+          .map((field) => field.field)
+      : []),
     ...file.pending
       .filter((profile) => profile.applies)
       .flatMap((profile) =>

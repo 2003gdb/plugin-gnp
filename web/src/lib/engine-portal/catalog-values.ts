@@ -1,25 +1,20 @@
-import type { FieldCaptureField } from '@insurance-agent-platform/contracts';
+import type { CaptureCatalogField } from '@insurance-agent-platform/contracts';
 import { z } from 'zod';
 import type { PortalResult } from './result';
 
 const textValue = z.object({ kind: z.literal('text'), text: z.string() });
 
-function scalarAllowed(type: FieldCaptureField['type'], text: string): boolean {
-  switch (type.kind) {
-    case 'enum':
-      return type.values.includes(text);
-    case 'boolean':
-      return text === 'true' || text === 'false';
-    case 'year':
-      return /^[1-9]\d{3}$/u.test(text);
-    case 'text':
-    case 'postal_location':
-    case 'multi_enum':
-      return true;
-  }
+function scalarAllowed(type: CaptureCatalogField['type'], text: string): boolean {
+  if (type.kind === 'enum') return type.values.includes(text);
+  if (type.kind === 'boolean') return text === 'true' || text === 'false';
+  if (type.kind === 'year') return /^[1-9]\d{3}$/u.test(text);
+  if (type.kind === 'date') return z.iso.date().safeParse(text).success;
+  if (type.kind === 'email') return z.email().safeParse(text).success;
+  if (type.kind === 'postal_code') return /^\d{5}$/u.test(text);
+  return true;
 }
 
-function legalSet(field: FieldCaptureField, selected: readonly string[]): boolean {
+function legalSet(field: CaptureCatalogField, selected: readonly string[]): boolean {
   if (field.type.kind !== 'multi_enum') return false;
   const type = field.type;
   if (selected.length === 0 || new Set(selected).size !== selected.length) return false;
@@ -38,7 +33,7 @@ function legalSet(field: FieldCaptureField, selected: readonly string[]): boolea
 
 /** Lists use the documented JSON array of canonical codes, never CSV or an inferred absence. */
 export function catalogInput(
-  field: FieldCaptureField | undefined,
+  field: CaptureCatalogField | undefined,
   value: string,
 ): PortalResult<string> {
   const text = value.trim();
@@ -63,7 +58,7 @@ export function catalogInput(
 
 /** A pre-catalog free-text list is not silently replaced with unchecked boxes. */
 export function currentList(
-  field: FieldCaptureField,
+  field: CaptureCatalogField,
   normalized: unknown,
 ): PortalResult<readonly string[]> {
   if (field.type.kind !== 'multi_enum') return { ok: false, error: 'invalid_data' };
@@ -82,7 +77,7 @@ export function scalarCurrent(normalized: unknown): string {
 }
 
 export function formCatalogValue(
-  field: FieldCaptureField | undefined,
+  field: CaptureCatalogField | undefined,
   form: FormData,
 ): PortalResult<string> {
   if (field?.type.kind === 'multi_enum') {

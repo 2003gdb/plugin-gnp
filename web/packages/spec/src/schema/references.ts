@@ -152,6 +152,7 @@ function conditionProblems(node: Condition, index: Index, path: Path): Reference
   switch (node.kind) {
     case 'always':
     case 'carrier_requires':
+    case 'auto_intake_requires':
       return [];
     case 'handler':
       return absentOne(node.handler, [...path, 'handler'], index.handler);
@@ -321,10 +322,24 @@ function agentCaptureProblems(model: SpecModel, index: Index): ReferenceProblem[
   ];
 }
 
+/** VEH-01 references must resolve in the same canonical spec as the vehicle questions. */
+function vehicleReferenceProblems(model: SpecModel, index: Index): ReferenceProblem[] {
+  const reference = model.parameters.vehicle_reference;
+  return [
+    ...(['vehicle_question', 'identification_question'] as const).flatMap((key) =>
+      absentOne(reference[key], at('vehicle_reference', key), index.question),
+    ),
+    ...(
+      ['brand_field', 'model_field', 'year_field', 'version_field', 'transmission_field'] as const
+    ).flatMap((key) => absentOne(reference[key], at('vehicle_reference', key), index.pluginField)),
+  ];
+}
+
 function parameterValueProblems(model: SpecModel, index: Index): ReferenceProblem[] {
   const p = model.parameters;
   const extracted = new Set<string>(model.questions.flatMap((q) => q.data));
   return [
+    ...vehicleReferenceProblems(model, index),
     ...implicitContactProblems(model),
     ...absent(p.formats.email_fields, at('formats', 'email_fields'), {
       known: extracted,
@@ -725,6 +740,49 @@ function fieldCaptureProblems(model: SpecModel, index: Index): ReferenceProblem[
 }
 
 /** Every broken reference of the export; an empty list means it holds together. */
+function autoIntakeProblems(model: SpecModel, index: Index): ReferenceProblem[] {
+  const base = ['auto_intake'] as const;
+  const definitions = model.auto_intake.fields.map((field) => field.field);
+  const problems = repeated(definitions, [...base, 'fields'], 'field');
+  model.auto_intake.fields.forEach((field, position) => {
+    problems.push(
+      ...absentOne(field.field, [...base, 'fields', position, 'field'], index.pluginField),
+    );
+  });
+  const seen = new Set<string>();
+  model.auto_intake.requirements.forEach((entry, position) => {
+    const path = [...base, 'requirements', position];
+    problems.push(...absentOne(entry.question, [...path, 'question'], index.question));
+    problems.push(...absentOne(entry.field, [...path, 'field'], index.pluginField));
+    if (!definitions.includes(entry.field))
+      problems.push({ path, message: 'auto_intake requirement has no field definition' });
+    if (
+      model.questions
+        .find((question) => question.id === entry.question)
+        ?.data.includes(entry.field) !== true
+    )
+      problems.push({ path, message: 'auto_intake requirement is not a field of its question' });
+    const key = JSON.stringify([entry.question, entry.field, entry.subject]);
+    if (seen.has(key)) problems.push({ path, message: 'auto_intake requirement is repeated' });
+    seen.add(key);
+    if (entry.when !== undefined) {
+      problems.push(...conditionProblems(entry.when, index, [...path, 'when']));
+      if (carrierDependent(entry.when))
+        problems.push({ path, message: 'auto_intake cannot depend on a carrier profile' });
+    }
+  });
+  return problems;
+}
+
+function carrierDependent(condition: Condition): boolean {
+  if (condition.kind === 'carrier_requires' || condition.kind === 'auto_intake_requires')
+    return true;
+  return (
+    (condition.kind === 'and' || condition.kind === 'or') && condition.nodes.some(carrierDependent)
+  );
+}
+
+/** Every broken reference of the export, including the independent common AUTO contract. */
 export function findReferenceProblems(model: SpecModel): readonly ReferenceProblem[] {
   const index = indexOf(model);
   return [
@@ -738,5 +796,6 @@ export function findReferenceProblems(model: SpecModel): readonly ReferenceProbl
     ...parameterValueProblems(model, index),
     ...vocabularyProblems(model),
     ...fieldCaptureProblems(model, index),
+    ...autoIntakeProblems(model, index),
   ];
 }

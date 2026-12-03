@@ -13,6 +13,7 @@ import { controlActionLabel } from '@/lib/engine-portal/control-progress';
 import type { ControlOperations } from './use-engine-control';
 import { CaseCorrection } from './case-correction';
 import { NewCaseField } from './new-case-field';
+import { CommonAutoIntake } from './common-auto-intake';
 import type { CorrectionOperations } from './case-correction';
 import { NOTICE_TEXT, REJECTION_TEXT } from './case-labels';
 import {
@@ -51,7 +52,13 @@ function CaseField(
   const current = versions.find((row) => row.is_current);
   const version = currentVersion(file, { subjectId, field });
   const metadata = file.catalog.ok
-    ? file.catalog.value.fields.find((entry) => entry.field === field)
+    ? file.catalog.value.fields.find(
+        (entry) =>
+          entry.field === field &&
+          file.subjects.some(
+            (subject) => subject.subject_id === subjectId && subject.subject_kind === entry.subject,
+          ),
+      )
     : undefined;
   return (
     <div className="space-y-3 border-t pt-3">
@@ -92,6 +99,11 @@ function CaseSubject(props: FieldsProps & { readonly subject: CaseSubjectRow }):
       ...file.versions
         .filter((row) => row.subject_id === subject.subject_id)
         .map((row) => row.field),
+      ...(file.autoIntake.ok
+        ? file.autoIntake.value.fields
+            .filter((field) => field.subject_id === subject.subject_id)
+            .map((field) => field.field)
+        : []),
       ...file.pending
         .filter((profile) => profile.applies)
         .flatMap((profile) =>
@@ -195,6 +207,7 @@ export function CaseWorkspace(props: WorkspaceProps): JSX.Element {
         />
       )}
       <CasePending file={file} />
+      <CommonAutoIntake file={file} />
       <CaseFields file={file} operations={{ ...props.operations, reload }} canEdit={canEdit} />
       <CaseNotices file={file} />
       <CaseMessages file={file} />

@@ -1,6 +1,8 @@
 import type { JSX, ReactNode } from 'react';
 import { connectWhatsapp } from '@/app/actions/whatsapp';
 import { AgentNameForm, PendingButton } from '@/components/crm/settings-forms';
+import { GnpSettingsForm } from '@/components/crm/gnp-settings-form';
+import { gnpFormValues } from '@/lib/crm/gnp-settings';
 import { LiveEngineSettings } from '@/components/crm/live-engine-settings';
 import { readAssistantSettings } from '@/lib/engine-portal/controls';
 import { enginePortalSession } from '@/lib/engine-portal/server';
@@ -123,6 +125,16 @@ export default async function AjustesPage(): Promise<JSX.Element> {
     logger.error('ajustes_connection_failed', { error });
     throw new Error('No se pudo cargar tu conexión de WhatsApp.');
   }
+  const { data: gnp, error: gnpError } = await supabase
+    .from('agent_gnp_settings')
+    .select('*')
+    .eq('agent_id', agent.id)
+    .maybeSingle();
+  // A failed read must not show the defaults: saving them would overwrite the stored values.
+  if (gnpError !== null) {
+    logger.error('ajustes_gnp_settings_failed', { error: gnpError });
+    throw new Error('No se pudieron cargar tus datos para GNP.');
+  }
   return (
     <div className="mx-auto max-w-xl space-y-8 px-5 py-8">
       <h1 className="text-[22px] font-semibold">Ajustes</h1>
@@ -131,6 +143,10 @@ export default async function AjustesPage(): Promise<JSX.Element> {
 
       <Section title="Asistente">
         <EngineSettings />
+      </Section>
+
+      <Section title="Datos para GNP">
+        <GnpSettingsForm initial={gnpFormValues(gnp)} />
       </Section>
 
       <Section title="Tu perfil">

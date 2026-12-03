@@ -54,7 +54,7 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
     >
       <td className="py-2.5 pr-4 pl-5">
         <div className="flex items-center gap-3">
-          <Avatar name={c.name} fallback={c.wa_id} />
+          <Avatar name={c.name} fallback={c.wa_id ?? ''} />
           <div className="min-w-0">
             <a
               href={href}

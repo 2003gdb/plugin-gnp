@@ -1,7 +1,7 @@
 import { captureFieldSchema, portalActionRowSchema } from '@insurance-agent-platform/contracts';
 import type {
   ActionAccepted,
-  CaptureFields,
+  CaptureCatalog,
   PortalAction,
 } from '@insurance-agent-platform/contracts';
 import { loadCaseFile } from './case-file';
@@ -51,7 +51,7 @@ function editionIssue(file: CaseFile): PortalIssue | undefined {
   if (file.status.consent_pending) return 'consent_pending';
   return file.catalog.ok ? undefined : file.catalog.error;
 }
-function validCatalogValue(catalog: CaptureFields, action: CaptureAction): boolean {
+function validCatalogValue(catalog: CaptureCatalog, action: CaptureAction): boolean {
   if (action.value === undefined) return true;
   const metadata = catalog.fields.find((field) => field.field === action.field);
   const parsed = catalogInput(metadata, action.value);

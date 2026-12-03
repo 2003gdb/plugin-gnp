@@ -19,7 +19,7 @@ export const legacyContactSchema = z.object({
   id: z.uuid(),
   agent_id: z.uuid(),
   name: z.string(),
-  wa_id: z.string(),
+  wa_id: z.string().nullable(),
 });
 export type LegacyContact = z.infer<typeof legacyContactSchema>;
 export type LegacyLinkAction = z.infer<typeof linkLegacyContactSchema>;

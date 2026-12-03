@@ -34,6 +34,8 @@ const positive = z.int().positive();
  */
 export const OPTION_MARKERS = ['etiqueta', 'importe', 'frecuencia'] as const;
 export const VERSION_MARKERS = ['numero'] as const;
+/** VEH-01: public reference labels and their source, never an insurer key or an offer. */
+export const VEHICLE_REFERENCE_MARKERS = ['versiones_vehiculares', 'fuentes_vehiculares'] as const;
 
 /** Whether the markers of a text are exactly these, one by one and in this order. */
 function hasExactly(text: string, markers: readonly string[]): boolean {
@@ -47,7 +49,7 @@ function hasExactly(text: string, markers: readonly string[]): boolean {
  */
 export const textWithMarkers = (key: string, markers: readonly string[]): z.ZodString =>
   z.string().refine((text) => hasExactly(text, markers), {
-    message: `${key} must name {${markers.join('}, {')}}, in order`,
+    error: `${key} must name {${markers.join('}, {')}}, in order`,
   });
 
 /**
@@ -59,7 +61,7 @@ const relationWordsSchema = (key: string) =>
     .array(z.string().trim().min(1))
     .min(1)
     .refine((words) => new Set(words).size === words.length, {
-      message: `${key} has repeated words`,
+      error: `${key} has repeated words`,
     })
     .readonly();
 
@@ -100,7 +102,7 @@ export const specParametersSchema = z
         identity_notice: noticeKindSchema,
       })
       .refine((subjects) => Object.values(subjects.context_roles).includes(subjects.channel_role), {
-        message: 'subjects.channel_role is not the role of any context of subjects.context_roles',
+        error: 'subjects.channel_role is not the role of any context of subjects.context_roles',
         path: ['channel_role'],
       })
       .refine(
@@ -110,7 +112,7 @@ export const specParametersSchema = z
               (role === subjects.channel_role) === (subjects.role_descriptions[role] === undefined),
           ),
         {
-          message:
+          error:
             'subjects.role_descriptions must describe every role but subjects.channel_role, and only those',
           path: ['role_descriptions'],
         },
@@ -119,13 +121,31 @@ export const specParametersSchema = z
         (subjects) =>
           subjects.indefinite_articles.every((word) => subjects.relation_articles.includes(word)),
         {
-          message: 'subjects.indefinite_articles must be words of subjects.relation_articles',
+          error: 'subjects.indefinite_articles must be words of subjects.relation_articles',
           path: ['indefinite_articles'],
         },
       )
       .readonly(),
     /** The fields whose email syntax the engine checks (formats.email_fields, V10). */
     formats: z.strictObject({ email_fields: z.array(fieldNameSchema).readonly() }).readonly(),
+    /** VEH-01: reference candidates only enrich a vehicle question the engine already selected. */
+    vehicle_reference: z
+      .strictObject({
+        max_candidates: positive,
+        vehicle_question: questionIdSchema,
+        identification_question: questionIdSchema,
+        brand_field: fieldNameSchema,
+        model_field: fieldNameSchema,
+        year_field: fieldNameSchema,
+        version_field: fieldNameSchema,
+        transmission_field: fieldNameSchema,
+        manufacturer_level: z.string().trim().min(1),
+        versions_prompt: textWithMarkers(
+          'vehicle_reference.versions_prompt',
+          VEHICLE_REFERENCE_MARKERS,
+        ),
+      })
+      .readonly(),
     turn: z
       .strictObject({
         exit_ranking: exits,
@@ -215,7 +235,7 @@ export const specParametersSchema = z
     message_burst: z
       .strictObject({ quiet_seconds: positive, max_seconds: positive })
       .refine((burst) => burst.max_seconds > burst.quiet_seconds, {
-        message: 'message_burst.max_seconds is not greater than message_burst.quiet_seconds',
+        error: 'message_burst.max_seconds is not greater than message_burst.quiet_seconds',
       })
       .readonly(),
     /** The attempts of the server at an incoming event, and César's notice when they run out. */

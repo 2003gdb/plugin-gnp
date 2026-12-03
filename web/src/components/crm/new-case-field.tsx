@@ -46,7 +46,8 @@ export function NewCaseField({
         </select>
       </label>
       <p className="text-xs text-neutral-500">
-        Esta captura no declara requisitos de aseguradora ni copia datos de la agenda.
+        Guarda el dato únicamente para este sujeto, con fuente e historial. Esta captura no declara
+        requisitos de aseguradora ni copia datos de la agenda.
       </p>
       {target === null || selected === undefined ? null : (
         <CaseCorrection

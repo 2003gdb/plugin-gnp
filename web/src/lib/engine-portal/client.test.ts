@@ -14,12 +14,24 @@ import {
   fixtureRows,
 } from './test-support/fixture';
 
+function expectBackendRead(
+  calls: readonly { readonly url: URL; readonly init: RequestInit | undefined }[],
+  path: string,
+): URL {
+  const call = calls.find(({ url }) => url.pathname === path);
+  if (call === undefined) throw new Error('backend read was not made');
+  expect(new Headers(call.init?.headers).get('Authorization')).toBe('Bearer synthetic-user-token');
+  expect(call.init?.cache).toBe('no-store');
+  expect(call.url.toString()).not.toContain('synthetic-user-token');
+  return call.url;
+}
+
 describe('CRM-01 · user JWT reads the canonical case file and sends versioned corrections', () => {
   it('uses only portal_api, tenant and case filters, a user bearer and no-store; no credentials in URLs', async () => {
     const { client, calls } = fakePortal();
     const result = await loadCaseFile(client, { tenantId: TENANT, conversationId: CONVERSATION });
     expect(result.ok).toBe(true);
-    expect(calls).toHaveLength(16);
+    expect(calls).toHaveLength(17);
     for (const { url, init } of calls.filter(({ url }) => url.pathname.startsWith('/rest/'))) {
       const headers = new Headers(init?.headers);
       expect(url.pathname).toMatch(/^\/rest\/v1\//);
@@ -33,11 +45,13 @@ describe('CRM-01 · user JWT reads the canonical case file and sends versioned c
       expect(init?.cache).toBe('no-store');
       expect(init?.redirect).toBe('error');
     }
-    const metadata = calls.find(({ url }) => url.pathname === '/portal/v1/capture-fields');
-    expect(new Headers(metadata?.init?.headers).get('Authorization')).toBe(
-      'Bearer synthetic-user-token',
+    const metadata = expectBackendRead(calls, '/portal/v1/capture-fields');
+    expect(metadata.searchParams.get('catalog')).toBe('auto-common-v1');
+    const assessment = expectBackendRead(
+      calls,
+      `/portal/v1/conversations/${CONVERSATION}/auto-intake`,
     );
-    expect(metadata?.init?.cache).toBe('no-store');
+    expect(assessment.searchParams.has('tenant_id')).toBe(false);
   });
 
   it('pending is not applied; the exact subject, expected version and idempotency id go to the backend', async () => {

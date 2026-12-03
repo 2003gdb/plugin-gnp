@@ -58,35 +58,51 @@ export function ProfileStep({ name: initialName }: { name: string }): JSX.Elemen
           setName(event.target.value);
         }}
       />
-      <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-medium text-neutral-700">
-          ¿Eres agente o corredor?
-        </legend>
-        <div className="grid grid-cols-2 gap-3">
-          {AGENT_TYPES.map((type) => {
-            const selected = agentType === type.value;
-            return (
-              <button
-                key={type.value}
-                type="button"
-                aria-pressed={selected}
-                disabled={pending}
-                onClick={() => {
-                  setProblem(undefined);
-                  setAgentType(type.value);
-                }}
-                className={`rounded-xl border px-4 py-4 text-base font-medium disabled:opacity-50 ${
-                  selected
-                    ? 'border-neutral-900 bg-neutral-900 text-white'
-                    : 'border-neutral-300 bg-white text-neutral-900 hover:border-neutral-500'
-                }`}
-              >
-                {type.label}
-              </button>
-            );
-          })}
-        </div>
-      </fieldset>
+      <AgentTypePicker
+        value={agentType}
+        disabled={pending}
+        onPick={(type) => {
+          setProblem(undefined);
+          setAgentType(type);
+        }}
+      />
     </WizardScreen>
+  );
+}
+
+function AgentTypePicker(props: {
+  value: AgentType | undefined;
+  disabled: boolean;
+  onPick: (type: AgentType) => void;
+}): JSX.Element {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-2 text-sm font-medium text-neutral-700">
+        ¿Eres agente o corredor?
+      </legend>
+      <div className="grid grid-cols-2 gap-3">
+        {AGENT_TYPES.map((type) => {
+          const selected = props.value === type.value;
+          return (
+            <button
+              key={type.value}
+              type="button"
+              aria-pressed={selected}
+              disabled={props.disabled}
+              onClick={() => {
+                props.onPick(type.value);
+              }}
+              className={`rounded-xl border px-4 py-4 text-base font-medium disabled:opacity-50 ${
+                selected
+                  ? 'border-neutral-900 bg-neutral-900 text-white'
+                  : 'border-neutral-300 bg-white text-neutral-900 hover:border-neutral-500'
+              }`}
+            >
+              {type.label}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
