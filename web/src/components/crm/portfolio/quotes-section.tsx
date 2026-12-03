@@ -123,6 +123,25 @@ function QuoteStatusChips({
   );
 }
 
+function QuoteSummary({ quote }: { quote: QuoteView }): JSX.Element {
+  return (
+    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm font-medium">
+      <span className="min-w-0 flex-1 break-words">
+        {quote.insurer ?? 'Cotización'}
+        {quote.package === null ? '' : ` · ${quote.package}`}
+      </span>
+      <span
+        className={`rounded-full px-2 py-0.5 text-xs ${CHIP_STYLE[quote.status] ?? 'bg-neutral-100'}`}
+      >
+        {QUOTE_STATUSES.find(([status]) => status === quote.status)?.[1] ?? 'Cotización'}
+      </span>
+      <span aria-hidden="true" className="text-neutral-500 group-open:rotate-90">
+        <ChevronIcon />
+      </span>
+    </summary>
+  );
+}
+
 function QuoteCard({
   quote,
   agentId,
@@ -133,6 +152,7 @@ function QuoteCard({
   const editing = useContactEditing();
   const action = useQuoteAction(onDone);
   const saving = useSaving();
+  const [open, setOpen] = useState(initiallyOpen);
   const target = { entity: 'quote', id: quote.id, updatedAt: quote.updated_at } as const;
   const choose = (status: QuoteStatus): void => {
     if (status === quote.status || quote.status === 'ganada') return;
@@ -148,21 +168,14 @@ function QuoteCard({
     );
   };
   return (
-    <details open={initiallyOpen} className="group rounded-lg border border-neutral-200 bg-white">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm font-medium">
-        <span className="min-w-0 flex-1 break-words">
-          {quote.insurer ?? 'Cotización'}
-          {quote.package === null ? '' : ` · ${quote.package}`}
-        </span>
-        <span
-          className={`rounded-full px-2 py-0.5 text-xs ${CHIP_STYLE[quote.status] ?? 'bg-neutral-100'}`}
-        >
-          {QUOTE_STATUSES.find(([status]) => status === quote.status)?.[1] ?? 'Cotización'}
-        </span>
-        <span aria-hidden="true" className="text-neutral-500 group-open:rotate-90">
-          <ChevronIcon />
-        </span>
-      </summary>
+    <details
+      open={open}
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open);
+      }}
+      className="group rounded-lg border border-neutral-200 bg-white"
+    >
+      <QuoteSummary quote={quote} />
       <div className="space-y-3 border-t border-neutral-100 p-3">
         {quote.status === 'ganada' ? null : (
           <QuoteStatusChips

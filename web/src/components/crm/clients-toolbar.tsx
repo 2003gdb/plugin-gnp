@@ -218,7 +218,7 @@ function Search({ query, path }: { query: ListQuery; path: string | undefined })
       <input
         type="search"
         value={value}
-        placeholder="Buscar por nombre, teléfono, RFC, serie, placas o póliza"
+        placeholder="Buscar nombre, teléfono, placas o póliza"
         onChange={(e) => {
           setValue(e.target.value);
         }}
