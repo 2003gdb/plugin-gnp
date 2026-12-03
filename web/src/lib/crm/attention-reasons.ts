@@ -31,25 +31,6 @@ export function phoneKey(phone: string | null): string | null {
   return digits.length >= 10 ? digits.slice(-10) : null;
 }
 
-/** The bot's stage of each phone's newest conversation, by phone key. */
-export function stagesByPhone(
-  cases: readonly Pick<
-    ConversationStatusRow,
-    'customer_whatsapp' | 'crm_stage' | 'last_customer_message_at'
-  >[],
-): Map<string, ConversationStatusRow['crm_stage']> {
-  const at = (iso: string | null): number => (iso === null ? 0 : Date.parse(iso));
-  const newest = new Map<string, (typeof cases)[number]>();
-  for (const row of cases) {
-    const key = phoneKey(row.customer_whatsapp);
-    if (key === null) continue;
-    const seen = newest.get(key);
-    if (seen === undefined || at(row.last_customer_message_at) > at(seen.last_customer_message_at))
-      newest.set(key, row);
-  }
-  return new Map([...newest].map(([key, row]) => [key, row.crm_stage]));
-}
-
 /** One row of the "Por atender" tab: why it is there and since when the customer waits. */
 export interface AttentionInfo {
   readonly reason: Reason;

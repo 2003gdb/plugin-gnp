@@ -3,13 +3,11 @@
 // The clients table: four columns. Everything else is in the panel that opens on click. A row is a real
 // link (cmd+click opens a tab) but a plain click opens the panel at once, and hovering prefetches it.
 import type { JSX, MouseEvent } from 'react';
-import type { CrmStage } from '@insurance-agent-platform/contracts';
 import type { ClientRow } from '@/lib/crm/clients-data';
 import type { RowPolicy } from '@/lib/crm/portfolio-types';
 import { CLIENT_TYPES } from '@/types';
 import type { ClientType } from '@/types';
 import { Avatar, Pill, type Tone } from './avatar';
-import { CASE_STAGE } from './case-labels';
 import { daysUntil, formatDay, formatPhone } from './format';
 
 const TYPE_TONE: Record<ClientType, Tone> = {
@@ -18,21 +16,16 @@ const TYPE_TONE: Record<ClientType, Tone> = {
   antiguo_cliente: 'gray',
 };
 
-// The bot's stages, in the order a sale moves; amber where César has to act.
-const STAGE_TONE: Record<CrmStage, Tone> = {
-  nuevo: 'blue',
-  en_proceso: 'violet',
-  listo: 'amber',
-  requiere_agente: 'amber',
-  cotizado: 'green',
-  cerrado: 'gray',
-};
+const OPEN_QUOTE = {
+  cotizando: { label: 'Cotizando', tone: 'blue' },
+  cotizada: { label: 'Cotizada', tone: 'violet' },
+} as const;
 
 const typeLabel = (t: ClientType): string => CLIENT_TYPES.find((x) => x.value === t)?.label ?? t;
 /** "MENSUAL" -> "Mensual". */
 const sentence = (text: string): string => text.charAt(0) + text.slice(1).toLowerCase();
 
-const COLUMNS = ['Nombre', 'Tipo', 'Etapa', 'Póliza'];
+const COLUMNS = ['Nombre', 'Etapa', 'Cotización', 'Póliza'];
 
 const NONE = <span className="text-neutral-300">—</span>;
 
@@ -49,7 +42,9 @@ function ending(endOn: string): { text: string; soon: boolean } {
 
 function Policy({ policy }: { policy: RowPolicy | null }): JSX.Element {
   if (policy === null) return NONE;
-  const end = ending(policy.end_on);
+  const end = policy.possibleCancellation
+    ? { text: 'Posible cancelación', soon: true }
+    : ending(policy.end_on);
   const detail = [policy.number, policy.payment === null ? null : sentence(policy.payment)].filter(
     (x) => x !== null,
   );
@@ -84,6 +79,7 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
     onOpen(c.id);
   }
   const phone = formatPhone(c.wa_id);
+  const quote = c.quoteStatus === null ? null : OPEN_QUOTE[c.quoteStatus];
   return (
     <tr
       onPointerEnter={() => {
@@ -113,7 +109,7 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
         <Pill tone={TYPE_TONE[c.client_type]}>{typeLabel(c.client_type)}</Pill>
       </td>
       <td className="px-4 py-2.5">
-        {c.stage === null ? NONE : <Pill tone={STAGE_TONE[c.stage]}>{CASE_STAGE[c.stage]}</Pill>}
+        {quote === null ? NONE : <Pill tone={quote.tone}>{quote.label}</Pill>}
       </td>
       <td className="py-2.5 pr-5 pl-4 text-neutral-600">
         <Policy policy={c.policy} />

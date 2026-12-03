@@ -1,6 +1,5 @@
 'use client';
-// "Perfil", the first tab of the client card: who the client is, to sell them more. The commercial
-// relation, free notes, business and job (with what César already wrote as suggestions) and the family.
+// "Perfil", the first tab of the client card: name, interests, notes, business, job and family.
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { profileSuggestionsAction } from '@/app/(app)/clientes/profile-actions';

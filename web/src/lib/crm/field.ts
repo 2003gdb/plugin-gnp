@@ -2,20 +2,12 @@
 import { z } from 'zod';
 import type { Database } from '@/types/database';
 
-type ContactUpdate = Pick<
-  Database['public']['Tables']['contacts']['Update'],
-  'name' | 'client_type' | 'lines'
->;
+type ContactUpdate = Pick<Database['public']['Tables']['contacts']['Update'], 'name' | 'lines'>;
 
 const expectedUpdatedAt = z.iso.datetime({ offset: true }).max(64);
 
 export const fieldSchema = z.discriminatedUnion('field', [
   z.strictObject({ field: z.literal('name'), value: z.string().trim().max(80), expectedUpdatedAt }),
-  z.strictObject({
-    field: z.literal('clientType'),
-    value: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
-    expectedUpdatedAt,
-  }),
   z.strictObject({
     field: z.literal('lines'),
     value: z
@@ -34,8 +26,6 @@ export function fieldPatch(field: CheckedContactField): ContactUpdate {
   switch (field.field) {
     case 'name':
       return { name: field.value };
-    case 'clientType':
-      return { client_type: field.value };
     case 'lines':
       return { lines: field.value };
   }

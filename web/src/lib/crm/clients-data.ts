@@ -8,12 +8,10 @@ import { createClient } from '@/lib/supabase/server';
 import { logger } from '@/platform/logger';
 import { listCases } from '@/lib/engine-portal/case-file';
 import { readLegacyLinks } from '@/lib/engine-portal/legacy-links';
-import { phoneKey, stagesByPhone } from './attention-reasons';
+import { phoneKey } from './attention-reasons';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import { requireAgendaReader } from './agenda-session';
-import type { PortalResult } from '@/lib/engine-portal/result';
 import type { PortalSession } from '@/lib/engine-portal/server';
-import type { CrmStage } from '@insurance-agent-platform/contracts';
 import type { Contact } from '@/types';
 import type { Database } from '@/types/database';
 import { searchPattern } from './list-query';
@@ -26,9 +24,11 @@ export const PAGE_SIZE = 50;
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
+export type OpenQuoteStatus = 'cotizando' | 'cotizada';
+
 export type ClientRow = Pick<Contact, 'id' | 'name' | 'wa_id' | 'client_type'> & {
-  /** The bot's stage of the client's newest conversation; null when the bot never talked to them. */
-  stage: CrmStage | null;
+  /** Status of the client's newest open quote. */
+  quoteStatus: OpenQuoteStatus | null;
   /** The newest current policy, for the "Póliza" column; null when there is none. */
   policy: RowPolicy | null;
 };
@@ -89,16 +89,12 @@ export type ClientRecord = Omit<ClientDetail, 'links' | 'canEditCommercial'>;
 /**
  * One page of one agent's clients, newest first. `offset` counts rows already shown. `db`
  * is the signed-in agent's client (RLS) or, for an admin's "ver como", the service client; every query
- * also filters by agent. `stages`: the bot's stages by phone key (botStages).
+ * also filters by agent.
  */
 export async function queryClients(
   db: Db,
   agentId: string,
-  {
-    query,
-    offset,
-    stages,
-  }: { query: ListQuery; offset: number; stages: ReadonlyMap<string, CrmStage> },
+  { query, offset }: { query: ListQuery; offset: number },
 ): Promise<ClientPage> {
   // One extra row tells whether another page exists, without counting the table.
   let q = db
@@ -131,23 +127,38 @@ export async function queryClients(
     logger.error('clients_list_failed', { error });
     throw new Error('No se pudieron cargar los clientes.');
   }
-  const rows = data
-    .slice(0, PAGE_SIZE)
-    .map((c) => ({ ...c, stage: stages.get(phoneKey(c.wa_id) ?? '') ?? null }));
-  return { rows: await withPolicies(db, agentId, rows), more: data.length > PAGE_SIZE };
+  const rows = data.slice(0, PAGE_SIZE);
+  const [policies, quotes] = await Promise.all([
+    withPolicies(db, agentId, rows),
+    latestQuoteStatuses(
+      db,
+      agentId,
+      rows.map((row) => row.id),
+    ),
+  ]);
+  return {
+    rows: policies.map((row) => ({ ...row, quoteStatus: quotes.get(row.id) ?? null })),
+    more: data.length > PAGE_SIZE,
+  };
 }
 
-/** The bot's stages for the "Etapa" column. A failed read shows no stages; the list still loads. */
-export async function botStages(
-  session: PortalResult<PortalSession>,
-): Promise<Map<string, CrmStage>> {
-  if (!session.ok) return new Map();
-  const cases = await listCases(session.value.client, session.value.tenantId);
-  if (!cases.ok) {
-    logger.error('client_stages_failed', { error: cases.error });
-    return new Map();
+async function latestQuoteStatuses(
+  db: Db,
+  agentId: string,
+  ids: string[],
+): Promise<Map<string, OpenQuoteStatus>> {
+  const result = new Map<string, OpenQuoteStatus>();
+  if (ids.length === 0) return result;
+  const { data, error } = await db.rpc('latest_open_quotes', { p_agent: agentId, p_contacts: ids });
+  if (error !== null) {
+    logger.error('client_quotes_failed', { error });
+    throw new Error('No se pudieron cargar las cotizaciones.');
   }
-  return stagesByPhone(cases.value);
+  for (const quote of data) {
+    if (quote.status === 'cotizando' || quote.status === 'cotizada')
+      result.set(quote.contact_id, quote.status);
+  }
+  return result;
 }
 
 /**
@@ -190,8 +201,7 @@ export async function listClients(
   supabase?: Supabase,
 ): Promise<ClientPage> {
   const reader = await requireAgendaReader();
-  const stages = await botStages({ ok: true, value: reader.session });
-  return queryClients(supabase ?? (await createClient()), reader.agentId, { query, offset, stages });
+  return queryClients(supabase ?? (await createClient()), reader.agentId, { query, offset });
 }
 
 /** The insurers among the signed-in agent's clients. */

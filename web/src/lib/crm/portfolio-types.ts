@@ -3,6 +3,7 @@ import type { Database } from '@/types/database';
 
 type Tables = Database['public']['Tables'];
 export type PersonView = Tables['contacts']['Row'];
+export type QuoteView = Tables['quotes']['Row'];
 export type VehicleView = Tables['vehicles']['Row'];
 export type PolicyView = Tables['policies']['Row'] & {
   people: { contact_id: string; role: string; name: string }[];
@@ -45,6 +46,7 @@ export interface Portfolio {
   readonly group: GroupView;
   readonly vehicles: VehicleView[];
   readonly policies: PolicyView[];
+  readonly quotes: QuoteView[];
   readonly changes: ChangeView[];
 }
 
@@ -69,6 +71,20 @@ export function policyStatus(
   return p.end_on >= today ? 'vigente' : 'vencida';
 }
 
+export function stageFromPolicies(
+  policies: Pick<PolicyView, 'cancelled' | 'end_on' | 'cancel_ot' | 'cancel_date'>[],
+  today: string,
+): Tables['contacts']['Row']['client_type'] {
+  const active = policies.some(
+    (policy) =>
+      policy.cancel_ot === null &&
+      policy.cancel_date === null &&
+      policyStatus(policy, today) === 'vigente',
+  );
+  if (active) return 'cliente';
+  return policies.length === 0 ? 'prospecto' : 'antiguo_cliente';
+}
+
 /** What the clients table shows of a client's policies: the newest current one and how many more. */
 export interface RowPolicy {
   readonly insurer: string;
@@ -77,16 +93,24 @@ export interface RowPolicy {
   /** Forma de pago as the Excel writes it (ANUAL, MENSUAL…). */
   readonly payment: string | null;
   readonly more: number;
+  readonly possibleCancellation: boolean;
 }
 export function rowPolicy(
   policies: Pick<
     PolicyView,
-    'insurer' | 'cancelled' | 'start_on' | 'end_on' | 'policy_number' | 'payment_frequency'
+    | 'insurer'
+    | 'cancelled'
+    | 'start_on'
+    | 'end_on'
+    | 'policy_number'
+    | 'payment_frequency'
+    | 'cancel_date'
+    | 'cancel_ot'
   >[],
   today: string,
 ): RowPolicy | null {
   const current = policies
-    .filter((p) => policyStatus(p, today) === 'vigente')
+    .filter((p) => p.cancel_date === null && policyStatus(p, today) === 'vigente')
     .sort((a, b) => (b.start_on ?? '').localeCompare(a.start_on ?? ''));
   const newest = current[0];
   if (newest === undefined || newest.end_on === null) return null;
@@ -96,6 +120,7 @@ export function rowPolicy(
     number: newest.policy_number,
     payment: newest.payment_frequency,
     more: current.length - 1,
+    possibleCancellation: newest.cancel_ot !== null,
   };
 }
 
@@ -115,11 +140,12 @@ export function patchPortfolio<
     group: { main: { id: string } | null; members: Rows };
     vehicles: Rows;
     policies: Rows;
+    quotes: Rows;
   } = Portfolio,
 >(
   p: P,
   change: {
-    entity: 'contact' | 'vehicle' | 'policy';
+    entity: 'contact' | 'vehicle' | 'policy' | 'quote';
     id: string;
     field: string;
     value: unknown;
@@ -140,5 +166,6 @@ export function patchPortfolio<
       },
     };
   if (change.entity === 'vehicle') return { ...p, vehicles: p.vehicles.map(set) };
+  if (change.entity === 'quote') return { ...p, quotes: p.quotes.map(set) };
   return { ...p, policies: p.policies.map(set) };
 }

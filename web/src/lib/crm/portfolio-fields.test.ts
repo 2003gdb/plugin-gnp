@@ -1,7 +1,13 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FIELDS, fieldDef, isMore, parseFieldValue, showValue } from './portfolio-fields';
-import { currentInsurer, patchPortfolio, policyStatus, rowPolicy } from './portfolio-types';
+import {
+  currentInsurer,
+  patchPortfolio,
+  policyStatus,
+  rowPolicy,
+  stageFromPolicies,
+} from './portfolio-types';
 
 const def = (entity: 'contact' | 'vehicle' | 'policy', field: string) => {
   const d = fieldDef(entity, field);
@@ -55,7 +61,7 @@ describe('parseFieldValue', () => {
         .map((f) => readFileSync(new URL(f, dir), 'utf8'))
         .filter((text) => text.includes('function public.portfolio_editable'))
         .at(-1) ?? '';
-    for (const entity of ['contact', 'vehicle', 'policy'] as const) {
+    for (const entity of ['contact', 'vehicle', 'policy', 'quote'] as const) {
       const list =
         new RegExp(`when '${entity}' then array\\[([^\\]]+)\\]`, 'u').exec(sql)?.[1] ?? '';
       const editable = new Set([...list.matchAll(/'([a-z_0-9]+)'/gu)].map((m) => m[1]));
@@ -65,7 +71,7 @@ describe('parseFieldValue', () => {
   });
 
   it('only lists columns the database lets the portal edit', () => {
-    const db = new Set(['contact', 'vehicle', 'policy']);
+    const db = new Set(['contact', 'vehicle', 'policy', 'quote']);
     expect(FIELDS.every((f) => db.has(f.entity))).toBe(true);
     expect(FIELDS.some((f) => f.field === 'agent_id' || f.field === 'id')).toBe(false);
   });
@@ -125,6 +131,7 @@ describe('family', () => {
       group: { main: null, members: [{ id: 'm1', updated_at: 't0', age: 3 }] },
       vehicles: [],
       policies: [],
+      quotes: [],
     };
     const next = patchPortfolio(p, {
       entity: 'contact',
@@ -143,6 +150,8 @@ describe('rowPolicy', () => {
     start_on,
     end_on,
     cancelled,
+    cancel_date: null,
+    cancel_ot: null,
     policy_number: `${insurer}-${start_on}`,
     payment_frequency: 'MENSUAL',
   });
@@ -159,8 +168,28 @@ describe('rowPolicy', () => {
       number: 'GNP-2026-05-01',
       payment: 'MENSUAL',
       more: 1,
+      possibleCancellation: false,
     });
     expect(rowPolicy([p('GNP', ['2025-01-01', '2026-01-01'])], '2026-12-02')).toBeNull();
+  });
+  it('derives the stage using valid coverage and keeps the last day active', () => {
+    const today = '2026-12-02';
+    const active = p('GNP', ['2025-12-02', today]);
+    const possibleCancellation = { ...active, cancel_ot: 'OT123' };
+    expect(stageFromPolicies([], today)).toBe('prospecto');
+    expect(stageFromPolicies([possibleCancellation], today)).toBe('antiguo_cliente');
+    expect(stageFromPolicies([active, possibleCancellation], today)).toBe('cliente');
+    expect(stageFromPolicies([active], '2026-12-03')).toBe('antiguo_cliente');
+  });
+
+  it('marks an O.T. as a possible cancellation and skips confirmed cancellations', () => {
+    const proposed = { ...p('GNP', ['2026-05-01', '2027-05-01']), cancel_ot: 'OT123' };
+    const confirmed = { ...p('AXA', ['2026-06-01', '2027-06-01']), cancel_date: '2026-08-01' };
+    expect(rowPolicy([proposed, confirmed], '2026-12-02')).toMatchObject({
+      insurer: 'GNP',
+      more: 0,
+      possibleCancellation: true,
+    });
   });
 });
 
@@ -174,6 +203,7 @@ describe('patchPortfolio', () => {
         { id: 'v2', updated_at: 't0', plates: 'BBB' },
       ],
       policies: [],
+      quotes: [],
     };
     const next = patchPortfolio(p, {
       entity: 'vehicle',

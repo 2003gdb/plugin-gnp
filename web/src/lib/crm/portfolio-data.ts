@@ -191,7 +191,17 @@ export async function loadPortfolio(
   // The main person sees the whole group's policies; a member sees their own.
   const peopleIds =
     person.group_main_id === null ? [person.id, ...group.members.map((m) => m.id)] : [person.id];
-  const { rows, roles } = await readPolicies(db, agentId, peopleIds);
+  const [{ rows, roles }, quoteResult] = await Promise.all([
+    readPolicies(db, agentId, peopleIds),
+    db
+      .from('quotes')
+      .select('*')
+      .eq('agent_id', agentId)
+      .eq('contact_id', person.id)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false }),
+  ]);
+  const quotes = must(quoteResult, 'quotes');
   const [vehicles, names] = await Promise.all([
     readVehicles(db, agentId, { rows, peopleIds }),
     readNames(db, agentId, roles),
@@ -210,6 +220,7 @@ export async function loadPortfolio(
     person.id,
     ...vehicles.map((v) => v.id),
     ...rows.map((p) => p.id),
+    ...quotes.map((quote) => quote.id),
   ]);
-  return { person, group, vehicles, policies, changes };
+  return { person, group, vehicles, policies, quotes, changes };
 }

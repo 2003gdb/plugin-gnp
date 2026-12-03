@@ -24,7 +24,7 @@ export interface RowTarget {
 }
 
 interface Editing {
-  /** Commercial fields (agenda name, type, lines, next contact) are the agent's only. */
+  /** Commercial fields (name and lines) are the agent's only. */
   readonly disabled: boolean;
   /** A save failed in a way only a reload fixes. */
   readonly blocked: boolean;
@@ -34,7 +34,8 @@ interface Editing {
 }
 const EditingContext = createContext<Editing | null>(null);
 
-const COMMERCIAL: ReadonlySet<string> = new Set(['name', 'clientType', 'lines']);
+const COMMERCIAL: ReadonlySet<string> = new Set(['name', 'lines']);
+const NAME_PARTS: ReadonlySet<string> = new Set(['first_names', 'last_name_1', 'last_name_2']);
 
 function rowCommit(target: Pick<RowTarget, 'entity' | 'id'>, viewAs: string | undefined) {
   return (input: { field: string; value: unknown; expectedUpdatedAt: string }) =>
@@ -85,7 +86,15 @@ function savedPatch(
     updatedAt,
   });
   const own = target.entity === 'contact' && target.id === now.id;
-  return own ? { portfolio, updated_at: updatedAt } : { portfolio };
+  if (!own) return { portfolio };
+  const { person } = portfolio;
+  if (!NAME_PARTS.has(field) || person.person_type === 'moral')
+    return { portfolio, updated_at: updatedAt };
+  const name = [person.first_names, person.last_name_1, person.last_name_2]
+    .map((part) => part?.trim() ?? '')
+    .filter(Boolean)
+    .join(' ');
+  return { name, portfolio: { ...portfolio, person: { ...person, name } }, updated_at: updatedAt };
 }
 
 function Blocked({ onReload }: { onReload: () => void }): JSX.Element {
@@ -127,6 +136,11 @@ export function ContactEditing({
   }, [detail, onChange]);
   const editorFor = useRowEditors(detail, viewAs);
   const disabled = !detail.canEditCommercial || blocked;
+  function publish(patch: Partial<ClientDetail>): void {
+    const current = latest.current;
+    current.detail = { ...current.detail, ...patch };
+    current.onChange(patch);
+  }
   async function save(
     field: ClientField,
     value: unknown,
@@ -135,7 +149,7 @@ export function ContactEditing({
     if (disabled) return { ok: false, error: 'Recarga la ficha para seguir guardando.' };
     const editor = editorFor({ entity: 'contact', id: detail.id, updatedAt: detail.updated_at });
     const result = await editor.save({ field, value });
-    if (result.ok) latest.current.onChange({ ...patch, updated_at: result.updatedAt });
+    if (result.ok) publish({ ...patch, updated_at: result.updatedAt });
     else if (result.code !== 'invalid') setBlocked(true);
     return result;
   }
@@ -151,7 +165,7 @@ export function ContactEditing({
       raw,
       updatedAt: result.updatedAt,
     });
-    if (patch !== null) latest.current.onChange(patch);
+    if (patch !== null) publish(patch);
     return { ok: true };
   }
   return (

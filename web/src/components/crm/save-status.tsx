@@ -51,6 +51,10 @@ export function useSave(): Save {
   );
 }
 
+export function useSaving(): boolean {
+  return (use(SaveContext)?.status.inFlight ?? 0) > 0;
+}
+
 export function SaveIndicator(): JSX.Element | null {
   const ctx = use(SaveContext);
   if (ctx === null) return null;

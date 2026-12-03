@@ -159,6 +159,16 @@ isOneToOne: false
                     referencedRelation: "policies"
                     referencedColumns: ["agent_id","id"]
                   }]
+                },"quotes": {
+                  Row: { id: string; agent_id: string; contact_id: string; vehicle_id: string | null; status: string; insurer: string | null; package: string | null; payment_frequency: string | null; total_premium: number | null; start_on: string | null; notes: string | null; policy_id: string | null; created_at: string; updated_at: string }
+                  Insert: { id?: string; agent_id: string; contact_id: string; vehicle_id?: string | null; status?: string; insurer?: string | null; package?: string | null; payment_frequency?: string | null; total_premium?: number | null; start_on?: string | null; notes?: string | null; policy_id?: string | null; created_at?: string; updated_at?: string }
+                  Update: Partial<Database['public']['Tables']['quotes']['Insert']>
+                  Relationships: [
+                    { foreignKeyName: "quotes_agent_id_fkey"; columns: ["agent_id"]; isOneToOne: false; referencedRelation: "agents"; referencedColumns: ["id"] },
+                    { foreignKeyName: "quotes_agent_id_contact_id_fkey"; columns: ["agent_id", "contact_id"]; isOneToOne: false; referencedRelation: "contacts"; referencedColumns: ["agent_id", "id"] },
+                    { foreignKeyName: "quotes_agent_id_vehicle_id_fkey"; columns: ["agent_id", "vehicle_id"]; isOneToOne: false; referencedRelation: "vehicles"; referencedColumns: ["agent_id", "id"] },
+                    { foreignKeyName: "quotes_agent_id_policy_id_fkey"; columns: ["agent_id", "policy_id"]; isOneToOne: false; referencedRelation: "policies"; referencedColumns: ["agent_id", "id"] }
+                  ]
                 },"policy_people": {
                   Row: {
                     "agent_id": string,"policy_id": string,"contact_id": string,"role": string
@@ -281,6 +291,12 @@ isOneToOne: true
 { Args: { "p_agent": string; "p_actor": string; "p_entity": string; "p_id": string; "p_field": string; "p_value": Json; "p_expected": string }; Returns: string | null
                            },"save_policy_finance":
 { Args: { "p_agent": string; "p_actor": string; "p_policy": string; "p_kind": string; "p_value": Json }; Returns: undefined
+                           },"latest_open_quotes":
+{ Args: { p_agent: string; p_contacts: string[] }; Returns: { contact_id: string; status: string }[]
+                           },"quote_add":
+{ Args: { p_agent: string; p_actor: string; p_contact: string; p_vehicle: string | null }; Returns: string
+                           },"quote_win":
+{ Args: { p_agent: string; p_actor: string; p_quote: string }; Returns: string
                            },"portfolio_add":
 { Args: { "p_agent": string; "p_actor": string; "p_kind": string; "p_fields": Json; "p_contact": string | null; "p_vehicle": string | null }; Returns: string
                            },"set_group":

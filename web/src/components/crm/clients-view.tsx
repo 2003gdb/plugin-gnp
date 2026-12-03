@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { AttentionInfo } from '@/lib/crm/attention-reasons';
+import { financeToday } from '@/lib/crm/finance';
+import { rowPolicy, stageFromPolicies } from '@/lib/crm/portfolio-types';
 import { listPaths } from '@/lib/crm/list-query';
 import { AttentionTable } from './attention-table';
 import { createClientCache, createDetailLoader, loadPage } from './client-cache';
@@ -22,7 +24,6 @@ interface Props {
   /** On the "Por atender" tab: why each client is there. Opened clients start on WhatsApp. */
   attention?: Readonly<Record<string, AttentionInfo>> | undefined;
 }
-const ROW_KEYS = ['name', 'client_type'] as const;
 function urlWithClient(id: string | null): string {
   const url = new URL(window.location.href);
   if (id === null) {
@@ -51,9 +52,13 @@ function useContactDetails(props: Props) {
     cache.patch(id, patch);
     setDetail((current) => (current?.id === id ? { ...current, ...patch } : current));
   }
-  function reload(id: string): void {
+  function reload(id: string, onLoaded: (detail: ClientDetail) => void): void {
     void loader.select(id, true).then((loaded) => {
-      if (loaded) setRevision((value) => value + 1);
+      if (!loaded) return;
+      const current = cache.get(id);
+      if (current === undefined) return;
+      onLoaded(current);
+      setRevision((value) => value + 1);
     });
   }
   function prefetch(id: string): void {
@@ -127,18 +132,16 @@ function useClientRows(props: Props) {
       observer.disconnect();
     };
   }, [more, loading, error, rows.length, sentinel, api]);
-  function change(id: string, patch: Partial<ClientDetail>): void {
-    const rowPatch = Object.fromEntries(
-      ROW_KEYS.filter((key) => key in patch).map((key) => [key, patch[key]]),
-    );
-    setRows((current) => current.map((row) => (row.id === id ? { ...row, ...rowPatch } : row)));
+  function replace(detail: ClientDetail): void {
+    const updated = toRow(detail);
+    setRows((current) => current.map((row) => (row.id === updated.id ? updated : row)));
   }
   return {
     rows,
     loading,
+    replace,
     error,
     sentinel: setSentinel,
-    change,
     retry: () => {
       setError(undefined);
     },
@@ -153,7 +156,7 @@ export function ClientsView(props: Props): JSX.Element {
   function change(patch: Partial<ClientDetail>): void {
     if (panel.id === null) return;
     details.change(panel.id, patch);
-    list.change(panel.id, patch);
+    if (details.detail?.id === panel.id) list.replace({ ...details.detail, ...patch });
   }
   return (
     <>
@@ -221,7 +224,7 @@ function SelectedClient({
           onClose={panel.close}
           onChange={onChange}
           onReload={() => {
-            if (panel.id !== null) details.reload(panel.id);
+            if (panel.id !== null) details.reload(panel.id, list.replace);
           }}
         />
       )}
@@ -252,13 +255,23 @@ function PaginationStatus({
   );
 }
 function toRow(detail: ClientDetail): ClientRow {
+  const quotes = detail.portfolio?.quotes ?? [];
+  const quote = quotes.find(({ status }) => status === 'cotizando' || status === 'cotizada');
+  const policies =
+    detail.portfolio?.policies.filter((policy) =>
+      policy.people.some(
+        ({ contact_id, role }) => contact_id === detail.id && role === 'contratante',
+      ),
+    ) ?? [];
+  const today = financeToday();
   return {
     id: detail.id,
     name: detail.name,
     wa_id: detail.wa_id,
-    client_type: detail.client_type,
-    // Only the panel's header reads this summary: it shows neither stage nor policy.
-    stage: null,
-    policy: null,
+    client_type:
+      detail.portfolio === null ? detail.client_type : stageFromPolicies(policies, today),
+    quoteStatus:
+      quote?.status === 'cotizando' || quote?.status === 'cotizada' ? quote.status : null,
+    policy: rowPolicy(policies, today),
   };
 }

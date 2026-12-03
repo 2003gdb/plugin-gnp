@@ -23,7 +23,7 @@ const Row = z.object({
   name: z.string(),
   wa_id: z.string().nullable(),
   client_type: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
-  stage: z.enum(['nuevo', 'en_proceso', 'listo', 'cotizado', 'cerrado', 'requiere_agente']).nullable(),
+  quoteStatus: z.enum(['cotizando', 'cotizada']).nullable(),
   policy: z
     .object({
       insurer: z.string(),
@@ -31,6 +31,7 @@ const Row = z.object({
       number: z.string().nullable(),
       payment: z.string().nullable(),
       more: z.number(),
+      possibleCancellation: z.boolean(),
     })
     .nullable(),
 }) satisfies z.ZodType<ClientRow>;

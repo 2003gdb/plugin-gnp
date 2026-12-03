@@ -30,7 +30,7 @@ describe('CRM-01 · administrative autosave concurrency', () => {
     });
     const results = await Promise.all([
       editor.save({ field: 'name', value: 'Borrador' }),
-      editor.save({ field: 'clientType', value: 'cliente' }),
+      editor.save({ field: 'lines', value: ['vida'] }),
     ]);
     expect(results.every((result) => !result.ok)).toBe(true);
     expect(calls).toBe(1);

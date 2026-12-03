@@ -25,6 +25,7 @@ import {
 import { AddForms } from './add-forms';
 import { FieldRow } from './edit-field';
 import { GroupActions } from './group-actions';
+import { QuotesSection } from './quotes-section';
 
 const STATUS_STYLE: Record<string, string> = {
   vigente: 'text-emerald-700',
@@ -216,6 +217,7 @@ export function PortfolioDetails(props: {
     .join(' ');
   return (
     <div className="space-y-2">
+      <QuotesSection portfolio={props.portfolio} carNames={carName} {...common} />
       <Section icon={<UserIcon />} title="Persona" meta={fullName}>
         <Fields
           entity="contact"

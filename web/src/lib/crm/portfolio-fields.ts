@@ -1,8 +1,9 @@
 // People, cars and policies as the client panel shows and edits them. Shared by the screen and the
 // server: the server validates every edit against FIELDS, the database only accepts the same columns.
 import type { Json } from '@/types/database';
+import { QUOTE_FIELDS } from './quote-fields';
 
-export type Entity = 'contact' | 'vehicle' | 'policy';
+export type Entity = 'contact' | 'vehicle' | 'policy' | 'quote';
 type Kind = 'text' | 'date' | 'number' | 'bool' | 'select';
 type Row = readonly [
   string,
@@ -66,6 +67,7 @@ const policy = (section: string, rows: Row[]) =>
   }));
 
 export const FIELDS: readonly FieldDef[] = [
+  ...QUOTE_FIELDS,
   ...contact('Perfil', [
     ['business', 'Negocio', 'text', 200],
     ['occupation', 'Trabajo', 'text', 200],
@@ -83,8 +85,8 @@ export const FIELDS: readonly FieldDef[] = [
   ]),
   ...contact('Persona', [
     ['first_names', 'Nombre(s)', 'text', 120],
-    ['last_name_1', 'Primer apellido', 'text', 80],
-    ['last_name_2', 'Segundo apellido', 'text', 80],
+    ['last_name_1', 'Apellido paterno', 'text', 80],
+    ['last_name_2', 'Apellido materno', 'text', 80],
     ['rfc', 'RFC', 'text', 13],
     [
       'person_type',
@@ -275,7 +277,7 @@ const MORE = new Set([
 export const isMore = (def: FieldDef): boolean => MORE.has(`${def.entity}.${def.field}`);
 
 /** Long free text: a box that grows with the text. */
-const LONG = new Set(['policy.observations', 'policy.beneficiary_clause', 'contact.notes']);
+const LONG = new Set(['policy.observations', 'policy.beneficiary_clause', 'contact.notes', 'quote.notes']);
 export const isLong = (def: FieldDef): boolean => LONG.has(`${def.entity}.${def.field}`);
 
 /** Counts: whole numbers only. */
@@ -319,7 +321,8 @@ export function parseFieldValue(def: FieldDef, raw: string): Parsed {
 }
 
 const isMoney = (def: FieldDef): boolean =>
-  def.kind === 'number' && def.section === 'Pagos' && def.field !== 'payments_count';
+  def.kind === 'number' &&
+  ((def.section === 'Pagos' && def.field !== 'payments_count') || def.entity === 'quote');
 
 function optionLabel(def: FieldDef, value: unknown): string {
   const label = def.options?.find(([o]) => o === value)?.[1];
