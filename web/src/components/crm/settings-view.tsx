@@ -1,6 +1,5 @@
 import type { JSX, ReactNode } from 'react';
 import { connectWhatsapp } from '@/app/actions/whatsapp';
-import type { GnpSettingsInput } from '@/app/(app)/clientes/portfolio-actions';
 import { ErrorText } from '@/components/ui';
 import { portalSessionFor } from '@/lib/admin/view-as-portal';
 import { readAssistantSettings } from '@/lib/engine-portal/controls';
@@ -8,13 +7,10 @@ import { kapsoConfigProblem } from '@/lib/env';
 import { canStartConnection, connectionReasonText } from '@/lib/whatsapp/connection-status';
 import { mayRoleSend } from '@insurance-agent-platform/contracts';
 import type { WhatsappConnection } from '@/types';
-import { GnpSettingsForm } from './gnp-settings-form';
 import { LiveEngineSettings } from './live-engine-settings';
 import { AgentNameForm, PendingButton } from './settings-forms';
 
-// Ajustes: WhatsApp, the assistant, "Datos para GNP" and the agent's name. The agent's own page and an
-// admin's "ver como" (viewAs) render exactly this; in "ver como" the agent's WhatsApp, assistant and name
-// are read only and only the GNP data can be saved (recorded with the admin as author).
+// Shared settings for the agent and the read-only admin view.
 
 type ConnectionView = Pick<
   WhatsappConnection,
@@ -116,7 +112,6 @@ function WhatsAppSettings({
 
 export function SettingsView(props: {
   connection: ConnectionView;
-  gnp: GnpSettingsInput;
   name: string;
   viewAs?: string | undefined;
 }): JSX.Element {
@@ -129,10 +124,6 @@ export function SettingsView(props: {
 
       <Section title="Asistente">
         <EngineSettings viewAs={props.viewAs} />
-      </Section>
-
-      <Section title="Datos para GNP">
-        <GnpSettingsForm initial={props.gnp} agentId={props.viewAs} />
       </Section>
 
       <Section title="Tu perfil">

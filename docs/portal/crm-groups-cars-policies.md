@@ -27,7 +27,6 @@ Grupo (persona principal + integrantes)
 - **Tablas nuevas en `public`:**
   - `vehicles`, `policies` y `policy_people` (persona + rol);
   - `field_changes` (historial: quién, cuándo, valor anterior);
-  - `agent_gnp_settings`: lo que César decide en GNP, como valores por defecto que se cambian en cada póliza.
 - **`contacts`:**
   - gana las columnas de persona y `group_main_id`, que apunta a la persona principal;
   - sus columnas viejas de póliza (`policy_number`, `vin`, `plates`, …) se quedan, pero el portal deja de usarlas.

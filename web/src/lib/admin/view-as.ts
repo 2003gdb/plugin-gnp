@@ -110,19 +110,3 @@ export async function viewedConnection(agentId: string): Promise<ViewedConnectio
   if (error !== null) logger.error('admin_view_connection_failed', { error });
   return data;
 }
-
-/** The agent's "Datos para GNP". A failed read throws: defaults would overwrite the stored values. */
-export async function viewedGnpSettings(
-  agentId: string,
-): Promise<Tables['agent_gnp_settings']['Row'] | null> {
-  const { data, error } = await createAdminClient()
-    .from('agent_gnp_settings')
-    .select('*')
-    .eq('agent_id', agentId)
-    .maybeSingle();
-  if (error !== null) {
-    logger.error('admin_view_gnp_settings_failed', { error });
-    throw new Error('No se pudieron cargar los datos para GNP.');
-  }
-  return data;
-}

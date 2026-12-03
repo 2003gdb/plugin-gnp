@@ -57,26 +57,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"agent_gnp_settings": {
-                  Row: {
-                    "agent_id": string,"business_name": string | null,"payment_channel": string,"discounts": (string)[],"special_authorization": boolean,"agent_cua": string | null,"agent_contract": string | null,"agent_folio": string | null,"agent_da": string | null,"distribution_pct": number | null,"commission_cession_pct": number | null,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "agent_id": string,"business_name"?: string | null,"payment_channel"?: string,"discounts"?: (string)[],"special_authorization"?: boolean,"agent_cua"?: string | null,"agent_contract"?: string | null,"agent_folio"?: string | null,"agent_da"?: string | null,"distribution_pct"?: number | null,"commission_cession_pct"?: number | null,"updated_at"?: string
-                  }
-                  Update: {
-                    "agent_id"?: string,"business_name"?: string | null,"payment_channel"?: string,"discounts"?: (string)[],"special_authorization"?: boolean,"agent_cua"?: string | null,"agent_contract"?: string | null,"agent_folio"?: string | null,"agent_da"?: string | null,"distribution_pct"?: number | null,"commission_cession_pct"?: number | null,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "agent_gnp_settings_agent_id_fkey"
-      columns: ["agent_id"]
-      isOneToOne: false
-      referencedRelation: "agents"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"field_changes": {
                   Row: {
                     "id": number,"agent_id": string,"entity": string,"entity_id": string,"field": string,"old_value": Json | null,"new_value": Json | null,"changed_by": string | null,"changed_at": string
