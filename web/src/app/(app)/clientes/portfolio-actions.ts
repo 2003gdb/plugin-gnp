@@ -29,6 +29,11 @@ async function actorFor(
   return admin === null ? null : { agent: agentId, actor: admin.id };
 }
 
+/** A saved field returns the row's new updated_at, so the next edit of that row can follow it. */
+export type EditResult =
+  | { ok: true; updatedAt: string }
+  | { ok: false; error: string; code: 'invalid' | 'conflict' | 'denied' | 'failed' };
+
 export async function editFieldAction(input: {
   entity: Entity;
   id: string;
@@ -36,13 +41,15 @@ export async function editFieldAction(input: {
   raw: string;
   expectedUpdatedAt: string;
   agentId?: string;
-}): Promise<ActionResult> {
+}): Promise<EditResult> {
   const who = await actorFor(input.agentId);
-  if (who === null) return DENIED;
+  if (who === null)
+    return { ok: false, error: 'No tienes permiso para cambiar este cliente.', code: 'denied' };
   const def = fieldDef(input.entity, input.field);
-  if (def === undefined || !isUuid(input.id)) return { ok: false, error: 'Campo no válido.' };
+  if (def === undefined || !isUuid(input.id))
+    return { ok: false, error: 'Campo no válido.', code: 'invalid' };
   const parsed = parseFieldValue(def, input.raw);
-  if (!parsed.ok) return parsed;
+  if (!parsed.ok) return { ...parsed, code: 'invalid' };
   const { data, error } = await createAdminClient().rpc('edit_portfolio_field', {
     p_agent: who.agent,
     p_actor: who.actor,
@@ -54,17 +61,21 @@ export async function editFieldAction(input: {
   });
   if (error !== null) {
     logger.error('portfolio_edit_failed', { field: input.field, code: error.code });
-    return FAILED;
+    return { ok: false, error: FAILED_TEXT, code: 'failed' };
   }
   if (data === null)
-    return { ok: false, error: 'Este dato cambió mientras lo veías. Recarga la ficha.' };
+    return {
+      ok: false,
+      error: 'Este dato cambió mientras lo veías. Recarga la ficha.',
+      code: 'conflict',
+    };
   logger.info('portfolio_edited', {
     agent: who.agent,
     actor: who.actor,
     entity: input.entity,
     field: input.field,
   });
-  return { ok: true };
+  return { ok: true, updatedAt: data };
 }
 
 export async function groupAction(input: {

@@ -39,9 +39,24 @@ Grupo (persona principal + integrantes)
 
 | Pestaña | Contenido |
 |---|---|
-| Resumen | Persona, grupo, aviso "para cotizar falta", una línea por póliza (aseguradora, carro, placas, vencimiento, estado), seguimiento y notas |
-| Más información | Persona, domicilio, fiscal, carros y pólizas completas (primas solo aquí), "Más datos" |
-| Conversación | La que ya existe |
+| Perfil (abre primero) | Negocio, trabajo, esposa(o), hijos; relación comercial; notas (un texto libre) |
+| Cotización | Persona, domicilio, grupo, carros y pólizas; solo las columnas del Excel de César, el resto tras ⋯ |
+| Conversación anterior · Expedientes | Las que ya existen |
+
+```
+Perfil ──────────────┐     Cotización ─────────────────────────────┐
+ negocio, trabajo,   │      👤 Persona  🏠 Domicilio  👥 Grupo      │
+ esposa(o), hijos    │      🚗 cada carro                           │
+ relación comercial  │      📄 cada póliza: aseguradora, carro,     │
+ notas               │         vence, estado (abre: sus campos)    │
+─────────────────────┘      ⋯ = campos de GNP que el Excel no tiene ┘
+```
+
+- **Editar:** clic en el dato; se guarda solo (también RFC, serie y placas). Cada cambio queda en
+  `field_changes`, menos las notas.
+- **Sin avisos** de "para cotizar falta".
+- **Migración `20261203025423_client_profile.sql`:** `contacts` gana `business`, `occupation`,
+  `spouse_name`, `children_count` y `notes`; se editan con `edit_portfolio_field`.
 
 ## Datos de César que ya están
 

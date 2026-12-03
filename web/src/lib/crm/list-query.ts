@@ -61,9 +61,9 @@ export function listHref(
 }
 
 /** The client panel's tabs, also kept in the URL (?tab=). */
-export type Tab = 'datos' | 'mas' | 'conversacion' | 'expedientes';
+export type Tab = 'datos' | 'cotizacion' | 'conversacion' | 'expedientes';
 export function parseTab(value: string | string[] | undefined): Tab {
-  if (value === 'mas' || value === 'conversacion' || value === 'expedientes') return value;
+  if (value === 'cotizacion' || value === 'conversacion' || value === 'expedientes') return value;
   return 'datos';
 }
 

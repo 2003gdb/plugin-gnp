@@ -4,15 +4,16 @@ import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { Tab } from '@/lib/crm/list-query';
 import { Avatar } from './avatar';
-import { ClientDetails, DetailsSkeleton } from './client-details';
+import { DetailsSkeleton } from './client-details';
+import { ClientProfile } from './client-profile';
 import { ContactEditing } from './contact-editing';
 import { ContactPanels } from './contact-panels';
 import { activateDrawer } from './drawer-focus';
 import { EmbeddedCases } from './embedded-case';
 import { formatPhone } from './format';
-import { HistoricalDetails } from './historical-details';
+import { HistoricalDetails, hasHistory } from './historical-details';
+import { ClockIcon } from './icons';
 import { PortfolioDetails } from './portfolio/portfolio-details';
-import { PortfolioSummary } from './portfolio/portfolio-summary';
 import { MessageThread } from './message-thread';
 import { SaveIndicator, SaveStatusProvider } from './save-status';
 
@@ -30,8 +31,8 @@ interface Props {
   viewAs?: string | undefined;
 }
 const TABS = [
-  ['datos', 'Resumen'],
-  ['mas', 'Más información'],
+  ['datos', 'Perfil'],
+  ['cotizacion', 'Cotización'],
   ['conversacion', 'Conversación anterior'],
   ['expedientes', 'Expedientes'],
 ] as const;
@@ -130,39 +131,62 @@ function DrawerTabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }): 
 function DrawerContent(
   props: Props & { detail: ClientDetail; tab: Tab; onPick: (tab: Tab) => void },
 ): JSX.Element {
+  const saved = (
+    <div className="mb-3 h-4">
+      <SaveIndicator />
+    </div>
+  );
   return (
-    <ContactPanels
-      active={props.tab}
-      data={
-        <SaveStatusProvider>
-          <ContactEditing detail={props.detail} onChange={props.onChange} onReload={props.onReload}>
-            <div className="mb-3">
-              <SaveIndicator />
-            </div>
-            {props.detail.portfolio === null ? null : (
-              <div className="mb-6">
-                <PortfolioSummary portfolio={props.detail.portfolio} />
+    <SaveStatusProvider>
+      <ContactEditing
+        detail={props.detail}
+        viewAs={props.viewAs}
+        onChange={props.onChange}
+        onReload={props.onReload}
+      >
+        <ContactPanels
+          active={props.tab}
+          data={
+            <>
+              {saved}
+              <ClientProfile detail={props.detail} />
+            </>
+          }
+          quote={
+            <>
+              {saved}
+              <div className="space-y-2">
+                {props.detail.portfolio === null ? null : (
+                  <PortfolioDetails
+                    portfolio={props.detail.portfolio}
+                    agentId={props.viewAs}
+                    onDone={props.onReload}
+                  />
+                )}
+                {hasHistory(props.detail) ? <OldPortal detail={props.detail} /> : null}
               </div>
-            )}
-            <ClientDetails detail={props.detail} />
-          </ContactEditing>
-        </SaveStatusProvider>
-      }
-      more={
-        <div className="space-y-6">
-          {props.detail.portfolio === null ? null : (
-            <PortfolioDetails
-              portfolio={props.detail.portfolio}
-              agentId={props.viewAs}
-              onDone={props.onReload}
-            />
-          )}
-          <HistoricalDetails detail={props.detail} />
-        </div>
-      }
-      conversation={<PreviousConversation detail={props.detail} onPick={props.onPick} />}
-      cases={<EmbeddedCases links={props.detail.links} viewAs={props.viewAs} />}
-    />
+            </>
+          }
+          conversation={<PreviousConversation detail={props.detail} onPick={props.onPick} />}
+          cases={<EmbeddedCases links={props.detail.links} viewAs={props.viewAs} />}
+        />
+      </ContactEditing>
+    </SaveStatusProvider>
+  );
+}
+function OldPortal({ detail }: { detail: ClientDetail }): JSX.Element {
+  return (
+    <details className="group rounded-lg border border-neutral-200/80">
+      <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3 py-2.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
+        <span className="text-neutral-400">
+          <ClockIcon />
+        </span>
+        Portal anterior
+      </summary>
+      <div className="px-3 pb-3">
+        <HistoricalDetails detail={detail} />
+      </div>
+    </details>
   );
 }
 function PreviousConversation({

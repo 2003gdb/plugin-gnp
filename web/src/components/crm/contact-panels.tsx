@@ -1,10 +1,10 @@
 import type { JSX, ReactNode } from 'react';
 
-type ContactTab = 'datos' | 'mas' | 'conversacion' | 'expedientes';
+type ContactTab = 'datos' | 'cotizacion' | 'conversacion' | 'expedientes';
 interface PanelsProps {
   readonly active: ContactTab;
   readonly data: ReactNode;
-  readonly more: ReactNode;
+  readonly quote: ReactNode;
   readonly conversation: ReactNode;
   readonly cases: ReactNode;
 }
@@ -12,7 +12,7 @@ interface PanelsProps {
 export function ContactPanels(props: PanelsProps): JSX.Element {
   const panels: readonly [ContactTab, ReactNode][] = [
     ['datos', props.data],
-    ['mas', props.more],
+    ['cotizacion', props.quote],
     ['conversacion', props.conversation],
     ['expedientes', props.cases],
   ];

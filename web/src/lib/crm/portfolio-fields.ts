@@ -59,6 +59,13 @@ const policy = (section: string, rows: Row[]) =>
   }));
 
 export const FIELDS: readonly FieldDef[] = [
+  ...contact('Perfil', [
+    ['business', 'Negocio', 'text', 200],
+    ['occupation', 'Trabajo', 'text', 200],
+    ['spouse_name', 'Esposa(o)', 'text', 120],
+    ['children_count', 'Hijos', 'number'],
+    ['notes', 'Notas', 'text', 5000],
+  ]),
   ...contact('Persona', [
     ['first_names', 'Nombre(s)', 'text', 120],
     ['last_name_1', 'Primer apellido', 'text', 80],
@@ -215,6 +222,50 @@ export const FIELDS: readonly FieldDef[] = [
 export const fieldDef = (entity: Entity, field: string): FieldDef | undefined =>
   FIELDS.find((f) => f.entity === entity && f.field === field);
 
+/** Fields César's Excel does not have: the client card shows them only after "⋯". */
+const MORE = new Set([
+  ...[
+    'person_type',
+    'birth_date',
+    'gender',
+    'nationality',
+    'birth_country',
+    'phone_type',
+    'pep',
+    'pep_agency',
+    'pep_role',
+    'business_name',
+    'incorporation_date',
+    'mercantile_folio',
+    'address_type',
+    'ext_number',
+    'int_number',
+    'state',
+    'country',
+    'fiscal_name',
+    'fiscal_regime',
+    'fiscal_address_same',
+  ].map((f) => `contact.${f}`),
+  ...['sub_brand', 'vehicle_type', 'origin', 'gnp_catalog_key', 'insured'].map(
+    (f) => `vehicle.${f}`,
+  ),
+  ...[
+    'business_name',
+    'indemnity_type',
+    'beneficiary_clause',
+    'special_authorization',
+    'payment_channel',
+  ].map((f) => `policy.${f}`),
+]);
+export const isMore = (def: FieldDef): boolean => MORE.has(`${def.entity}.${def.field}`);
+
+/** Long free text: a box that grows with the text. */
+const LONG = new Set(['policy.observations', 'policy.beneficiary_clause', 'contact.notes']);
+export const isLong = (def: FieldDef): boolean => LONG.has(`${def.entity}.${def.field}`);
+
+/** Counts: whole numbers only. */
+const INTEGER = new Set(['model_year', 'payments_count', 'children_count']);
+
 type Parsed = { ok: true; value: Json } | { ok: false; error: string };
 
 /** Stored in capitals, however the user types them. */
@@ -229,9 +280,12 @@ const PARSERS: Record<Kind, (def: FieldDef, v: string) => Parsed> = {
     /^\d{4}-\d{2}-\d{2}$/u.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
       ? { ok: true, value: v }
       : { ok: false, error: 'Fecha no válida.' },
-  number: (_def, v) => {
+  number: (def, v) => {
     const n = Number(v.replace(/[$,\s]/gu, ''));
-    return Number.isFinite(n) ? { ok: true, value: n } : { ok: false, error: 'Número no válido.' };
+    if (!Number.isFinite(n)) return { ok: false, error: 'Número no válido.' };
+    if (INTEGER.has(def.field) && !Number.isInteger(n))
+      return { ok: false, error: 'Escribe un número entero.' };
+    return { ok: true, value: n };
   },
   bool: (_def, v) =>
     v === 'true' || v === 'false'

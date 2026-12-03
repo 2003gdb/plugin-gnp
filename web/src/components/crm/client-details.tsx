@@ -11,10 +11,6 @@ export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element
   return (
     <div className="space-y-6">
       <PropSection title="Relación comercial">
-        <p className="pb-2 text-xs text-neutral-500">
-          Estos datos organizan tu agenda; no modifican a las personas ni los hechos de un
-          expediente.
-        </p>
         <TextProp
           label="Nombre en la agenda"
           value={detail.name}
@@ -44,9 +40,6 @@ export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element
             editing.save('nextContactOn', value, { next_contact_on: value === '' ? null : value })
           }
         />
-        <p className="pt-1 text-xs text-neutral-500">
-          La fecha es un recordatorio de agenda; no programa mensajes automáticos.
-        </p>
       </PropSection>
     </div>
   );

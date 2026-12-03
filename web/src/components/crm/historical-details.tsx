@@ -2,6 +2,23 @@ import type { JSX } from 'react';
 import type { ClientDetail } from '@/lib/crm/clients-data';
 import { PropRow, PropSection } from './props';
 import { stageLabel } from './format';
+/** True when the old portal left anything for this client: a column or a visible note. */
+export function hasHistory(detail: ClientDetail): boolean {
+  const columns = [
+    detail.rfc,
+    detail.vin,
+    detail.plates,
+    detail.policy_number,
+    detail.policy_start_on,
+    detail.coverage,
+  ];
+  const data = detail.data;
+  const notes =
+    typeof data === 'object' && !Array.isArray(data)
+      ? Object.keys(data).some((k) => !k.startsWith('_'))
+      : true;
+  return columns.some((v) => v !== null && v !== '') || notes;
+}
 export function HistoricalDetails({ detail }: { detail: ClientDetail }): JSX.Element {
   const columns = [
     ['Etapa anterior', stageLabel(detail.stage)],

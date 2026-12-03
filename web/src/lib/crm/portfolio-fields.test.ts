@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FIELDS, fieldDef, parseFieldValue, showValue } from './portfolio-fields';
-import { missingToQuote, policyStatus } from './portfolio-types';
+import { FIELDS, fieldDef, isMore, parseFieldValue, showValue } from './portfolio-fields';
+import { patchPortfolio, policyStatus } from './portfolio-types';
 
 const def = (entity: 'contact' | 'vehicle' | 'policy', field: string) => {
   const d = fieldDef(entity, field);
@@ -40,10 +41,40 @@ describe('parseFieldValue', () => {
     expect(parseFieldValue(def('policy', 'cancelled'), 'true')).toEqual({ ok: true, value: true });
   });
 
+  it('takes whole numbers only for counts', () => {
+    expect(parseFieldValue(def('contact', 'children_count'), '2')).toEqual({ ok: true, value: 2 });
+    expect(parseFieldValue(def('contact', 'children_count'), '2.5').ok).toBe(false);
+    expect(parseFieldValue(def('policy', 'net_premium'), '2.5').ok).toBe(true);
+  });
+
+  it('lists only columns the database function lets the portal edit', () => {
+    const sql = readFileSync(
+      new URL('../../../supabase/migrations/20261203025423_client_profile.sql', import.meta.url),
+      'utf8',
+    );
+    for (const entity of ['contact', 'vehicle', 'policy'] as const) {
+      const list =
+        new RegExp(`when '${entity}' then array\\[([^\\]]+)\\]`, 'u').exec(sql)?.[1] ?? '';
+      const editable = new Set([...list.matchAll(/'([a-z_0-9]+)'/gu)].map((m) => m[1]));
+      const missing = FIELDS.filter((f) => f.entity === entity && !editable.has(f.field));
+      expect(missing.map((f) => f.field)).toEqual([]);
+    }
+  });
+
   it('only lists columns the database lets the portal edit', () => {
     const db = new Set(['contact', 'vehicle', 'policy']);
     expect(FIELDS.every((f) => db.has(f.entity))).toBe(true);
     expect(FIELDS.some((f) => f.field === 'agent_id' || f.field === 'id')).toBe(false);
+  });
+});
+
+describe('isMore', () => {
+  it("hides what César's Excel does not have behind ⋯", () => {
+    expect(isMore(def('contact', 'pep'))).toBe(true);
+    expect(isMore(def('vehicle', 'origin'))).toBe(true);
+    expect(isMore(def('contact', 'rfc'))).toBe(false);
+    expect(isMore(def('vehicle', 'plates'))).toBe(false);
+    expect(isMore(def('policy', 'total_premium'))).toBe(false);
   });
 });
 
@@ -56,31 +87,36 @@ describe('showValue', () => {
   });
 });
 
-describe('policy status and what is missing to quote', () => {
+describe('policy status', () => {
   it('reads the status from the dates unless César cancelled it', () => {
     expect(policyStatus({ cancelled: false, end_on: '2027-01-01' }, '2026-12-02')).toBe('vigente');
     expect(policyStatus({ cancelled: false, end_on: '2026-01-01' }, '2026-12-02')).toBe('vencida');
     expect(policyStatus({ cancelled: true, end_on: '2027-01-01' }, '2026-12-02')).toBe('cancelada');
     expect(policyStatus({ cancelled: false, end_on: null }, '2026-12-02')).toBe('sin fecha');
   });
+});
 
-  it('names what GNP needs and the person or their car lacks', () => {
-    const person = {
-      id: 'p1',
-      rfc: 'PELA800101',
-      birth_date: null,
-      gender: null,
-      person_type: 'fisica',
-      postal_code: '06600',
+describe('patchPortfolio', () => {
+  it('changes one field of one row and its stamp, nothing else', () => {
+    const p = {
+      person: { id: 'p1', updated_at: 't0', notes: null },
+      vehicles: [
+        { id: 'v1', updated_at: 't0', plates: 'AAA' },
+        { id: 'v2', updated_at: 't0', plates: 'BBB' },
+      ],
+      policies: [],
     };
-    const car = { contact_id: 'p1', insured: true, vehicle_type: null, vin: 'SHORT' };
-    const missing = missingToQuote({ person, vehicles: [car] });
-    expect(missing).toEqual([
-      'homoclave del RFC',
-      'fecha de nacimiento',
-      'género',
-      'tipo de vehículo',
-      'serie completa (17)',
-    ]);
+    const next = patchPortfolio(p, {
+      entity: 'vehicle',
+      id: 'v2',
+      field: 'plates',
+      value: 'CCC',
+      updatedAt: 't1',
+    });
+    expect(next).toEqual({
+      ...p,
+      vehicles: [p.vehicles[0], { id: 'v2', updated_at: 't1', plates: 'CCC' }],
+    });
+    expect(p.vehicles[1]?.plates).toBe('BBB');
   });
 });

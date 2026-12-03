@@ -51,23 +51,25 @@ export function policyStatus(
   return p.end_on >= today ? 'vigente' : 'vencida';
 }
 
-const RFC_BASE = /^[A-ZÑ&]{3,4}\d{6}$/u;
-
-/** What GNP needs to quote that this person and their cars are missing, in plain words. */
-export function missingToQuote(p: {
-  person: Pick<PersonView, 'id' | 'rfc' | 'birth_date' | 'gender' | 'person_type' | 'postal_code'>;
-  vehicles: Pick<VehicleView, 'contact_id' | 'insured' | 'vehicle_type' | 'vin'>[];
-}): string[] {
-  const missing: string[] = [];
-  const person = p.person;
-  if (person.rfc !== null && RFC_BASE.test(person.rfc)) missing.push('homoclave del RFC');
-  if (person.rfc === null) missing.push('RFC');
-  if (person.birth_date === null) missing.push('fecha de nacimiento');
-  if (person.gender === null) missing.push('género');
-  if (person.person_type === null) missing.push('tipo de persona');
-  if (person.postal_code === null) missing.push('código postal');
-  const own = p.vehicles.filter((v) => v.contact_id === person.id && v.insured);
-  if (own.some((v) => v.vehicle_type === null)) missing.push('tipo de vehículo');
-  if (own.some((v) => v.vin === null || v.vin.length < 17)) missing.push('serie completa (17)');
-  return missing;
+/** The portfolio with one saved field: the new value and the row's new updated_at. */
+type Rows = { id: string }[];
+export function patchPortfolio<
+  P extends { person: { id: string }; vehicles: Rows; policies: Rows } = Portfolio,
+>(
+  p: P,
+  change: {
+    entity: 'contact' | 'vehicle' | 'policy';
+    id: string;
+    field: string;
+    value: unknown;
+    updatedAt: string;
+  },
+): P {
+  const set = <T extends { id: string }>(row: T): T =>
+    row.id === change.id
+      ? { ...row, [change.field]: change.value, updated_at: change.updatedAt }
+      : row;
+  if (change.entity === 'contact') return { ...p, person: set(p.person) };
+  if (change.entity === 'vehicle') return { ...p, vehicles: p.vehicles.map(set) };
+  return { ...p, policies: p.policies.map(set) };
 }
