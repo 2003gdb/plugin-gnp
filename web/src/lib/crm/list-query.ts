@@ -1,7 +1,7 @@
-// The clients list state lives in the URL: tab (client type, or "Por atender"), stage and insurer
-// filters, search and the open client.
-import { CLIENT_TYPES, STAGES } from '@/types';
-import type { ClientType, Stage } from '@/types';
+// The clients list state lives in the URL: tab (client type, or "Por atender"), insurer filter,
+// search and the open client.
+import { CLIENT_TYPES } from '@/types';
+import type { ClientType } from '@/types';
 import { REASONS, type Reason } from './attention-reasons';
 
 /** The "Por atender" tab: every bot conversation that needs César, or one reason only. */
@@ -9,7 +9,6 @@ export type AttentionFilter = 'todas' | Reason;
 
 export interface ListQuery {
   type: ClientType | null;
-  stage: Stage | null;
   /** An insurer name as stored in contacts.insurers (GNP, Quálitas…); the list comes from the data. */
   insurer: string | null;
   q: string;
@@ -27,22 +26,19 @@ function parseAttention(value: string | undefined): AttentionFilter | null {
 
 export function parseListQuery(params: Record<string, string | string[] | undefined>): ListQuery {
   const type = CLIENT_TYPES.find((t) => t.value === first(params['tipo']))?.value ?? null;
-  const stage = STAGES.find((s) => s.value === first(params['etapa']))?.value ?? null;
   const insurer = (first(params['aseguradora']) ?? '').trim().slice(0, 60);
   const q = (first(params['q']) ?? '').trim().slice(0, 80);
   const attention = parseAttention(first(params['atender']));
-  return { type, stage, insurer: insurer === '' ? null : insurer, q, attention };
+  return { type, insurer: insurer === '' ? null : insurer, q, attention };
 }
 
 /** True when any filter or search narrows the list. */
 export const isFiltered = (query: ListQuery): boolean =>
-  query.type !== null || query.stage !== null || query.insurer !== null || query.q !== '';
+  query.type !== null || query.insurer !== null || query.q !== '';
 
 /** One string per list state: a change starts a fresh list. */
 export const listKey = (query: ListQuery): string =>
-  [query.type ?? '', query.stage ?? '', query.insurer ?? '', query.q, query.attention ?? ''].join(
-    '|',
-  );
+  [query.type ?? '', query.insurer ?? '', query.q, query.attention ?? ''].join('|');
 
 /** The list page (/clientes, or an admin's "ver como") with this list state, plus the open client. */
 export function listHref(
@@ -51,7 +47,6 @@ export function listHref(
 ): string {
   const params = new URLSearchParams();
   if (query.type !== null) params.set('tipo', query.type);
-  if (query.stage !== null) params.set('etapa', query.stage);
   if (query.insurer !== null) params.set('aseguradora', query.insurer);
   if (query.q !== '') params.set('q', query.q);
   if (query.attention !== null) params.set('atender', query.attention);
@@ -109,7 +104,6 @@ export function searchPattern(q: string): string | null {
 /** The "Por atender" tab: no other filter, every reason. */
 export const ATTENTION_QUERY: ListQuery = {
   type: null,
-  stage: null,
   insurer: null,
   q: '',
   attention: 'todas',

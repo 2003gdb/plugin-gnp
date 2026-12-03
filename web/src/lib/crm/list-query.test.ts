@@ -4,11 +4,10 @@ import { listHref, listPaths, parseListQuery, parseTab, searchPattern } from './
 describe('parseListQuery', () => {
   it('keeps known values and drops the rest', () => {
     expect(
-      parseListQuery({ tipo: 'cliente', etapa: 'listo', aseguradora: ' Quálitas ', q: '  ana ' }),
-    ).toEqual({ type: 'cliente', stage: 'listo', insurer: 'Quálitas', q: 'ana', attention: null });
-    expect(parseListQuery({ tipo: 'vip', etapa: ['x'], aseguradora: '  ' })).toEqual({
+      parseListQuery({ tipo: 'cliente', aseguradora: ' Quálitas ', q: '  ana ' }),
+    ).toEqual({ type: 'cliente', insurer: 'Quálitas', q: 'ana', attention: null });
+    expect(parseListQuery({ tipo: 'vip', etapa: 'listo', aseguradora: '  ' })).toEqual({
       type: null,
-      stage: null,
       insurer: null,
       q: '',
       attention: null,
@@ -18,12 +17,12 @@ describe('parseListQuery', () => {
 
 describe('listHref', () => {
   it('builds the URL with only what is set', () => {
-    expect(listHref({ type: null, stage: null, insurer: null, q: '', attention: null })).toBe(
+    expect(listHref({ type: null, insurer: null, q: '', attention: null })).toBe(
       '/clientes',
     );
     expect(
       listHref(
-        { type: 'cliente', stage: null, insurer: 'GNP', q: 'ana', attention: null },
+        { type: 'cliente', insurer: 'GNP', q: 'ana', attention: null },
         { cliente: 'abc' },
       ),
     ).toBe('/clientes?tipo=cliente&aseguradora=GNP&q=ana&cliente=abc');
@@ -32,12 +31,12 @@ describe('listHref', () => {
   it('stays on the admin "ver como" page when given its path', () => {
     const { path } = listPaths('8b4ab96a-21d8-4ddf-a594-583d3b9a11a2');
     expect(
-      listHref({ type: null, stage: null, insurer: null, q: 'abc', attention: null }, { path }),
+      listHref({ type: null, insurer: null, q: 'abc', attention: null }, { path }),
     ).toBe('/admin/ver/8b4ab96a-21d8-4ddf-a594-583d3b9a11a2/clientes?q=abc');
   });
 
   it('round-trips an insurer with an accent', () => {
-    const href = listHref({ type: null, stage: null, insurer: 'Quálitas', q: '', attention: null });
+    const href = listHref({ type: null, insurer: 'Quálitas', q: '', attention: null });
     const params = Object.fromEntries(new URLSearchParams(href.split('?')[1]));
     expect(parseListQuery(params).insurer).toBe('Quálitas');
   });

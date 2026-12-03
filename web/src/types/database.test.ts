@@ -16,9 +16,6 @@ it('DB-01 · generated CRM types preserve the observed fields, nullability and i
   expectTypeOf<Contact['Update']['coverage']>().toEqualTypeOf<string | null | undefined>();
   expectTypeOf<Agent['Row']['agent_type']>().toEqualTypeOf<string | null>();
   expectTypeOf<Agent['Insert']['agent_type']>().toEqualTypeOf<string | null | undefined>();
-  expectTypeOf<Database['public']['Enums']['contact_stage']>().toEqualTypeOf<
-    'nuevo' | 'en_proceso' | 'listo' | 'cotizado' | 'cerrado'
-  >();
 });
 
 it('CRM-01 · search metadata remains nullable and generated text cannot be assigned', () => {
@@ -26,7 +23,6 @@ it('CRM-01 · search metadata remains nullable and generated text cannot be assi
   expectTypeOf<Contact['Row']['rfc']>().toEqualTypeOf<string | null>();
   expectTypeOf<Contact['Row']['vin']>().toEqualTypeOf<string | null>();
   expectTypeOf<Contact['Row']['plates']>().toEqualTypeOf<string | null>();
-  expectTypeOf<Contact['Row']['last_contact_at']>().toEqualTypeOf<string | null>();
   expectTypeOf<Contact['Row']['search_text']>().toEqualTypeOf<string | null>();
   type GeneratedInput<Shape> =
     Extract<keyof Shape, 'search_text'> extends never

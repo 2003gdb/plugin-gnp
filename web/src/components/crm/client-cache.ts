@@ -12,7 +12,6 @@ const Detail = z.object({
   canEditCommercial: z.boolean(),
   name: z.string(),
   wa_id: z.string().nullable(),
-  stage: z.enum(['nuevo', 'en_proceso', 'listo', 'cotizado', 'cerrado']),
   client_type: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
   lines: z.array(z.string()),
   next_contact_on: z.string().nullable(),
@@ -24,10 +23,8 @@ const Row = z.object({
   id: z.string(),
   name: z.string(),
   wa_id: z.string().nullable(),
-  stage: z.enum(['nuevo', 'en_proceso', 'listo', 'cotizado', 'cerrado']),
   client_type: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
   lines: z.array(z.string()),
-  last_contact_at: z.string().nullable(),
 }) satisfies z.ZodType<ClientRow>;
 
 const Page = z.object({ rows: z.array(Row), more: z.boolean() });

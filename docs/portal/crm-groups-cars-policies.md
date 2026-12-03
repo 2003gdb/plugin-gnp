@@ -62,6 +62,11 @@ Perfil ──────────────┐     Cotización ───�
   `not_family` y no vuelve a salir. Migración `20261203034954_client_family.sql`.
 - **Migración `20261203025423_client_profile.sql`:** `contacts` gana `business`, `occupation`,
   `spouse_name`, `children_count` y `notes`; se editan con `edit_portfolio_field`.
+- **Bot viejo fuera (2026-12-02):** sin "Conversación anterior", "Portal anterior" ni "Probar asistente".
+  La tabla de clientes pierde "Etapa anterior" y "Contacto anterior". Migración
+  `20261203120000_drop_old_bot.sql` (borra `messages`, `stage`, `bot_paused`, `bot_version`,
+  `last_contact_at`, `last_message_at` y lo que el bot escribió en `data`): **sin aplicar**. Se aplica
+  después de publicar este código; la versión de `main` todavía lee esas columnas.
 
 ## Datos de César que ya están
 

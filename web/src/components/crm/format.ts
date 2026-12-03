@@ -1,20 +1,6 @@
 // Display helpers shared by CRM pages. Agents work in Mexico, so dates use Mexico City time.
-import { STAGES, type Stage } from '@/types';
 
 const TIME_ZONE = 'America/Mexico_City';
-
-/** Labels for fields the bot collects, in display order. Unknown keys are shown as-is. */
-export const DATA_FIELDS: { key: string; label: string; inputMode?: 'numeric' }[] = [
-  { key: 'nombre', label: 'Nombre' },
-  { key: 'marca', label: 'Marca' },
-  { key: 'modelo', label: 'Modelo' },
-  { key: 'anio', label: 'Año', inputMode: 'numeric' },
-  { key: 'codigo_postal', label: 'Código postal', inputMode: 'numeric' },
-];
-
-export function stageLabel(stage: Stage): string {
-  return STAGES.find((s) => s.value === stage)?.label ?? stage;
-}
 
 /** "5215512345678" or "525512345678" -> "+52 55 1234 5678". Non numeric ids are returned unchanged. */
 export function formatPhone(waId: string | null): string {

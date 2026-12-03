@@ -1,33 +1,18 @@
 'use client';
 
-// The clients table: five columns. Everything else is in the panel that opens on click. A row is a real
+// The clients table: three columns. Everything else is in the panel that opens on click. A row is a real
 // link (cmd+click opens a tab) but a plain click opens the panel at once, and hovering prefetches it.
 import type { JSX, MouseEvent } from 'react';
 import type { ClientRow } from '@/lib/crm/clients-data';
 import { CLIENT_TYPES, LINES } from '@/types';
-import type { ClientType, Stage } from '@/types';
-import { Avatar, Pill } from './avatar';
-import type { Tone } from './avatar';
-import { formatPhone, formatShortDate, stageLabel } from './format';
-
-const STAGE_TONE: Record<Stage, Tone> = {
-  nuevo: 'blue',
-  en_proceso: 'violet',
-  listo: 'amber',
-  cotizado: 'green',
-  cerrado: 'gray',
-};
+import type { ClientType } from '@/types';
+import { Avatar } from './avatar';
+import { formatPhone } from './format';
 
 const typeLabel = (t: ClientType): string => CLIENT_TYPES.find((x) => x.value === t)?.label ?? t;
 const lineLabel = (l: string): string => LINES.find((x) => x.value === l)?.label ?? l;
 
-const COLUMNS = [
-  'Agenda comercial',
-  'Etapa anterior',
-  'Relación',
-  'Ramos de interés',
-  'Contacto anterior',
-];
+const COLUMNS = ['Agenda comercial', 'Relación', 'Ramos de interés'];
 
 interface RowProps {
   client: ClientRow;
@@ -38,7 +23,6 @@ interface RowProps {
 }
 
 function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Element {
-  const last = c.last_contact_at;
   function click(e: MouseEvent<HTMLAnchorElement>): void {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // new tab: let the browser do it
     e.preventDefault();
@@ -70,19 +54,13 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
           </div>
         </div>
       </td>
-      <td className="px-4 py-2.5">
-        <Pill tone={STAGE_TONE[c.stage]}>{stageLabel(c.stage)}</Pill>
-      </td>
       <td className="whitespace-nowrap px-4 py-2.5 text-neutral-600">{typeLabel(c.client_type)}</td>
-      <td className="px-4 py-2.5 text-neutral-600">
+      <td className="py-2.5 pr-5 pl-4 text-neutral-600">
         {c.lines.length === 0 ? (
           <span className="text-neutral-300">—</span>
         ) : (
           <span className="line-clamp-1">{c.lines.map(lineLabel).join(', ')}</span>
         )}
-      </td>
-      <td className="whitespace-nowrap py-2.5 pr-5 pl-4 text-neutral-500 tabular-nums">
-        {last !== null ? formatShortDate(last) : <span className="text-neutral-300">—</span>}
       </td>
     </tr>
   );

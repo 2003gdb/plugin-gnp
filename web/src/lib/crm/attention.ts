@@ -16,7 +16,7 @@ import type { ClientRow } from './clients-data';
 import type { AttentionFilter } from './list-query';
 
 type Db = SupabaseClient<Database>;
-const ROW_COLUMNS = 'id, name, wa_id, stage, client_type, lines, last_contact_at';
+const ROW_COLUMNS = 'id, name, wa_id, client_type, lines';
 
 export interface Attention {
   /** How many conversations wait for each reason, for the tab and its filters. */

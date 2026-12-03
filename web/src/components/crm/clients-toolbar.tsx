@@ -1,6 +1,6 @@
 'use client';
 
-// Above the clients table: tabs by client type, the stage and insurer filters and a search that updates
+// Above the clients table: tabs by client type, the insurer filter and a search that updates
 // as you type.
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -8,7 +8,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { ATTENTION_QUERY, listHref } from '@/lib/crm/list-query';
 import type { ListQuery } from '@/lib/crm/list-query';
-import { CLIENT_TYPES, STAGES } from '@/types';
+import { CLIENT_TYPES } from '@/types';
 
 const SEARCH_DELAY = 200;
 const TABS = [
@@ -82,15 +82,9 @@ export function FilterBar({
   insurers: readonly string[];
   path?: string;
 }): JSX.Element {
-  const stageLabel = STAGES.find((s) => s.value === query.stage)?.label;
   return (
     <div className="flex items-center gap-2 border-b border-neutral-200/80 px-5 py-2">
-      <FiltersMenu query={query} insurers={insurers} path={path} />
-      {stageLabel !== undefined ? (
-        <Chip href={listHref({ ...query, stage: null }, { path })}>
-          Etapa anterior: {stageLabel}
-        </Chip>
-      ) : null}
+      {insurers.length > 0 ? <FiltersMenu query={query} insurers={insurers} path={path} /> : null}
       {query.insurer !== null ? (
         <Chip href={listHref({ ...query, insurer: null }, { path })}>
           Aseguradora: {query.insurer}
@@ -172,37 +166,17 @@ function FiltersMenu({
         Filtros
       </summary>
       <div className="absolute left-0 z-30 mt-1 w-52 rounded-xl border border-neutral-200/80 bg-white/95 p-1 shadow-lg shadow-neutral-900/5 backdrop-blur-xl">
-        <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-400">Etapa anterior</p>
-        {STAGES.map((s) => (
+        <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-400">Aseguradora</p>
+        {insurers.map((name) => (
           <MenuItem
-            key={s.value}
-            href={listHref({ ...query, stage: query.stage === s.value ? null : s.value }, { path })}
-            active={query.stage === s.value}
+            key={name}
+            href={listHref({ ...query, insurer: query.insurer === name ? null : name }, { path })}
+            active={query.insurer === name}
             onPick={close}
           >
-            {s.label}
+            {name}
           </MenuItem>
         ))}
-        {insurers.length > 0 ? (
-          <>
-            <p className="label-caps mt-1 border-t border-neutral-100 px-2.5 pt-2.5 pb-1 font-medium text-neutral-400">
-              Aseguradora
-            </p>
-            {insurers.map((name) => (
-              <MenuItem
-                key={name}
-                href={listHref(
-                  { ...query, insurer: query.insurer === name ? null : name },
-                  { path },
-                )}
-                active={query.insurer === name}
-                onPick={close}
-              >
-                {name}
-              </MenuItem>
-            ))}
-          </>
-        ) : null}
       </div>
     </details>
   );

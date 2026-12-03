@@ -170,14 +170,12 @@ async function verify(): Promise<void> {
 async function rollback(): Promise<void> {
   const { data, error } = await db()
     .from('contacts')
-    .select('id, created_at, updated_at, messages(count)')
+    .select('id, created_at, updated_at')
     .eq('agent_id', agent)
     .eq('data->_import->>batch', batch);
   if (error !== null) throw new Error(error.message);
-  // Only rows nobody touched since the import: same timestamps and no messages.
-  const untouched = data.filter(
-    (r) => r.created_at === r.updated_at && (r.messages[0]?.count ?? 0) === 0,
-  );
+  // Only rows nobody touched since the import: same timestamps.
+  const untouched = data.filter((r) => r.created_at === r.updated_at);
   console.log(JSON.stringify({ batch, inBatch: data.length, untouched: untouched.length }));
   if (!values.confirm || untouched.length === 0) {
     console.log('dry run: add --confirm to delete');

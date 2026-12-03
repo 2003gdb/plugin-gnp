@@ -256,9 +256,7 @@ function toRow(detail: ClientDetail): ClientRow {
     id: detail.id,
     name: detail.name,
     wa_id: detail.wa_id,
-    stage: detail.stage,
     client_type: detail.client_type,
     lines: detail.lines,
-    last_contact_at: null,
   };
 }

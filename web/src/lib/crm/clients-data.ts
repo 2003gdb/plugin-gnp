@@ -25,12 +25,12 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 export type ClientRow = Pick<
   Contact,
-  'id' | 'name' | 'wa_id' | 'stage' | 'client_type' | 'lines' | 'last_contact_at'
+  'id' | 'name' | 'wa_id' | 'client_type' | 'lines'
 >;
 
 export type ClientDetail = Pick<
   Contact,
-  'id' | 'updated_at' | 'name' | 'wa_id' | 'stage' | 'client_type' | 'lines' | 'next_contact_on'
+  'id' | 'updated_at' | 'name' | 'wa_id' | 'client_type' | 'lines' | 'next_contact_on'
 > & {
   links: ContactLinks;
   canEditCommercial: boolean;
@@ -70,8 +70,8 @@ export async function contactLinks(
   return { ids: [...new Set([...byHand, ...byPhone])], message: null, mfa: false };
 }
 
-const ROW_COLUMNS = 'id, name, wa_id, stage, client_type, lines, last_contact_at';
-const DETAIL_COLUMNS = 'id, updated_at, name, wa_id, stage, client_type, lines, next_contact_on';
+const ROW_COLUMNS = 'id, name, wa_id, client_type, lines';
+const DETAIL_COLUMNS = 'id, updated_at, name, wa_id, client_type, lines, next_contact_on';
 
 type Db = SupabaseClient<Database>;
 export interface ClientPage {
@@ -82,7 +82,7 @@ export interface ClientPage {
 export type ClientRecord = Omit<ClientDetail, 'links' | 'canEditCommercial'>;
 
 /**
- * One page of one agent's clients, newest conversation first. `offset` counts rows already shown. `db`
+ * One page of one agent's clients, newest first. `offset` counts rows already shown. `db`
  * is the signed-in agent's client (RLS) or, for an admin's "ver como", the service client; every query
  * also filters by agent.
  */
@@ -98,12 +98,10 @@ export async function queryClients(
     .eq('agent_id', agentId)
     // A relative César does not contact himself lives only in the family of the card.
     .eq('direct_contact', true)
-    .order('last_message_at', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .range(offset, offset + PAGE_SIZE);
   if (query.type !== null) q = q.eq('client_type', query.type);
-  if (query.stage !== null) q = q.eq('stage', query.stage);
   if (query.insurer !== null) q = q.contains('insurers', [query.insurer]);
   const pattern = searchPattern(query.q);
   if (pattern !== null) {

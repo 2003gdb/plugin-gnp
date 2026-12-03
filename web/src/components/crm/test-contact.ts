@@ -10,7 +10,6 @@ export function testContact(id = CONTACT_A): ClientDetail {
     portfolio: null,
     name: 'Agenda sintética',
     wa_id: 'synthetic-contact',
-    stage: 'nuevo',
     client_type: 'prospecto',
     lines: ['autos'],
     next_contact_on: null,

@@ -87,12 +87,10 @@ Resumen de la [matriz canónica](https://github.com/eamorales-ETE/insurance-agen
 | `client_type` | Relación comercial editable; no acredita venta ni etapa del caso |
 | `lines` | Ramos de interés editables; no habilitan perfiles ni suficiencia para cotizar |
 | `next_contact_on` | Fecha manual editable; no programa mensajes ni temporizadores |
-| `contacts.stage` | Etapa anterior de solo lectura; cada caso muestra su `crm_stage` del motor |
 | `rfc`, `vin`, `plates` | Valores históricos de solo lectura; no se asignan automáticamente a persona o vehículo |
 | `policy_number`, `policy_start_on`, `coverage` | Literales históricos de solo lectura; no son una oferta, vigencia deseada ni póliza canónica |
 | `contacts.data.*` | JSON anterior con origen; no completa automáticamente hechos ni identidades |
-| `last_contact_at` | Última comunicación de la agenda anterior; separada del historial del motor |
-| `bot_paused`, `agents.bot_enabled` | Controles anteriores retirados; tomar/devolver/enviar y encendido general usan acciones del motor |
+| `agents.bot_enabled` | Control anterior retirado; tomar/devolver/enviar y encendido general usan acciones del motor |
 | Teléfono / `wa_id` | Identificador del canal; no elige persona, rol, caso o póliza por coincidencia |
 | Captura del motor | Catálogo, sujeto explícito, fuente, estado y versión; corrección o retiro con historia |
 
