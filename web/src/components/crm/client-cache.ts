@@ -3,6 +3,7 @@
 // Client details kept in memory while the clients page is open: a hover starts the request, a click
 // uses its result. One request per client at a time; edits patch the cached copy.
 import { z } from 'zod';
+import { PORTFOLIO_STATES } from '@/lib/crm/carrier-status';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { FilterPage } from './filter-cache';
 import { REASONS } from '@/lib/crm/attention-reasons';
@@ -14,6 +15,7 @@ const Detail = z.object({
   canEditCommercial: z.boolean(),
   name: z.string(),
   wa_id: z.string().nullable(),
+  phone: z.string().nullable().optional(),
   client_type: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
   lines: z.array(z.string()),
   links: z.object({ ids: z.array(z.uuid()), message: z.string().nullable(), mfa: z.boolean() }),
@@ -25,18 +27,22 @@ const Row = z.object({
   id: z.string(),
   name: z.string(),
   wa_id: z.string().nullable(),
+  phone: z.string().nullable().optional(),
   client_type: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
   quoteStatus: z.enum(['cotizando', 'cotizada']).nullable(),
   policy: z
     .object({
       insurer: z.string(),
-      end_on: z.string(),
+      end_on: z.string().nullable(),
       number: z.string().nullable(),
       payment: z.string().nullable(),
       more: z.number(),
       possibleCancellation: z.boolean(),
     })
     .nullable(),
+  portfolioState: z.enum(PORTFOLIO_STATES).optional(),
+  urgencyDays: z.number().nullable().optional(),
+  urgencyReason: z.string().nullable().optional(),
 }) satisfies z.ZodType<ClientRow>;
 
 const Counts = z.record(z.enum(REASONS), z.number());

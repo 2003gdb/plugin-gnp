@@ -3,63 +3,96 @@
 // The clients table: four columns. Everything else is in the panel that opens on click. A row is a real
 // link (cmd+click opens a tab) but a plain click opens the panel at once, and hovering prefetches it.
 import type { JSX, MouseEvent } from 'react';
+import {
+  RENEWAL_WINDOW_DAYS,
+  URGENT_RENEWAL_DAYS,
+  type PortfolioState,
+} from '@/lib/crm/carrier-status';
 import type { ClientRow } from '@/lib/crm/clients-data';
 import type { RowPolicy } from '@/lib/crm/portfolio-types';
-import { CLIENT_TYPES } from '@/types';
-import type { ClientType } from '@/types';
 import { Avatar, Pill, type Tone } from './avatar';
-import { daysUntil, formatDay, formatPhone } from './format';
-
-const TYPE_TONE: Record<ClientType, Tone> = {
-  prospecto: 'blue',
-  cliente: 'green',
-  antiguo_cliente: 'gray',
-};
+import { contactPhone, daysUntil, formatDay, formatPhone } from './format';
 
 const OPEN_QUOTE = {
   cotizando: { label: 'Cotizando', tone: 'blue' },
   cotizada: { label: 'Cotizada', tone: 'violet' },
 } as const;
 
-const typeLabel = (t: ClientType): string => CLIENT_TYPES.find((x) => x.value === t)?.label ?? t;
 /** "MENSUAL" -> "Mensual". */
 const sentence = (text: string): string => text.charAt(0) + text.slice(1).toLowerCase();
 
-const COLUMNS = ['Nombre', 'Etapa', 'Cotización', 'Póliza'];
+const COLUMNS = ['Nombre', 'Estado', 'Cotización', 'Póliza'];
 
 const NONE = <span className="text-neutral-300">—</span>;
 
-/** Within this many days a policy is about to end: renewing it is the next sale. */
-const SOON = 30;
+function isUrgentPortfolioRow(client: ClientRow): boolean {
+  if (client.urgencyReason === 'Rechazo') return true;
+  return (
+    client.urgencyDays !== null &&
+    client.urgencyDays !== undefined &&
+    client.urgencyDays <= URGENT_RENEWAL_DAYS
+  );
+}
+
+function portfolioPill(client: ClientRow): { readonly tone: Tone; readonly label: string } {
+  const state: PortfolioState = client.portfolioState ?? 'sin_datos';
+  switch (state) {
+    case 'por_renovar':
+      return {
+        tone: isUrgentPortfolioRow(client) ? 'red' : 'amber',
+        label: client.urgencyReason ?? 'Por renovar',
+      };
+    case 'cancelada':
+      return { tone: 'red', label: 'Cancelada' };
+    case 'bien':
+      return { tone: 'green', label: 'Bien' };
+    case 'sin_datos':
+      return { tone: 'gray', label: 'Sin datos' };
+  }
+}
 
 function ending(endOn: string): { text: string; soon: boolean } {
   const days = daysUntil(endOn);
-  if (days > SOON) return { text: `vence ${formatDay(endOn)}`, soon: false };
+  if (days > RENEWAL_WINDOW_DAYS) return { text: `vence ${formatDay(endOn)}`, soon: false };
   if (days === 0) return { text: 'vence hoy', soon: true };
   if (days === 1) return { text: 'vence mañana', soon: true };
   return { text: `vence en ${String(days)} días`, soon: true };
 }
 
+function policyStatusTag(policy: RowPolicy): { text: string; soon: boolean } | null {
+  if (policy.possibleCancellation) return { text: 'Posible cancelación', soon: true };
+  return policy.end_on === null ? null : ending(policy.end_on);
+}
+
+function policySubline(policy: RowPolicy, hasStatus: boolean): string | null {
+  const parts = [
+    hasStatus ? policy.number : null,
+    policy.payment === null ? null : sentence(policy.payment),
+  ].filter((part) => part !== null);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
 function Policy({ policy }: { policy: RowPolicy | null }): JSX.Element {
   if (policy === null) return NONE;
-  const end = policy.possibleCancellation
-    ? { text: 'Posible cancelación', soon: true }
-    : ending(policy.end_on);
-  const detail = [policy.number, policy.payment === null ? null : sentence(policy.payment)].filter(
-    (x) => x !== null,
-  );
+  const end = policyStatusTag(policy);
+  const subline = policySubline(policy, end !== null);
   return (
     <div className="whitespace-nowrap">
       <p>
-        {policy.insurer} ·{' '}
-        <span className={end.soon ? 'font-medium text-amber-700' : undefined}>{end.text}</span>
+        {policy.insurer}
+        {end !== null ? (
+          <>
+            {' · '}
+            <span className={end.soon ? 'font-medium text-amber-700' : undefined}>{end.text}</span>
+          </>
+        ) : policy.number !== null ? (
+          <span className="tabular-nums">{` · ${policy.number}`}</span>
+        ) : null}
         {policy.more > 0 ? (
           <span className="ml-1.5 text-neutral-400">+{String(policy.more)}</span>
         ) : null}
       </p>
-      {detail.length > 0 ? (
-        <p className="text-xs text-neutral-500 tabular-nums">{detail.join(' · ')}</p>
-      ) : null}
+      {subline !== null ? <p className="text-xs text-neutral-500 tabular-nums">{subline}</p> : null}
     </div>
   );
 }
@@ -78,8 +111,10 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
     e.preventDefault();
     onOpen(c.id);
   }
-  const phone = formatPhone(c.wa_id);
+  const rawPhone = contactPhone(c);
+  const phone = formatPhone(rawPhone);
   const quote = c.quoteStatus === null ? null : OPEN_QUOTE[c.quoteStatus];
+  const status = portfolioPill(c);
   return (
     <tr
       onPointerEnter={() => {
@@ -89,7 +124,7 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
     >
       <td className="py-2.5 pr-4 pl-5">
         <div className="flex items-center gap-3">
-          <Avatar name={c.name} fallback={c.wa_id ?? ''} />
+          <Avatar name={c.name} fallback={rawPhone ?? ''} />
           <div className="min-w-0">
             <a
               href={href}
@@ -106,7 +141,7 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
         </div>
       </td>
       <td className="px-4 py-2.5">
-        <Pill tone={TYPE_TONE[c.client_type]}>{typeLabel(c.client_type)}</Pill>
+        <Pill tone={status.tone}>{status.label}</Pill>
       </td>
       <td className="px-4 py-2.5">
         {quote === null ? NONE : <Pill tone={quote.tone}>{quote.label}</Pill>}

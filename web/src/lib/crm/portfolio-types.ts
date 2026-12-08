@@ -53,6 +53,27 @@ export interface Portfolio {
 /** The text, or the fallback when it is empty. */
 export const orText = (text: string, fallback: string): string => (text === '' ? fallback : text);
 
+const LINE_LABELS: Readonly<Record<string, string>> = {
+  autos: 'Autos',
+  vida: 'Vida',
+  gastos_medicos: 'Gastos médicos',
+  hogar: 'Hogar',
+  danos: 'Daños',
+  otro: 'Otro',
+};
+
+/** What a policy card shows as its insured subject: the car when present, or the line for non-auto policies. */
+export function policySubjectLabel(
+  policy: Pick<PolicyView, 'line'>,
+  carName: string | undefined,
+): string {
+  const car = carName?.trim() ?? '';
+  const line = policy.line === null ? undefined : (LINE_LABELS[policy.line] ?? policy.line);
+  if (car !== '') return line !== undefined && policy.line !== 'autos' ? `${line} · ${car}` : car;
+  if (policy.line === 'autos') return 'Autos · sin carro';
+  return line ?? 'sin carro';
+}
+
 /** What a receipt of the Excel says, as stored by the import ({ number, value }). */
 export function receiptText(r: unknown): string {
   return typeof r === 'object' && r !== null && 'value' in r && typeof r.value === 'string'
@@ -85,16 +106,26 @@ export function stageFromPolicies(
   return policies.length === 0 ? 'prospecto' : 'antiguo_cliente';
 }
 
-/** What the clients table shows of a client's policies: the newest current one and how many more. */
+/** What the clients table shows of a client's policies: the newest active one and how many more. */
 export interface RowPolicy {
   readonly insurer: string;
-  readonly end_on: string;
+  readonly end_on: string | null;
   readonly number: string | null;
   /** Forma de pago as the Excel writes it (ANUAL, MENSUAL…). */
   readonly payment: string | null;
   readonly more: number;
   readonly possibleCancellation: boolean;
 }
+
+function isRowPolicyCandidate(
+  policy: Pick<PolicyView, 'cancelled' | 'end_on' | 'cancel_date'>,
+  today: string,
+): boolean {
+  if (policy.cancel_date !== null) return false;
+  const status = policyStatus(policy, today);
+  return status === 'vigente' || status === 'sin fecha';
+}
+
 export function rowPolicy(
   policies: Pick<
     PolicyView,
@@ -110,10 +141,15 @@ export function rowPolicy(
   today: string,
 ): RowPolicy | null {
   const current = policies
-    .filter((p) => p.cancel_date === null && policyStatus(p, today) === 'vigente')
-    .sort((a, b) => (b.start_on ?? '').localeCompare(a.start_on ?? ''));
+    .filter((p) => isRowPolicyCandidate(p, today))
+    .sort((a, b) => {
+      const aDated = a.end_on !== null ? 0 : 1;
+      const bDated = b.end_on !== null ? 0 : 1;
+      if (aDated !== bDated) return aDated - bDated;
+      return (b.start_on ?? '').localeCompare(a.start_on ?? '');
+    });
   const newest = current[0];
-  if (newest === undefined || newest.end_on === null) return null;
+  if (newest === undefined) return null;
   return {
     insurer: newest.insurer,
     end_on: newest.end_on,

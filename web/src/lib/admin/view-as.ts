@@ -4,6 +4,12 @@ import 'server-only';
 // list and panels exactly as the agent does, read with the service client. Never the agent's password or
 // session. Every view is logged; edits of people, cars and policies go through portfolio-actions.ts,
 // which record the admin as their author.
+import type { AttentionQueue } from '@/lib/crm/attention-queue';
+import {
+  loadAttentionQueue,
+  loadCarrierPolicySnapshot,
+  toBotCaseRows,
+} from '@/lib/crm/attention-queue-data';
 import {
   contactLinks,
   queryClientRecord,
@@ -41,12 +47,13 @@ export async function viewedAgent(
 }
 
 /** One page of the agent's clients, with the same filters and search as the agent's own list. */
-export function viewedClients(
+export async function viewedClients(
   agentId: string,
   query: ListQuery,
   offset: number,
 ): Promise<ClientPage> {
-  return queryClients(createAdminClient(), agentId, { query, offset });
+  const carrierSnapshot = await loadCarrierPolicySnapshot(agentId);
+  return queryClients(createAdminClient(), agentId, { query, offset, carrierSnapshot });
 }
 
 export function viewedInsurers(agentId: string): Promise<string[]> {
@@ -64,6 +71,17 @@ export async function viewedAttention(
     session: await viewAsPortalSession(agentId),
     filter,
   });
+}
+
+/** The agent's Momento 2 attention queue in admin "ver como" (read-only). */
+export async function viewedAttentionQueue(
+  agentId: string,
+  attention: Attention,
+): Promise<AttentionQueue> {
+  const botCases = toBotCaseRows(attention);
+  const hasBotEngine =
+    botCases.length > 0 || Object.values(attention.counts).some((count) => count > 0);
+  return loadAttentionQueue(agentId, { hasBotEngine, botCases });
 }
 
 /** The agent's client panel, with the agent's linked cases (read only). Commercial edits stay with the agent. */

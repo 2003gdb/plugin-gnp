@@ -21,9 +21,9 @@ export function assistantStatus(
   const test = connection?.provider === 'test';
   if (connection === null || (!test && connection.status !== 'connected'))
     return {
-      tone: 'red',
-      title: 'Asistente sin WhatsApp',
-      detail: 'Tus clientes no reciben respuestas',
+      tone: 'gray',
+      title: 'WhatsApp sin conectar',
+      detail: null,
     };
   const phone = test ? null : connection.display_phone;
   if (!botEnabled) return { tone: 'gray', title: 'Asistente en pausa', detail: phone };

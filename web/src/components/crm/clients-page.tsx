@@ -1,15 +1,19 @@
 'use client';
 
 import { useState, type JSX } from 'react';
-import { REASONS } from '@/lib/crm/attention-reasons';
 import type { Attention } from '@/lib/crm/attention';
+import type { AttentionQueue } from '@/lib/crm/attention-queue';
 import type { ClientDetail, ClientPage } from '@/lib/crm/clients-data';
 import { isFiltered, listHref, listPaths, type ListQuery, type Tab } from '@/lib/crm/list-query';
-import { AttentionFilters } from './attention-filters';
 import { FilterBar, TypeTabs } from './clients-toolbar';
 import { ClientsView } from './clients-view';
 import { useFilterList } from './use-filter-list';
 import { FilterNavigation } from './filter-navigation';
+import { CaseReadIssue } from './case-read-issue';
+import { UploadFreshnessButton } from './carrier-import/freshness-button';
+import { CarrierUploadModal } from './carrier-import/upload-modal';
+import { NewClientButton } from './new-client/new-client-button';
+import type { PortalIssue } from '@/lib/engine-portal/result';
 
 function emptyText(query: ListQuery): string {
   if (query.attention !== null) return 'Nada por atender.';
@@ -22,9 +26,10 @@ interface PageProps {
   /** Owner of the in-memory client cache: one per signed-in list. */
   scope: string;
   query: ListQuery;
-  /** The clients list; on "Por atender" its rows come from `attention` instead. */
+  /** The clients list; on "Por atender" its rows come from `attentionQueue` instead. */
   page: ClientPage;
   attention: Attention;
+  attentionQueue: AttentionQueue;
   open: ClientDetail | null;
   tab: Tab;
   insurers: string[];
@@ -33,8 +38,14 @@ interface PageProps {
 
 export function ClientsPageView(props: PageProps): JSX.Element {
   // A new server response (including router.refresh) owns a fresh snapshot and permissions.
-  const [seed, setSeed] = useState({ page: props.page, version: 0 });
-  if (seed.page !== props.page) setSeed({ page: props.page, version: seed.version + 1 });
+  const [seed, setSeed] = useState({
+    page: props.page,
+    queue: props.attentionQueue,
+    version: 0,
+  });
+  if (seed.page !== props.page || seed.queue !== props.attentionQueue) {
+    setSeed({ page: props.page, queue: props.attentionQueue, version: seed.version + 1 });
+  }
   return (
     <FilterableClients
       key={JSON.stringify([
@@ -49,63 +60,150 @@ export function ClientsPageView(props: PageProps): JSX.Element {
   );
 }
 
+function ClientsHeader(props: {
+  readonly query: ListQuery;
+  readonly path: string;
+  readonly viewAs: string | undefined;
+  readonly urgentCount: number;
+  readonly freshness: AttentionQueue['freshness'];
+  readonly onOpenUpload: () => void;
+}): JSX.Element {
+  return (
+    <header className="space-y-2 border-b border-neutral-200/80 px-5 pt-5">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">Clientes</h2>
+        <div className="flex items-center gap-2">
+          {props.viewAs === undefined ? (
+            <UploadFreshnessButton freshness={props.freshness} onOpen={props.onOpenUpload} />
+          ) : null}
+          <NewClientButton
+            viewAs={props.viewAs}
+            cardHref={(id) => listHref(props.query, { cliente: id, path: props.path })}
+          />
+        </div>
+      </div>
+      <TypeTabs query={props.query} path={props.path} waiting={props.urgentCount} />
+    </header>
+  );
+}
+
+function initialFilterPage(props: PageProps) {
+  return props.query.attention === null
+    ? props.page
+    : { rows: props.attention.rows, more: false, attention: props.attention };
+}
+
+function AttentionBanner({
+  issue,
+}: {
+  readonly issue: PortalIssue | undefined;
+}): JSX.Element | null {
+  if (issue === undefined) return null;
+  return (
+    <div role="alert" className="space-y-2 bg-amber-50 px-5 py-3">
+      <CaseReadIssue issue={issue} />
+    </div>
+  );
+}
+
 function FilterableClients(props: PageProps): JSX.Element {
   const { path, api } = listPaths(props.viewAs);
-  const initial =
-    props.query.attention === null
-      ? props.page
-      : {
-          rows: props.attention.rows,
-          more: false,
-          attention: props.attention,
-        };
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [urgentCount, setUrgentCount] = useState(props.attentionQueue.urgent.length);
   const filters = useFilterList({
     initial: {
       query: props.query,
       id: props.open?.id ?? null,
       tab: props.tab,
-      page: initial,
+      page: initialFilterPage(props),
       fromServer: true,
     },
     counts: props.attention.counts,
     insurers: props.insurers,
     api,
   });
-  const { query, page, id, tab, error } = filters.selection;
-  const waiting = REASONS.reduce((sum, r) => sum + filters.counts[r], 0);
+  const { query, page } = filters.selection;
+  const attentionIssue = page?.attention?.issue ?? props.attention.issue;
+  const openUpload =
+    props.viewAs === undefined
+      ? (): void => {
+          setUploadOpen(true);
+        }
+      : undefined;
   return (
     <FilterNavigation.Provider value={filters}>
       <div className="flex min-h-full flex-col">
-        <header className="space-y-2 border-b border-neutral-200/80 px-5 pt-5">
-          <h2 className="text-lg font-semibold">Clientes</h2>
-          <TypeTabs query={query} path={path} waiting={waiting} />
-        </header>
-        {query.attention === null ? (
-          <FilterBar query={query} insurers={filters.insurers} path={path} />
-        ) : (
-          <AttentionFilters active={query.attention} counts={filters.counts} path={path} />
-        )}
-        {page !== undefined ? (
-          <ClientsView
-            key={listHref(query)}
-            scope={props.scope}
-            viewAs={props.viewAs}
-            initialRows={page.rows}
-            initialMore={page.more}
-            attention={page.attention?.info}
-            initialId={id}
-            initialOpen={filters.selection.fromServer === true ? props.open : null}
-            initialTab={tab}
-            cache={filters.cache}
-            onListChange={filters.invalidate}
-            query={query}
-            emptyText={emptyText(query)}
+        <ClientsHeader
+          query={query}
+          path={path}
+          viewAs={props.viewAs}
+          urgentCount={urgentCount}
+          freshness={props.attentionQueue.freshness}
+          onOpenUpload={() => {
+            setUploadOpen(true);
+          }}
+        />
+        <AttentionBanner issue={attentionIssue} />
+        <FilterBar query={query} insurers={filters.insurers} path={path} />
+        <ClientListContent
+          props={props}
+          filters={filters}
+          issue={attentionIssue}
+          onOpenUpload={openUpload}
+          onUrgentCountChange={setUrgentCount}
+        />
+        {uploadOpen && openUpload !== undefined ? (
+          <CarrierUploadModal
+            onClose={() => {
+              setUploadOpen(false);
+            }}
+            onDataChanged={filters.invalidate}
           />
-        ) : (
-          <ListStatus error={error === true} retry={filters.retry} />
-        )}
+        ) : null}
       </div>
     </FilterNavigation.Provider>
+  );
+}
+
+function ClientListContent({
+  props,
+  filters,
+  issue,
+  onOpenUpload,
+  onUrgentCountChange,
+}: {
+  props: PageProps;
+  filters: ReturnType<typeof useFilterList>;
+  issue: PortalIssue | undefined;
+  onOpenUpload: (() => void) | undefined;
+  onUrgentCountChange: (count: number) => void;
+}): JSX.Element {
+  const { query, page, id, tab, error } = filters.selection;
+  if (query.attention === null && page === undefined) {
+    return <ListStatus error={error === true} retry={filters.retry} />;
+  }
+  return (
+    <ClientsView
+      key={listHref(query)}
+      scope={props.scope}
+      viewAs={props.viewAs}
+      initialRows={page?.rows ?? []}
+      initialMore={page?.more ?? false}
+      attentionQueue={props.attentionQueue}
+      onOpenUpload={onOpenUpload}
+      onUrgentCountChange={onUrgentCountChange}
+      initialId={id}
+      initialOpen={filters.selection.fromServer === true ? props.open : null}
+      initialTab={tab}
+      cache={filters.cache}
+      onListChange={filters.invalidate}
+      query={query}
+      emptyText={
+        query.attention !== null && issue !== undefined
+          ? 'No se pudieron consultar las conversaciones.'
+          : emptyText(query)
+      }
+    />
   );
 }
 

@@ -4,6 +4,7 @@ import { isUuid } from '@/lib/admin/admins';
 import {
   requireViewAs,
   viewedAttention,
+  viewedAttentionQueue,
   viewedClient,
   viewedClients,
   viewedInsurers,
@@ -28,8 +29,9 @@ export default async function ViewAsClientsPage({
       : Promise.resolve({ rows: [], more: false }),
     openId === null ? Promise.resolve(null) : viewedClient(adminId, agentId, openId),
     viewedInsurers(agentId),
-    viewedAttention(agentId, query.attention),
+    viewedAttention(agentId, query.attention ?? 'todas'),
   ]);
+  const attentionQueue = await viewedAttentionQueue(agentId, attention);
   return (
     <ClientsPageView
       scope={`admin:${adminId}:${agentId}`}
@@ -37,6 +39,7 @@ export default async function ViewAsClientsPage({
       query={query}
       page={page}
       attention={attention}
+      attentionQueue={attentionQueue}
       open={open}
       tab={panelTab(query, search['tab'])}
       insurers={insurers}

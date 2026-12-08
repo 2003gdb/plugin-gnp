@@ -4,12 +4,16 @@
 // an admin edits an agent's clients from "ver como" (agentId given). Both go through the database
 // functions of migration 20261202140000, which record who made each change.
 import { uuidSchema } from '@insurance-agent-platform/contracts';
+import { z } from 'zod';
 import { isUuid } from '@/lib/admin/admins';
 import { actorFor } from '@/lib/crm/portfolio-actor';
 import { fieldDef, parseFieldValue, type Entity } from '@/lib/crm/portfolio-fields';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { nullableRpc } from '@/lib/supabase/nullable-rpc';
 import { logger } from '@/platform/logger';
 import type { Json } from '@/types/database';
+import { preflightContactName } from '@/lib/crm/contact-name';
+import { NAME_COMPONENTS_MESSAGE, NAME_REVIEW_MESSAGE } from '@/lib/crm/contact-name-policy';
 
 export type ActionResult = { ok: true; id?: string } | { ok: false; error: string };
 
@@ -36,6 +40,47 @@ function quoteFieldIssue(field: string, value: Json): string | null {
   return null;
 }
 
+async function contactNameIssue(
+  agent: string,
+  input: {
+    entity: Entity;
+    id: string;
+    field: string;
+    value: Json;
+    expectedUpdatedAt: string;
+  },
+): Promise<Extract<EditResult, { ok: false }> | undefined> {
+  if (input.entity !== 'contact') return undefined;
+  const check = await preflightContactName(createAdminClient(), {
+    tenantId: agent,
+    contactId: input.id,
+    expectedUpdatedAt: input.expectedUpdatedAt,
+    field: input.field,
+    value: input.value,
+  });
+  if (check === 'allowed') return undefined;
+  const issues = {
+    review: { code: 'invalid', error: NAME_REVIEW_MESSAGE },
+    components: { code: 'invalid', error: NAME_COMPONENTS_MESSAGE },
+    conflict: { code: 'conflict', error: 'Este dato cambió. Recarga la ficha.' },
+    unavailable: { code: 'failed', error: FAILED_TEXT },
+  } as const;
+  return { ok: false, ...issues[check] };
+}
+
+function savedEditStamp(data: unknown): EditResult {
+  // pg-meta cannot describe the NULL timestamp returned when this SQL CAS finds no row.
+  const stamp = z.iso.datetime({ offset: true }).nullable().safeParse(data);
+  if (!stamp.success) return { ok: false, error: FAILED_TEXT, code: 'failed' };
+  if (stamp.data === null)
+    return {
+      ok: false,
+      error: 'Este dato cambió mientras lo veías. Recarga la ficha.',
+      code: 'conflict',
+    };
+  return { ok: true, updatedAt: stamp.data };
+}
+
 export async function editFieldAction(input: {
   entity: Entity;
   id: string;
@@ -56,6 +101,8 @@ export async function editFieldAction(input: {
     const issue = quoteFieldIssue(input.field, parsed.value);
     if (issue !== null) return { ok: false, error: issue, code: 'invalid' };
   }
+  const nameIssue = await contactNameIssue(who.agent, { ...input, value: parsed.value });
+  if (nameIssue !== undefined) return nameIssue;
   const { data, error } = await createAdminClient().rpc('edit_portfolio_field', {
     p_agent: who.agent,
     p_actor: who.actor,
@@ -69,19 +116,15 @@ export async function editFieldAction(input: {
     logger.error('portfolio_edit_failed', { field: input.field, code: error.code });
     return { ok: false, error: FAILED_TEXT, code: 'failed' };
   }
-  if (data === null)
-    return {
-      ok: false,
-      error: 'Este dato cambió mientras lo veías. Recarga la ficha.',
-      code: 'conflict',
-    };
+  const saved = savedEditStamp(data);
+  if (!saved.ok) return saved;
   logger.info('portfolio_edited', {
     agent: who.agent,
     actor: who.actor,
     entity: input.entity,
     field: input.field,
   });
-  return { ok: true, updatedAt: data };
+  return saved;
 }
 
 export async function groupAction(input: {
@@ -94,7 +137,7 @@ export async function groupAction(input: {
   if (who === null) return DENIED;
   if (!isUuid(input.contactId) || (input.mainId !== undefined && !isUuid(input.mainId)))
     return { ok: false, error: 'Persona no válida.' };
-  const { error } = await createAdminClient().rpc('set_group', {
+  const { error } = await nullableRpc(createAdminClient(), 'set_group', {
     p_agent: who.agent,
     p_actor: who.actor,
     p_op: input.op,
@@ -141,23 +184,27 @@ export async function addRecordAction(input: {
   kind: Kind;
   fields: Record<string, string>;
   contactId: string;
-  vehicleId?: string;
+  vehicleId?: string | null;
   agentId?: string;
 }): Promise<ActionResult> {
   const who = await actorFor(input.agentId);
   if (who === null) return DENIED;
-  if (!isUuid(input.contactId) || (input.vehicleId !== undefined && !isUuid(input.vehicleId)))
+  const vehicleId =
+    input.vehicleId === undefined || input.vehicleId === null || input.vehicleId === ''
+      ? null
+      : input.vehicleId;
+  if (!isUuid(input.contactId) || (vehicleId !== null && !isUuid(vehicleId)))
     return { ok: false, error: 'Datos no válidos.' };
   const parsed = recordFields(input.kind, input.fields);
   if (!parsed.ok) return parsed;
-  const { data, error } = await createAdminClient().rpc('portfolio_add', {
+  const { data, error } = await nullableRpc(createAdminClient(), 'portfolio_add', {
     p_agent: who.agent,
     p_actor: who.actor,
     p_kind: input.kind,
     p_fields: parsed.fields,
     p_contact: input.contactId,
-    // The database function has no defaults: a person or a car is added without a car.
-    p_vehicle: input.vehicleId ?? null,
+    // The database function has no defaults: a person, a car, or a vehicle-free policy passes null.
+    p_vehicle: vehicleId,
   });
   if (error !== null) {
     logger.error('portfolio_add_failed', { kind: input.kind, code: error.code });
@@ -192,7 +239,7 @@ export async function addQuoteAction(input: {
   const who = await actorFor(input.agentId);
   if (who === null) return DENIED;
   if (!isUuid(input.contactId)) return { ok: false, error: 'Persona no válida.' };
-  const { data, error } = await createAdminClient().rpc('quote_add', {
+  const { data, error } = await nullableRpc(createAdminClient(), 'quote_add', {
     p_agent: who.agent,
     p_actor: who.actor,
     p_contact: input.contactId,
@@ -225,4 +272,48 @@ export async function winQuoteAction(input: {
     return FAILED;
   }
   return { ok: true, id: data };
+}
+
+const namePartsSchema = z.tuple([
+  z.string().trim().min(1).max(80),
+  z.string().trim().max(80),
+  z.string().trim().max(80),
+]);
+
+export async function confirmContactNameAction(input: {
+  id: string;
+  expectedUpdatedAt: string;
+  parts: [string, string, string];
+}): Promise<EditResult> {
+  const who = await actorFor(undefined);
+  if (who === null)
+    return { ok: false, code: 'denied', error: 'No tienes permiso para cambiar este cliente.' };
+  const parsed = namePartsSchema.safeParse(input.parts);
+  if (
+    !parsed.success ||
+    !isUuid(input.id) ||
+    !z.iso.datetime({ offset: true }).safeParse(input.expectedUpdatedAt).success
+  )
+    return { ok: false, code: 'invalid', error: 'Revisa los campos del nombre.' };
+  const [first, paternal, maternal] = parsed.data;
+  const name = parsed.data.filter(Boolean).join(' ');
+  const { data, error } = await createAdminClient()
+    .from('contacts')
+    .update({
+      name,
+      first_names: first,
+      last_name_1: paternal === '' ? null : paternal,
+      last_name_2: maternal === '' ? null : maternal,
+    })
+    .eq('agent_id', who.agent)
+    .eq('id', input.id)
+    .eq('updated_at', input.expectedUpdatedAt)
+    .or('person_type.is.null,person_type.eq.fisica')
+    .is('first_names', null)
+    .is('last_name_1', null)
+    .is('last_name_2', null)
+    .select('updated_at')
+    .maybeSingle();
+  if (error !== null) return { ok: false, code: 'failed', error: FAILED_TEXT };
+  return savedEditStamp(data?.updated_at ?? null);
 }

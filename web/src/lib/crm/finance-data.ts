@@ -1,6 +1,6 @@
 import 'server-only';
 import { currentAdmin, isUuid } from '@/lib/admin/admins';
-import { readAgendaSession } from '@/lib/crm/agenda-session';
+import { readCrmSession } from '@/lib/crm/agenda-session';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { CommissionDeposit, FinancePolicy, FinanceReceipt } from './finance';
 
@@ -8,7 +8,7 @@ export async function financeActor(
   viewAs: string | undefined,
 ): Promise<{ agent: string; actor: string } | null> {
   if (viewAs === undefined) {
-    const session = await readAgendaSession();
+    const session = await readCrmSession();
     return session.ok ? { agent: session.value.agentId, actor: session.value.agentId } : null;
   }
   if (!isUuid(viewAs)) return null;

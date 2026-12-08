@@ -88,8 +88,11 @@ function savedPatch(
   const own = target.entity === 'contact' && target.id === now.id;
   if (!own) return { portfolio };
   const { person } = portfolio;
-  if (!NAME_PARTS.has(field) || person.person_type === 'moral')
-    return { portfolio, updated_at: updatedAt };
+  if (!NAME_PARTS.has(field) || person.person_type === 'moral') {
+    return field === 'phone'
+      ? { portfolio, phone: person.phone, updated_at: updatedAt }
+      : { portfolio, updated_at: updatedAt };
+  }
   const name = [person.first_names, person.last_name_1, person.last_name_2]
     .map((part) => part?.trim() ?? '')
     .filter(Boolean)

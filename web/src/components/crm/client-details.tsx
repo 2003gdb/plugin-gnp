@@ -5,6 +5,7 @@ import { fieldDef } from '@/lib/crm/portfolio-fields';
 import { LINES } from '@/types';
 import type { Line } from '@/types';
 import { useContactEditing } from './contact-editing';
+import { NameReview } from './name-review';
 import { FieldRow } from './portfolio/edit-field';
 import { ChipsProp, PropSection, TextProp } from './props';
 
@@ -13,6 +14,11 @@ const NAME_FIELDS = ['first_names', 'last_name_1', 'last_name_2'] as const;
 export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element {
   const editing = useContactEditing();
   const person = detail.portfolio?.person;
+  const needsReview =
+    !editing.disabled &&
+    person !== undefined &&
+    person.person_type !== 'moral' &&
+    NAME_FIELDS.every((field) => person[field] === null);
   return (
     <div className="space-y-6">
       <PropSection title="Relación comercial">
@@ -24,6 +30,8 @@ export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element
             disabled={editing.disabled}
             commit={(value) => editing.save('name', value, { name: value.trim() })}
           />
+        ) : needsReview ? (
+          <NameReview key={detail.id} detail={detail} />
         ) : (
           NAME_FIELDS.map((field) => {
             const def = fieldDef('contact', field);

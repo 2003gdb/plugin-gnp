@@ -1,31 +1,32 @@
 // People, cars and policies as the client panel shows and edits them. Shared by the screen and the
 // server: the server validates every edit against FIELDS, the database only accepts the same columns.
 import type { Json } from '@/types/database';
+import { CURP_SHAPE } from './document-extraction/text';
 import { QUOTE_FIELDS } from './quote-fields';
+import type { Entity, FieldDef, FieldKind } from './portfolio-field-types';
+export type { Entity, FieldDef } from './portfolio-field-types';
 
-export type Entity = 'contact' | 'vehicle' | 'policy' | 'quote';
-type Kind = 'text' | 'date' | 'number' | 'bool' | 'select';
 type Row = readonly [
   string,
   string,
-  Kind,
+  FieldKind,
   (number | undefined)?,
   (readonly (readonly [string, string])[] | undefined)?,
 ];
 
-export interface FieldDef {
-  readonly entity: Entity;
-  readonly field: string;
-  readonly label: string;
-  readonly kind: Kind;
-  readonly max?: number | undefined;
-  readonly options?: readonly (readonly [string, string])[] | undefined;
-  readonly section: string;
-}
-
 const yesNo = [
   ['true', 'Sí'],
   ['false', 'No'],
+] as const;
+
+/** Insurance lines a policy can belong to; matches contacts.lines and policies_line_check. */
+export const POLICY_LINES = [
+  ['autos', 'Autos'],
+  ['vida', 'Vida'],
+  ['gastos_medicos', 'Gastos médicos'],
+  ['hogar', 'Hogar'],
+  ['danos', 'Daños'],
+  ['otro', 'Otro'],
 ] as const;
 
 /** A relative's tie to the group's main person. */
@@ -88,6 +89,7 @@ export const FIELDS: readonly FieldDef[] = [
     ['last_name_1', 'Apellido paterno', 'text', 80],
     ['last_name_2', 'Apellido materno', 'text', 80],
     ['rfc', 'RFC', 'text', 13],
+    ['curp', 'CURP', 'text', 18],
     [
       'person_type',
       'Tipo de persona',
@@ -204,6 +206,7 @@ export const FIELDS: readonly FieldDef[] = [
     ['insured', '¿Sigue asegurado?', 'bool', undefined, yesNo],
   ]),
   ...policy('Póliza', [
+    ['line', 'Ramo', 'select', undefined, POLICY_LINES],
     ['insurer', 'Aseguradora', 'text', 60],
     ['policy_number', 'Número de póliza', 'text', 60],
     ['previous_policy_number', 'Póliza anterior', 'text', 60],
@@ -277,7 +280,12 @@ const MORE = new Set([
 export const isMore = (def: FieldDef): boolean => MORE.has(`${def.entity}.${def.field}`);
 
 /** Long free text: a box that grows with the text. */
-const LONG = new Set(['policy.observations', 'policy.beneficiary_clause', 'contact.notes', 'quote.notes']);
+const LONG = new Set([
+  'policy.observations',
+  'policy.beneficiary_clause',
+  'contact.notes',
+  'quote.notes',
+]);
 export const isLong = (def: FieldDef): boolean => LONG.has(`${def.entity}.${def.field}`);
 
 /** Counts: whole numbers only. */
@@ -286,13 +294,18 @@ const INTEGER = new Set(['model_year', 'payments_count', 'age']);
 type Parsed = { ok: true; value: Json } | { ok: false; error: string };
 
 /** Stored in capitals, however the user types them. */
-const UPPER = new Set(['rfc', 'vin', 'plates']);
+const UPPER = new Set(['rfc', 'curp', 'vin', 'plates']);
 
-const PARSERS: Record<Kind, (def: FieldDef, v: string) => Parsed> = {
-  text: (def, v) =>
-    v.length <= (def.max ?? 200)
-      ? { ok: true, value: UPPER.has(def.field) ? v.toUpperCase() : v }
-      : { ok: false, error: 'Demasiado largo.' },
+function parseText(def: FieldDef, v: string): Parsed {
+  if (v.length > (def.max ?? 200)) return { ok: false, error: 'Demasiado largo.' };
+  const value = UPPER.has(def.field) ? v.toUpperCase() : v;
+  if (def.field === 'curp' && !CURP_SHAPE.test(value))
+    return { ok: false, error: 'CURP no válida: son 18 letras y números.' };
+  return { ok: true, value };
+}
+
+const PARSERS: Record<FieldKind, (def: FieldDef, v: string) => Parsed> = {
+  text: parseText,
   date: (_def, v) =>
     /^\d{4}-\d{2}-\d{2}$/u.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
       ? { ok: true, value: v }

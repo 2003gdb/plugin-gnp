@@ -1,0 +1,201 @@
+import { createClient } from '@supabase/supabase-js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ExistingQuery, NewClientDraft } from '@/lib/crm/new-client';
+import { logger } from '@/platform/logger';
+import type { Database } from '@/types/database';
+import { createClientAction, findExistingClientsAction } from './new-client-actions';
+
+const boundary = vi.hoisted(() => ({ actor: vi.fn(), service: vi.fn() }));
+vi.mock('server-only', () => ({}));
+vi.mock('@/lib/crm/portfolio-actor', () => ({ actorFor: boundary.actor }));
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: boundary.service }));
+
+const AGENT = '20000000-0000-4000-8000-000000000001';
+const CLIENT = '20000000-0000-4000-8000-000000000002';
+// Synthetic personal data: none of it may reach a log line.
+const PII = {
+  curp: 'GOMA900215MDFRRN09',
+  rfc: 'GOMA900215XY1',
+  fullName: 'Ana Sintética Gómez',
+  number: '5512345678',
+  policy: 'POL-SINT-77',
+};
+
+type Reply = { rows: unknown } | { error: string };
+type Replies = Partial<Record<string, Reply>>;
+
+/** Which lookup a request is, by the column it filters on. */
+function checkOf(url: URL): string {
+  if (url.pathname.includes('/rpc/')) return 'rpc';
+  const columns = ['curp', 'rfc', 'phone', 'wa_id', 'name', 'policy_people.policies.policy_number'];
+  return columns.find((column) => url.searchParams.has(column)) ?? 'unknown';
+}
+
+function fixture(replies: Replies = {}) {
+  const calls: URL[] = [];
+  const db = createClient<Database>('https://crm.test', 'synthetic-key', {
+    global: {
+      fetch: (input) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        calls.push(url);
+        const reply = replies[checkOf(url)] ?? { rows: [] };
+        return Promise.resolve(
+          'error' in reply
+            ? Response.json({ code: reply.error, message: 'synthetic' }, { status: 400 })
+            : Response.json(reply.rows),
+        );
+      },
+    },
+  });
+  boundary.service.mockReturnValue(db);
+  const param = (check: string, key: string): string | null =>
+    calls.find((url) => checkOf(url) === check)?.searchParams.get(key) ?? null;
+  return { calls, param };
+}
+
+const query: ExistingQuery = {
+  curp: PII.curp,
+  rfc: PII.rfc,
+  phone: { countryCode: '52', number: PII.number },
+  policyNumbers: [PII.policy, ' '],
+  fullName: PII.fullName,
+};
+const row = (n: number) => ({ id: `client-${String(n)}`, name: `Cliente ${String(n)}` });
+
+const logged: unknown[] = [];
+beforeEach(() => {
+  logged.length = 0;
+  boundary.actor.mockReset().mockResolvedValue({ agent: AGENT, actor: AGENT });
+  for (const level of ['info', 'warn', 'error'] as const)
+    vi.spyOn(logger, level).mockImplementation((...args) => {
+      logged.push(args);
+    });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  const text = JSON.stringify(logged);
+  for (const value of [...Object.values(PII), '525512345678']) expect(text).not.toContain(value);
+});
+
+describe('findExistingClientsAction', () => {
+  it('returns nothing without an agent or with input outside the schema, and never queries', async () => {
+    const { calls } = fixture();
+    boundary.actor.mockResolvedValueOnce(null);
+    expect(await findExistingClientsAction(query)).toEqual([]);
+    expect(await findExistingClientsAction({ ...query, curp: 'X'.repeat(19) })).toEqual([]);
+    expect(await findExistingClientsAction({ ...query, policyNumbers: ['X'.repeat(41)] })).toEqual(
+      [],
+    );
+    expect(calls).toEqual([]);
+  });
+
+  it('keeps the first reason for each client and returns at most three', async () => {
+    fixture({
+      curp: { rows: [row(1)] },
+      rfc: { rows: [row(1), row(2)] },
+      phone: { rows: [row(3)] },
+      'policy_people.policies.policy_number': { rows: [row(4)] },
+    });
+    expect(await findExistingClientsAction(query)).toEqual([
+      { ...row(1), reason: 'Misma CURP' },
+      { ...row(2), reason: 'Mismo RFC' },
+      { ...row(3), reason: 'Mismo teléfono' },
+    ]);
+  });
+
+  it('returns only id, name and reason from the policy lookup, in one request', async () => {
+    const { calls, param } = fixture({
+      'policy_people.policies.policy_number': {
+        rows: [{ ...row(5), policy_people: [{ policies: { policy_number: PII.policy } }] }],
+      },
+    });
+    expect(await findExistingClientsAction(query)).toEqual([{ ...row(5), reason: 'Misma póliza' }]);
+    expect(calls.filter((url) => !url.pathname.endsWith('/contacts'))).toEqual([]);
+    expect(
+      param('policy_people.policies.policy_number', 'policy_people.policies.policy_number'),
+    ).toBe(`in.(${PII.policy})`);
+    expect(param('policy_people.policies.policy_number', 'agent_id')).toBe(`eq.${AGENT}`);
+  });
+
+  it('escapes % _ and \\ and drops the * wildcard in RFC and name patterns', async () => {
+    const { param } = fixture();
+    await findExistingClientsAction({ ...query, rfc: 'go*_%a90021', fullName: 'Ana* 50%_\\ Ruiz' });
+    expect(param('rfc', 'rfc')).toBe('ilike.GO\\_\\%A90021%');
+    expect(param('name', 'name')).toBe('ilike.Ana 50\\%\\_\\\\ Ruiz');
+  });
+
+  it('does not run a name or RFC lookup that would match everyone', async () => {
+    const { calls } = fixture();
+    await findExistingClientsAction({
+      ...query,
+      curp: '',
+      rfc: '**********',
+      fullName: '* *',
+      policyNumbers: [],
+      phone: { countryCode: '52', number: '' },
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it('matches the phone as E.164 and as the 10 digits an Excel import stores', async () => {
+    const { param } = fixture();
+    await findExistingClientsAction(query);
+    expect(param('phone', 'phone')).toBe(`in.(+52${PII.number},${PII.number})`);
+    expect(param('wa_id', 'wa_id')).toBe(`eq.52${PII.number}`);
+  });
+
+  it('logs a failed lookup by check and code only, and still returns the others', async () => {
+    fixture({ phone: { error: 'XX000' }, name: { rows: [row(6)] } });
+    expect(await findExistingClientsAction(query)).toEqual([{ ...row(6), reason: 'Mismo nombre' }]);
+    expect(logged).toEqual([['client_lookup_failed', { check: 'phone', code: 'XX000' }]]);
+  });
+});
+
+const draft: NewClientDraft = {
+  person: { first_names: 'Ana', last_name_1: 'Sintética', curp: PII.curp, rfc: PII.rfc },
+  phone: { countryCode: '52', number: PII.number },
+  policies: [{ fields: { line: 'autos', insurer: 'GNP', policy_number: PII.policy }, vehicle: {} }],
+};
+
+describe('createClientAction', () => {
+  it('refuses without an agent and rejects a draft outside the schema', async () => {
+    const { calls } = fixture();
+    boundary.actor.mockResolvedValueOnce(null);
+    expect(await createClientAction(draft)).toEqual({
+      ok: false,
+      error: 'No tienes permiso para agregar clientes.',
+    });
+    expect(await createClientAction({ ...draft, person: 'x' })).toEqual({
+      ok: false,
+      error: 'Datos no válidos.',
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it('stops more than three cars before calling the database', async () => {
+    const { calls } = fixture();
+    const car = { fields: { line: 'autos', insurer: 'GNP' }, vehicle: { brand: 'Marca' } };
+    expect(await createClientAction({ ...draft, policies: [car, car, car, car] })).toEqual({
+      ok: false,
+      error: 'Máximo 3 carros por alta.',
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it.each([
+    ['23514', 'Revisa los datos marcados.'],
+    ['22023', 'Revisa los datos: falta un dato obligatorio o hay demasiados carros o pólizas.'],
+    ['P0001', 'Ese cliente ya no está en tu lista. Búscalo de nuevo.'],
+    ['57014', 'No se pudo guardar. Intenta de nuevo.'],
+  ])('maps database error %s to words the agent understands', async (code, error) => {
+    fixture({ rpc: { error: code } });
+    expect(await createClientAction(draft)).toEqual({ ok: false, error });
+    expect(logged).toEqual([['client_create_failed', { code }]]);
+  });
+
+  it('saves the draft and logs ids only', async () => {
+    fixture({ rpc: { rows: CLIENT } });
+    expect(await createClientAction(draft)).toEqual({ ok: true, id: CLIENT });
+    expect(logged).toEqual([['client_created', { agent: AGENT, actor: AGENT, completed: false }]]);
+  });
+});

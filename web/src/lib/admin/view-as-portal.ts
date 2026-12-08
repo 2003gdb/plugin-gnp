@@ -10,6 +10,7 @@ import type { PortalClient, ReadRequest } from '@/lib/engine-portal/client';
 import type { PortalResult } from '@/lib/engine-portal/result';
 import { enginePortalSession, type PortalSession } from '@/lib/engine-portal/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { nullableRpc } from '@/lib/supabase/nullable-rpc';
 import { logger } from '@/platform/logger';
 import { currentAdmin, isUuid } from './admins';
 
@@ -21,7 +22,7 @@ async function readPageAs<T>(
   input: ReadRequest<T>,
   offset: number,
 ): Promise<PortalResult<readonly T[]>> {
-  const { data, error } = await createAdminClient().rpc('admin_portal_read', {
+  const { data, error } = await nullableRpc(createAdminClient(), 'admin_portal_read', {
     p_tenant: agentId,
     p_view: input.view,
     p_conversation: input.conversationId ?? null,

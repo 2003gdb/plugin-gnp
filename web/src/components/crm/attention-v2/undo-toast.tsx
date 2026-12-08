@@ -1,0 +1,96 @@
+'use client';
+
+// Floating bottom-center undo toast (5s timer) for Momento 2 follow-up completions and notifications.
+import type { JSX } from 'react';
+
+export const UNDO_TOAST_MS = 5000;
+
+export interface ToastNotice {
+  readonly id: number;
+  readonly message: string;
+  readonly undo?: (() => void) | undefined;
+}
+
+export interface UndoToastController {
+  readonly show: (message: string, undo?: () => void) => void;
+  readonly runUndo: () => void;
+  readonly dispose: () => void;
+}
+
+/**
+ * Keeps the latest toast notice in a mutable cell so `runUndo` clears state and invokes the undo
+ * callback outside any React state updater (avoiding setState-in-render and Strict Mode double runs).
+ */
+export function createUndoToastController(deps: {
+  readonly onChange: (next: ToastNotice | null) => void;
+  readonly schedule: (callback: () => void, delayMs: number) => number;
+  readonly cancel: (timerId: number) => void;
+  readonly timeoutMs?: number | undefined;
+}): UndoToastController {
+  const noticeRef: { current: ToastNotice | null } = { current: null };
+  let timerId: number | null = null;
+  let nextId = 0;
+  const timeoutMs = deps.timeoutMs ?? UNDO_TOAST_MS;
+
+  function clearTimer(): void {
+    if (timerId !== null) {
+      deps.cancel(timerId);
+      timerId = null;
+    }
+  }
+
+  function show(message: string, undo?: () => void): void {
+    clearTimer();
+    nextId += 1;
+    const next: ToastNotice = { id: nextId, message, undo };
+    noticeRef.current = next;
+    deps.onChange(next);
+    timerId = deps.schedule(() => {
+      timerId = null;
+      noticeRef.current = null;
+      deps.onChange(null);
+    }, timeoutMs);
+  }
+
+  function runUndo(): void {
+    clearTimer();
+    const undo = noticeRef.current?.undo;
+    noticeRef.current = null;
+    deps.onChange(null);
+    undo?.();
+  }
+
+  return { show, runUndo, dispose: clearTimer };
+}
+
+export function UndoToast({
+  notice,
+  onUndo,
+}: {
+  readonly notice: ToastNotice | null;
+  readonly onUndo: () => void;
+}): JSX.Element {
+  const visible = notice !== null;
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`fixed bottom-5 left-1/2 z-40 inline-flex -translate-x-1/2 items-center gap-2.5 whitespace-nowrap rounded-[9px] bg-neutral-900 px-3.5 py-2 text-xs text-white shadow-[0_8px_20px_rgba(0,0,0,0.15)] transition-[opacity,transform] duration-180 ease-[var(--ease-fluid)] ${
+        visible
+          ? 'pointer-events-auto translate-y-0 opacity-100'
+          : 'pointer-events-none translate-y-3 opacity-0'
+      }`}
+    >
+      <span>{notice?.message ?? ''}</span>
+      {notice?.undo !== undefined ? (
+        <button
+          type="button"
+          onClick={onUndo}
+          className="cursor-pointer border-0 bg-transparent text-xs font-semibold text-emerald-400 transition-[color] duration-120 hover:text-emerald-300"
+        >
+          Deshacer
+        </button>
+      ) : null}
+    </div>
+  );
+}

@@ -12,6 +12,7 @@ import { FieldInput } from './edit-field';
 
 const CAR = ['brand', 'description', 'model_year', 'vin', 'plates', 'vehicle_type', 'origin'];
 const POLICY = [
+  'line',
   'insurer',
   'policy_number',
   'start_on',
@@ -43,7 +44,7 @@ function useAddRecord(props: FormProps) {
         kind: props.kind,
         fields: values,
         contactId: props.contactId,
-        ...(props.kind === 'policy' ? { vehicleId } : {}),
+        ...(props.kind === 'policy' && vehicleId !== '' ? { vehicleId } : {}),
         ...(props.agentId === undefined ? {} : { agentId: props.agentId }),
       });
       if (!res.ok) {
@@ -67,7 +68,7 @@ function CarSelect(props: {
 }): JSX.Element {
   return (
     <label className="block text-xs text-neutral-500">
-      Carro
+      Carro (opcional)
       <select
         className="w-full rounded-md border border-neutral-300 px-3 py-2 text-sm text-neutral-900"
         value={props.value}
@@ -75,7 +76,7 @@ function CarSelect(props: {
           props.onChange(e.target.value);
         }}
       >
-        <option value="">—</option>
+        <option value="">Sin carro</option>
         {props.vehicles.map((v) => (
           <option key={v.id} value={v.id}>
             {v.name}
@@ -90,7 +91,7 @@ function AddForm(props: FormProps & { onClose: () => void }): JSX.Element {
   const form = useAddRecord(props);
   return (
     <div className="space-y-2 rounded-lg border border-neutral-200/80 p-3">
-      {props.vehicles === undefined ? null : (
+      {props.vehicles === undefined || props.vehicles.length === 0 ? null : (
         <CarSelect vehicles={props.vehicles} value={form.vehicleId} onChange={form.setVehicleId} />
       )}
       {props.fields.map((f) => {
@@ -116,7 +117,7 @@ function AddForm(props: FormProps & { onClose: () => void }): JSX.Element {
         </IconButton>
         <button
           type="button"
-          disabled={form.pending || (props.kind === 'policy' && form.vehicleId === '')}
+          disabled={form.pending}
           className="press inline-flex items-center gap-1.5 rounded-md bg-neutral-900 px-3 py-1.5 text-sm text-white disabled:opacity-40"
           onClick={form.save}
         >
