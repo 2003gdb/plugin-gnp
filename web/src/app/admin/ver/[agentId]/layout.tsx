@@ -14,7 +14,7 @@ export default async function ViewAsLayout({
   params,
 }: LayoutProps<'/admin/ver/[agentId]'>): Promise<JSX.Element> {
   const { agentId } = await params;
-  const adminId = await requireViewAs(agentId);
+  const { id: adminId } = await requireViewAs(agentId);
   const [agent, connection, session] = await Promise.all([
     viewedAgent(adminId, agentId),
     viewedConnection(agentId),

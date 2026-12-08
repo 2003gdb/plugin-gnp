@@ -36,6 +36,7 @@ export default async function ClientesPage({
       agentId: agent.id,
       session: { ok: true, value: access.value.session },
       filter: query.attention,
+      canCreateProspects: true,
     }),
   ]);
   return (

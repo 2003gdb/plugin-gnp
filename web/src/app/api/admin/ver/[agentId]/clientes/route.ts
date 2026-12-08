@@ -25,12 +25,12 @@ export async function GET(
     if (query['metadatos'] === '1') {
       const [insurers, { counts }] = await Promise.all([
         viewedInsurers(agentId),
-        viewedAttention(agentId, null),
+        viewedAttention(agentId, null, admin.role),
       ]);
       return Response.json({ insurers, counts }, { headers: NO_STORE });
     }
     if (filters.attention !== null) {
-      const { rows, ...attention } = await viewedAttention(agentId, filters.attention);
+      const { rows, ...attention } = await viewedAttention(agentId, filters.attention, admin.role);
       return Response.json({ rows, more: false, attention }, { headers: NO_STORE });
     }
     return Response.json(await viewedClients(agentId, filters, offset), {

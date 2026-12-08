@@ -44,7 +44,7 @@ export async function editFieldAction(input: {
   expectedUpdatedAt: string;
   agentId?: string;
 }): Promise<EditResult> {
-  const who = await actorFor(input.agentId);
+  const who = await actorFor(input.agentId, 'write');
   if (who === null)
     return { ok: false, error: 'No tienes permiso para cambiar este cliente.', code: 'denied' };
   const def = fieldDef(input.entity, input.field);
@@ -90,7 +90,7 @@ export async function groupAction(input: {
   mainId?: string;
   agentId?: string;
 }): Promise<ActionResult> {
-  const who = await actorFor(input.agentId);
+  const who = await actorFor(input.agentId, 'write');
   if (who === null) return DENIED;
   if (!isUuid(input.contactId) || (input.mainId !== undefined && !isUuid(input.mainId)))
     return { ok: false, error: 'Persona no válida.' };
@@ -144,7 +144,7 @@ export async function addRecordAction(input: {
   vehicleId?: string;
   agentId?: string;
 }): Promise<ActionResult> {
-  const who = await actorFor(input.agentId);
+  const who = await actorFor(input.agentId, 'write');
   if (who === null) return DENIED;
   if (!isUuid(input.contactId) || (input.vehicleId !== undefined && !isUuid(input.vehicleId)))
     return { ok: false, error: 'Datos no válidos.' };
@@ -171,7 +171,7 @@ export async function searchPeopleAction(input: {
   q: string;
   agentId?: string;
 }): Promise<{ id: string; name: string }[]> {
-  const who = await actorFor(input.agentId);
+  const who = await actorFor(input.agentId, 'read');
   const q = input.q.replace(/[%_,()]/gu, ' ').trim();
   if (who === null || q.length < 2) return [];
   const { data, error } = await createAdminClient()
@@ -189,7 +189,7 @@ export async function addQuoteAction(input: {
   contactId: string;
   agentId?: string;
 }): Promise<ActionResult> {
-  const who = await actorFor(input.agentId);
+  const who = await actorFor(input.agentId, 'write');
   if (who === null) return DENIED;
   if (!isUuid(input.contactId)) return { ok: false, error: 'Persona no válida.' };
   const { data, error } = await createAdminClient().rpc('quote_add', {
@@ -209,7 +209,7 @@ export async function winQuoteAction(input: {
   quoteId: string;
   agentId?: string;
 }): Promise<ActionResult> {
-  const who = await actorFor(input.agentId);
+  const who = await actorFor(input.agentId, 'write');
   if (who === null) return DENIED;
   if (!isUuid(input.quoteId)) return { ok: false, error: 'Cotización no válida.' };
   const { data, error } = await createAdminClient().rpc('quote_win', {

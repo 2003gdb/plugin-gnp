@@ -84,7 +84,7 @@ async function collect(
 export async function familySuggestionsAction(
   input: { contactId: string } & Agent,
 ): Promise<Suggestion[]> {
-  const who = await actorFor(input.agentId);
+  const who = await actorFor(input.agentId, 'read');
   if (who === null || !isUuid(input.contactId)) return [];
   const db = createAdminClient();
   const main = await personAndMain(db, who.agent, input.contactId);
@@ -105,7 +105,7 @@ export async function familySuggestionsAction(
 export async function dismissFamilyAction(
   input: { contactId: string; otherId: string } & Agent,
 ): Promise<ActionResult> {
-  const who = await actorFor(input.agentId);
+  const who = await actorFor(input.agentId, 'write');
   if (who === null || !isUuid(input.contactId) || !isUuid(input.otherId))
     return { ok: false, error: 'No se pudo guardar.' };
   const db = createAdminClient();
@@ -128,7 +128,7 @@ export async function dismissFamilyAction(
 export async function profileSuggestionsAction(
   input: Agent,
 ): Promise<{ business: string[]; occupation: string[] }> {
-  const who = await actorFor(input.agentId);
+  const who = await actorFor(input.agentId, 'read');
   if (who === null) return { business: [], occupation: [] };
   const { data, error } = await createAdminClient()
     .from('contacts')
@@ -159,7 +159,7 @@ const FAILED: ActionResult = { ok: false, error: 'No se pudo guardar.' };
 export async function linkFamilyAction(
   input: { contactId: string; otherId: string; relationship: string } & Agent,
 ): Promise<ActionResult> {
-  const who = await actorFor(input.agentId);
+  const who = await actorFor(input.agentId, 'write');
   const valid =
     isUuid(input.contactId) && isUuid(input.otherId) && RELATIONSHIPS.has(input.relationship);
   if (who === null || !valid) return FAILED;

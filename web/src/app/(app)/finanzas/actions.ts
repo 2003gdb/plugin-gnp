@@ -2,12 +2,13 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-import { financeActor, financeData, type FinanceData } from '@/lib/crm/finance-data';
+import { financeData, type FinanceData } from '@/lib/crm/finance-data';
+import { actorFor } from '@/lib/crm/portfolio-actor';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export async function loadPolicyFinances(ids: string[], viewAs?: string): Promise<FinanceData> {
   const parsed = z.array(z.uuid()).max(100).safeParse(ids);
-  const who = await financeActor(viewAs);
+  const who = await actorFor(viewAs, 'read');
   if (who === null || !parsed.success) throw new Error('No se pudo cargar Finanzas.');
   return financeData(who.agent, parsed.data);
 }
@@ -39,7 +40,7 @@ export async function savePolicyFinance(input: {
 }): Promise<string | null> {
   const parsed = mutation.safeParse(input.value);
   if (!z.uuid().safeParse(input.policy).success || !parsed.success) return 'Revisa los datos.';
-  const who = await financeActor(input.viewAs);
+  const who = await actorFor(input.viewAs, 'write');
   if (who === null) return 'No tienes permiso para editar esta póliza.';
   const { kind, ...value } = parsed.data;
   if (parsed.data.kind === 'receipt' && parsed.data.paid_amount > parsed.data.amount) {

@@ -1,9 +1,9 @@
 import 'server-only';
 
 // "Por atender": the bot conversations that need César, as rows of the clients table. Each conversation
-// is matched to a client by phone (last 10 digits); a phone that is not among the agent's clients becomes
-// a new prospect, so César opens it like any client. Longest waiting first. Conversations whose customer
-// shares no phone (WhatsApp sent only an id) cannot become a row and are left out.
+// is matched to a client by phone (last 10 digits). Authorized views can create a prospect when
+// no client matches. Read-only views keep the conversation count and omit a row until a client exists.
+// Existing clients are shown longest waiting first.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ConversationStatusRow } from '@insurance-agent-platform/contracts';
 import { listCases } from '@/lib/engine-portal/case-file';
@@ -102,8 +102,7 @@ async function addProspects(db: Db, agentId: string, phones: string[]): Promise<
 }
 
 async function rowsFor(
-  db: Db,
-  agentId: string,
+  { db, agentId, canCreateProspects }: { db: Db; agentId: string; canCreateProspects: boolean },
   shown: Waiting[],
 ): Promise<Omit<Attention, 'counts'>> {
   const keys = [...new Set(shown.flatMap((w) => phoneKey(w.row.customer_whatsapp) ?? []))];
@@ -115,7 +114,7 @@ async function rowsFor(
       : [(w.row.customer_whatsapp ?? '').replace(/\D/gu, '')];
   });
   let addedProspects = false;
-  if (missing.length > 0) {
+  if (canCreateProspects && missing.length > 0) {
     addedProspects = await addProspects(db, agentId, [...new Set(missing)]);
     clients = await clientsByPhone(db, agentId, keys);
   }
@@ -148,10 +147,11 @@ export async function loadAttention(input: {
   agentId: string;
   session: PortalResult<PortalSession>;
   filter: AttentionFilter | null;
+  canCreateProspects: boolean;
 }): Promise<Attention> {
   const waiting = await waitingCases(input.session);
   const counts = countByReason(waiting);
   if (input.filter === null) return { counts, rows: [], info: {} };
   const shown = waiting.filter((w) => input.filter === 'todas' || w.reason === input.filter);
-  return { counts, ...(await rowsFor(input.db, input.agentId, shown)) };
+  return { counts, ...(await rowsFor(input, shown)) };
 }

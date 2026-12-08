@@ -2,8 +2,8 @@ import 'server-only';
 
 // "Ver como": an allowed admin, signed in with MFA on their own account, sees another agent's clients
 // list and panels exactly as the agent does, read with the service client. Never the agent's password or
-// session. Every view is logged; edits of people, cars and policies go through portfolio-actions.ts,
-// which record the admin as their author.
+// session. Views are logged. Owners can also edit commercial records through server actions that
+// record the owner as the author.
 import {
   contactLinks,
   queryClientRecord,
@@ -19,7 +19,7 @@ import { logger } from '@/platform/logger';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import { notFound } from 'next/navigation';
 import type { Database } from '@/types/database';
-import { isUuid, requireAdmin } from './admins';
+import { isUuid, requireAdmin, type AdminRole } from './admins';
 import { viewAsPortalSession } from './view-as-portal';
 
 export async function viewedAgent(
@@ -53,16 +53,18 @@ export function viewedInsurers(agentId: string): Promise<string[]> {
   return queryInsurers(createAdminClient(), agentId);
 }
 
-/** The agent's "Por atender" counts and, with a filter, its rows (new people become prospects). */
+/** The agent's "Por atender" counts and rows. Prospect creation requires the owner role. */
 export async function viewedAttention(
   agentId: string,
   filter: AttentionFilter | null,
+  role: AdminRole,
 ): Promise<Attention> {
   return loadAttention({
     db: createAdminClient(),
     agentId,
     session: await viewAsPortalSession(agentId),
     filter,
+    canCreateProspects: role === 'owner',
   });
 }
 
@@ -86,10 +88,10 @@ export async function viewedClient(
 }
 
 /** The admin acting (an admin without the second factor goes to verify it), or a plain 404. */
-export async function requireViewAs(agentId: string): Promise<string> {
+export async function requireViewAs(agentId: string): Promise<{ id: string; role: AdminRole }> {
   const admin = await requireAdmin();
   if (!isUuid(agentId)) notFound();
-  return admin.id;
+  return admin;
 }
 
 type Tables = Database['public']['Tables'];

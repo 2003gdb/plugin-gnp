@@ -33,6 +33,7 @@ export async function GET(request: NextRequest): Promise<Response> {
       db,
       agentId: access.value.agentId,
       session: { ok: true as const, value: access.value.session },
+      canCreateProspects: true,
     };
     if (params['metadatos'] === '1') {
       const [insurers, { counts }] = await Promise.all([
