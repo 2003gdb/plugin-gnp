@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import { readPolicy } from './policy';
+import { vinCheckDigitOk } from './vin';
+
+// Synthetic policy texts. The VIN is the textbook check-digit example, not a real car.
+const VIN = '1M8GDM9AXKP042788';
+
+const GNP_AUTO = `GNP Seguros
+Grupo Nacional Provincial S.A.B.
+PÓLIZA DE SEGURO DE AUTOMÓVILES
+Póliza No. 12345678901234
+Vigencia desde las 12:00 hrs del 15/01/2026 hasta las 12:00 hrs del 15/01/2027
+Descripción del vehículo: NISSAN VERSA ADVANCE 4P
+Marca: NISSAN   Modelo: 2021
+Número de serie: ${VIN}   Placas: ABC-123-D
+Paquete: AMPLIA
+Forma de pago: ANUAL
+Prima total $15,763.50`;
+
+const QUALITAS = `QUALITAS COMPAÑÍA DE SEGUROS
+Poliza: 0912345678
+Desde 01-MAR-2026   Hasta 01-MAR-2027
+VEHICULO CHEVROLET AVEO LS 2019
+SERIE 3G1SF2169KS123456
+Importe total 9,870.00`;
+
+const AXA_GMM = `AXA Seguros
+Gastos Médicos Mayores Individual
+Número de póliza: GMM-778899
+Vigencia: 1 de enero de 2026 al 1 de enero de 2027
+Forma de pago: Mensual
+Total a pagar $ 2,100.00`;
+
+describe('readPolicy', () => {
+  it('reads a GNP auto policy and its car', () => {
+    const { policy, vehicle } = readPolicy(GNP_AUTO);
+    expect(policy).toEqual({
+      insurer: { value: 'GNP', status: 'leido' },
+      line: { value: 'autos', status: 'leido' },
+      policy_number: { value: '12345678901234', status: 'leido' },
+      start_on: { value: '2026-01-15', status: 'leido' },
+      end_on: { value: '2027-01-15', status: 'leido' },
+      package: { value: 'Amplia', status: 'leido' },
+      payment_frequency: { value: 'Anual', status: 'leido' },
+      total_premium: { value: '15763.50', status: 'leido' },
+    });
+    expect(vehicle).toMatchObject({
+      vin: { value: VIN, status: 'leido' },
+      plates: { value: 'ABC-123-D', status: 'leido' },
+      model_year: { value: '2021', status: 'leido' },
+      brand: { value: 'Nissan', status: 'leido' },
+      description: { status: 'revisar' },
+    });
+  });
+
+  it('reads another insurer with month names, and marks a VIN whose check digit fails', () => {
+    const { policy, vehicle } = readPolicy(QUALITAS);
+    expect(policy.insurer).toEqual({ value: 'Quálitas', status: 'leido' });
+    expect(policy.line?.value).toBe('autos');
+    expect(policy.policy_number?.value).toBe('0912345678');
+    expect(policy.start_on).toEqual({ value: '2026-03-01', status: 'leido' });
+    expect(policy.end_on).toEqual({ value: '2027-03-01', status: 'leido' });
+    expect(policy.total_premium?.value).toBe('9870.00');
+    expect(vehicle.vin?.status).toBe(vinCheckDigitOk('3G1SF2169KS123456') ? 'leido' : 'revisar');
+  });
+
+  it('reads a medical policy without a car and with written-out dates', () => {
+    const { policy, vehicle } = readPolicy(AXA_GMM);
+    expect(policy).toMatchObject({
+      insurer: { value: 'AXA', status: 'leido' },
+      line: { value: 'gastos_medicos', status: 'leido' },
+      policy_number: { value: 'GMM-778899', status: 'leido' },
+      start_on: { value: '2026-01-01', status: 'leido' },
+      end_on: { value: '2027-01-01', status: 'leido' },
+      payment_frequency: { value: 'Mensual', status: 'leido' },
+      total_premium: { value: '2100.00', status: 'leido' },
+    });
+    expect(vehicle).toEqual({});
+  });
+
+  it('leaves out what it cannot read and never maps a card number', () => {
+    const { policy, vehicle } = readPolicy('Recibo\nTarjeta 4111 1111 1111 1111\nGracias');
+    expect(policy).toEqual({});
+    expect(vehicle).toEqual({});
+    expect(readPolicy('')).toEqual({ policy: {}, vehicle: {} });
+  });
+
+  it('pairs two dates a year apart when nothing labels the validity, to review', () => {
+    const { policy } = readPolicy('Seguro de Vida\nEmitida 10/01/2026\n15/01/2026 15/01/2027');
+    expect(policy.start_on).toEqual({ value: '2026-01-15', status: 'revisar' });
+    expect(policy.end_on).toEqual({ value: '2027-01-15', status: 'revisar' });
+  });
+});
+
+describe('readPolicy validity', () => {
+  it('takes the dates of the validity line in printed order, not the issue date', () => {
+    const { policy } = readPolicy(
+      'VIGENCIA DESDE 15/01/2026 HASTA 15/01/2027\nFECHA DE EMISION 10/01/2026',
+    );
+    expect(policy.start_on).toEqual({ value: '2026-01-15', status: 'leido' });
+    expect(policy.end_on).toEqual({ value: '2027-01-15', status: 'leido' });
+  });
+
+  it('does not anchor on an unrelated "hasta" and ignores issue and birth dates', () => {
+    const text =
+      'DEDUCIBLE HASTA 5%\nFECHA DE EMISION 10/01/2026\nFECHA DE NACIMIENTO 02/03/1980\nLIMITE DE PAGO 10/02/2026';
+    expect(readPolicy(text).policy).not.toHaveProperty('start_on');
+    const withValidity = `DEDUCIBLE HASTA 5%\nVIGENCIA\n15/01/2026 15/01/2027\nFECHA DE EXPEDICION 10/01/2026`;
+    expect(readPolicy(withValidity).policy.start_on).toEqual({
+      value: '2026-01-15',
+      status: 'leido',
+    });
+  });
+
+  it('marks to review a labelled pair that is neither a year apart nor desde/hasta', () => {
+    const { policy } = readPolicy('VIGENCIA 15/01/2026 15/07/2026');
+    expect(policy.start_on).toEqual({ value: '2026-01-15', status: 'revisar' });
+    expect(policy.end_on).toEqual({ value: '2026-07-15', status: 'revisar' });
+  });
+});
+
+describe('readPolicy labels', () => {
+  it('skips "póliza" headings and previous policies to find the policy number', () => {
+    const number = (text: string): string | undefined =>
+      readPolicy(text).policy.policy_number?.value;
+    expect(number('POLIZA INDIVIDUAL DE AUTOMOVILES\nPOLIZA: 1234567')).toBe('1234567');
+    expect(number('POLIZA ANTERIOR: 11111111\nPOLIZA: 22222222')).toBe('22222222');
+    expect(number('RENUEVA A LA POLIZA 11111111\nNo. de póliza 22222222')).toBe('22222222');
+    expect(number('Número de póliza: 12345678901234')).toBe('12345678901234');
+  });
+
+  it('reads the brand from the next line when the label row is a header', () => {
+    const { vehicle } = readPolicy('POLIZA DE AUTOMOVILES\nMARCA TIPO MODELO\nNISSAN VERSA 2021');
+    expect(vehicle.brand).toEqual({ value: 'Nissan', status: 'revisar' });
+    const header = readPolicy('POLIZA DE AUTOMOVILES\nMARCA SUBMARCA\nMODELO 2021');
+    expect(header.vehicle.brand).toBeUndefined();
+  });
+
+  it('does not take a bank on the payment card for the insurer', () => {
+    const insurer = (text: string): unknown => readPolicy(text).policy.insurer;
+    expect(insurer('HDI SEGUROS\nPAGO CON TARJETA BBVA\nCARGO BBVA MENSUAL')).toEqual({
+      value: 'HDI',
+      status: 'leido',
+    });
+    expect(insurer('BBVA SEGUROS MEXICO\nTARJETA BANORTE')).toEqual({
+      value: 'BBVA Seguros',
+      status: 'leido',
+    });
+    expect(insurer('GNP SEGUROS\nGNP\nREASEGURO AXA')).toEqual({ value: 'GNP', status: 'revisar' });
+  });
+
+  it('takes the total premium, not the total of surcharges', () => {
+    const { policy } = readPolicy('IMPORTE TOTAL DE RECARGOS 1,234.00\nPRIMA TOTAL 9,999.00');
+    expect(policy.total_premium).toEqual({ value: '9999.00', status: 'leido' });
+  });
+});

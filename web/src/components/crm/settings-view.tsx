@@ -1,42 +1,13 @@
 import type { JSX, ReactNode } from 'react';
-import { connectWhatsapp } from '@/app/actions/whatsapp';
-import { ErrorText } from '@/components/ui';
 import { portalSessionFor } from '@/lib/admin/view-as-portal';
 import { readAssistantSettings } from '@/lib/engine-portal/controls';
-import { kapsoConfigProblem } from '@/lib/env';
-import { canStartConnection, connectionReasonText } from '@/lib/whatsapp/connection-status';
+import { whatsappCrmStatus } from '@/lib/whatsapp/crm-status';
+import type { WhatsappCrmConnection } from '@/lib/whatsapp/crm-status';
 import { mayRoleSend } from '@insurance-agent-platform/contracts';
-import type { WhatsappConnection } from '@/types';
 import { LiveEngineSettings } from './live-engine-settings';
-import { AgentNameForm, PendingButton } from './settings-forms';
+import { AgentNameForm } from './settings-forms';
 
 // Shared settings for the agent and the read-only admin view.
-
-type ConnectionView = Pick<
-  WhatsappConnection,
-  'provider' | 'status' | 'display_phone' | 'status_reason'
-> | null;
-
-interface ConnectionText {
-  title: string;
-  detail?: string;
-}
-
-function connectionText(connection: ConnectionView): ConnectionText {
-  // A test account looks like a connected agent, so the owner sees what agents see. Its
-  // display_phone is a label, not a number, so it shows none.
-  if (connection?.provider === 'test')
-    return { title: 'Modo prueba', detail: 'Los mensajes no salen a WhatsApp.' };
-  if (connection?.status === 'connected') {
-    const detail = connectionReasonText(connection.status_reason) ?? connection.display_phone;
-    return detail === null ? { title: 'Conectado' } : { title: 'Conectado', detail };
-  }
-  return {
-    title: 'Desconectado',
-    detail:
-      connectionReasonText(connection?.status_reason) ?? 'Tus clientes no reciben respuestas.',
-  };
-}
 
 function Section({ title, children }: { title: string; children: ReactNode }): JSX.Element {
   return (
@@ -69,49 +40,29 @@ async function EngineSettings({ viewAs }: { viewAs: string | undefined }): Promi
   );
 }
 
-function ConnectionDetail({ text }: { text: string | undefined }): JSX.Element | null {
-  if (text === undefined || text === '') return null;
+function ConnectionDetail({ text }: { text: string | null }): JSX.Element | null {
+  if (text === null || text === '') return null;
   return <p className="text-[13px] text-neutral-500">{text}</p>;
 }
 
-function WhatsAppSettings({
-  connection,
-  canReconnect,
-}: {
-  connection: ConnectionView;
-  canReconnect: boolean;
-}): JSX.Element {
-  const status = connectionText(connection);
-  const problem = kapsoConfigProblem();
-  const connected = connection?.status === 'connected' || connection?.provider === 'test';
+function WhatsAppSettings({ connection }: { connection: WhatsappCrmConnection }): JSX.Element {
+  const status = whatsappCrmStatus(connection);
+  const dotClass = status.tone === 'green' ? 'bg-emerald-500' : 'bg-neutral-400';
   return (
     <Section title="WhatsApp">
       <div className="flex items-center gap-3 px-4 py-3">
-        <span
-          aria-hidden
-          className={`h-2 w-2 shrink-0 rounded-full ${connected ? 'bg-emerald-500' : 'bg-red-500'}`}
-        />
+        <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} />
         <div className="min-w-0 flex-1">
-          <p className="font-medium">{status.title}</p>
+          <p className="font-medium">{status.label}</p>
           <ConnectionDetail text={status.detail} />
         </div>
-        {canReconnect && problem === null && canStartConnection(connection?.status) ? (
-          <form action={connectWhatsapp}>
-            <PendingButton pendingText="Abriendo...">Reconectar</PendingButton>
-          </form>
-        ) : null}
       </div>
-      {problem !== null ? (
-        <div className="px-4 py-3">
-          <ErrorText>{problem}</ErrorText>
-        </div>
-      ) : null}
     </Section>
   );
 }
 
 export function SettingsView(props: {
-  connection: ConnectionView;
+  connection: WhatsappCrmConnection;
   name: string;
   viewAs?: string | undefined;
 }): JSX.Element {
@@ -120,7 +71,7 @@ export function SettingsView(props: {
     <div className="mx-auto max-w-xl space-y-8 px-5 py-8">
       <h1 className="text-[22px] font-semibold">Ajustes</h1>
 
-      <WhatsAppSettings connection={props.connection} canReconnect={own} />
+      <WhatsAppSettings connection={props.connection} />
 
       <Section title="Asistente">
         <EngineSettings viewAs={props.viewAs} />

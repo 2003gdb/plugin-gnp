@@ -5,6 +5,7 @@ import {
   currentInsurer,
   patchPortfolio,
   policyStatus,
+  policySubjectLabel,
   rowPolicy,
   stageFromPolicies,
 } from './portfolio-types';
@@ -26,6 +27,15 @@ describe('parseFieldValue', () => {
       value: 'ABC-123',
     });
     expect(parseFieldValue(def('contact', 'email'), '')).toEqual({ ok: true, value: null });
+  });
+
+  it('upper-cases a CURP and refuses one with the wrong shape', () => {
+    expect(parseFieldValue(def('contact', 'curp'), ' goma900215mdfrrn09 ')).toEqual({
+      ok: true,
+      value: 'GOMA900215MDFRRN09',
+    });
+    expect(parseFieldValue(def('contact', 'curp'), 'GOMA900215').ok).toBe(false);
+    expect(parseFieldValue(def('contact', 'curp'), 'GOMA9002I5MDFRRN09').ok).toBe(false);
   });
 
   it('refuses what the column cannot hold', () => {
@@ -53,7 +63,7 @@ describe('parseFieldValue', () => {
   });
 
   it('lists only columns the database function lets the portal edit', () => {
-    // The newest migration that defines portfolio_editable.
+    // Compare this UI with the active canonical portal migrations in apps/web/supabase/migrations.
     const dir = new URL('../../../supabase/migrations/', import.meta.url);
     const sql =
       readdirSync(dir)
@@ -90,9 +100,33 @@ describe('isMore', () => {
 describe('showValue', () => {
   it('shows options by label and payments as money', () => {
     expect(showValue(def('vehicle', 'origin'), 'residentes')).toBe('Vehículos residentes');
+    expect(showValue(def('policy', 'line'), 'vida')).toBe('Vida');
+    expect(showValue(def('policy', 'line'), 'gastos_medicos')).toBe('Gastos médicos');
     expect(showValue(def('policy', 'cancelled'), false)).toBe('No');
     expect(showValue(def('policy', 'total_premium'), 1500)).toMatch(/1,500/);
     expect(showValue(def('contact', 'email'), null)).toBe('');
+  });
+});
+
+describe('multi-line policy support without vehicle', () => {
+  it('parses valid policy lines and rejects unknown values', () => {
+    expect(parseFieldValue(def('policy', 'line'), 'vida')).toEqual({ ok: true, value: 'vida' });
+    expect(parseFieldValue(def('policy', 'line'), 'gastos_medicos')).toEqual({
+      ok: true,
+      value: 'gastos_medicos',
+    });
+    expect(parseFieldValue(def('policy', 'line'), '')).toEqual({ ok: true, value: null });
+    expect(parseFieldValue(def('policy', 'line'), 'desconocido').ok).toBe(false);
+  });
+
+  it('shows the line name instead of sin carro for Vida and GMM policies without a vehicle', () => {
+    expect(policySubjectLabel({ line: 'vida' }, undefined)).toBe('Vida');
+    expect(policySubjectLabel({ line: 'gastos_medicos' }, undefined)).toBe('Gastos médicos');
+    expect(policySubjectLabel({ line: 'autos' }, 'Mazda 3 2022 ABC123')).toBe(
+      'Mazda 3 2022 ABC123',
+    );
+    expect(policySubjectLabel({ line: 'autos' }, undefined)).toBe('Autos · sin carro');
+    expect(policySubjectLabel({ line: null }, undefined)).toBe('sin carro');
   });
 });
 
@@ -189,6 +223,37 @@ describe('rowPolicy', () => {
       insurer: 'GNP',
       more: 0,
       possibleCancellation: true,
+    });
+  });
+
+  it('includes Cobranza-only policies with end_on = null while prioritizing dated current policies', () => {
+    const cobranzaOnly = {
+      insurer: 'GNP',
+      start_on: null,
+      end_on: null,
+      cancelled: false,
+      cancel_date: null,
+      cancel_ot: null,
+      policy_number: '0000999888',
+      payment_frequency: null,
+    };
+    const cancelledUndated = { ...cobranzaOnly, cancelled: true, policy_number: '0000000001' };
+    expect(rowPolicy([cobranzaOnly, cancelledUndated], '2026-12-02')).toEqual({
+      insurer: 'GNP',
+      end_on: null,
+      number: '0000999888',
+      payment: null,
+      more: 0,
+      possibleCancellation: false,
+    });
+    const dated = p('Quálitas', ['2026-03-01', '2027-03-01']);
+    expect(rowPolicy([cobranzaOnly, dated], '2026-12-02')).toEqual({
+      insurer: 'Quálitas',
+      end_on: '2027-03-01',
+      number: 'Quálitas-2026-03-01',
+      payment: 'MENSUAL',
+      more: 1,
+      possibleCancellation: false,
     });
   });
 });

@@ -3,6 +3,7 @@
 import { CLIENT_TYPES } from '@/types';
 import type { ClientType } from '@/types';
 import { REASONS, type Reason } from './attention-reasons';
+import { isPortfolioState, type PortfolioState } from './carrier-status';
 
 /** The "Por atender" tab: every bot conversation that needs César, or one reason only. */
 export type AttentionFilter = 'todas' | Reason;
@@ -14,6 +15,8 @@ export interface ListQuery {
   q: string;
   /** Set on the "Por atender" tab; the other filters do not apply there. */
   attention: AttentionFilter | null;
+  /** Optional honest 4-state portfolio filter (`?estado=por_renovar|cancelada|bien|sin_datos`). */
+  estado?: PortfolioState | null | undefined;
 }
 
 const first = (v: string | string[] | undefined): string | undefined =>
@@ -29,24 +32,41 @@ export function parseListQuery(params: Record<string, string | string[] | undefi
   const insurer = (first(params['aseguradora']) ?? '').trim().slice(0, 60);
   const q = (first(params['q']) ?? '').trim().slice(0, 80);
   const attention = parseAttention(first(params['atender']));
-  return { type, insurer: insurer === '' ? null : insurer, q, attention };
+  const rawEstado = first(params['estado']);
+  const estado = isPortfolioState(rawEstado) ? rawEstado : null;
+  return {
+    type,
+    insurer: insurer === '' ? null : insurer,
+    q,
+    attention,
+    ...(estado !== null ? { estado } : {}),
+  };
 }
 
 /** True when any filter or search narrows the list. */
 export const isFiltered = (query: ListQuery): boolean =>
-  query.type !== null || query.insurer !== null || query.q !== '';
+  query.type !== null ||
+  query.insurer !== null ||
+  query.q !== '' ||
+  (query.estado ?? null) !== null;
 
 /** The list page (/clientes, or an admin's "ver como") with this list state, plus the open client. */
 export function listHref(
   query: ListQuery,
   { cliente, path = '/clientes' }: { cliente?: string; path?: string | undefined } = {},
 ): string {
+  const entries: readonly [string, string | null | undefined][] = [
+    ['tipo', query.type],
+    ['aseguradora', query.insurer],
+    ['q', query.q === '' ? null : query.q],
+    ['atender', query.attention],
+    ['estado', query.estado],
+    ['cliente', cliente],
+  ];
   const params = new URLSearchParams();
-  if (query.type !== null) params.set('tipo', query.type);
-  if (query.insurer !== null) params.set('aseguradora', query.insurer);
-  if (query.q !== '') params.set('q', query.q);
-  if (query.attention !== null) params.set('atender', query.attention);
-  if (cliente !== undefined) params.set('cliente', cliente);
+  for (const [key, value] of entries) {
+    if (value !== null && value !== undefined) params.set(key, value);
+  }
   const s = params.toString();
   return s === '' ? path : `${path}?${s}`;
 }

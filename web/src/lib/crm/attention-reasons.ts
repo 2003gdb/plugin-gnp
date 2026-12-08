@@ -25,10 +25,10 @@ export function reasonOf(
   return null;
 }
 
-/** Last 10 digits of a phone: the same person whether WhatsApp writes 52…, 521… or the bare number. */
+/** Exact international digits only; neither a country nor a legacy mobile prefix is inferred. */
 export function phoneKey(phone: string | null): string | null {
   const digits = (phone ?? '').replace(/\D/gu, '');
-  return digits.length >= 10 ? digits.slice(-10) : null;
+  return /^[1-9]\d{10,14}$/u.test(digits) ? digits : null;
 }
 
 /** One row of the "Por atender" tab: why it is there and since when the customer waits. */
@@ -36,4 +36,6 @@ export interface AttentionInfo {
   readonly reason: Reason;
   /** The customer's last message (ISO), or null when the engine has none. */
   readonly since: string | null;
+  /** A virtual case row opens this case directly; it is not a saved contact or identity link. */
+  readonly conversationId?: string | undefined;
 }

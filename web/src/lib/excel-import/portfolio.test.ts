@@ -1,8 +1,9 @@
+import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { assignPhones, draftContact, groupPeople } from './build';
 import { buildPortfolio } from './portfolio';
 import { fromRfc } from './portfolio-values';
-import { normKey, type SourceRow } from './sheet';
+import { normKey, parseSheet, type SourceRow } from './sheet';
 
 // Synthetic rows shaped like an agent's Excel. No real person.
 function row(sheet: string, n: number, cells: Record<string, string>): SourceRow {
@@ -135,6 +136,103 @@ describe('buildPortfolio', () => {
       birth_date: '1980-01-01',
       phone: '5511111111',
     });
+  });
+
+  it('builds Vida and GMM policies without creating a vehicle when the row has no car data', () => {
+    const multiLineRows = [
+      row('GNP', 2, {
+        ...person({ nombre: 'SOFIA', rfc: 'PELS850202AB3' }),
+        RAMO: 'Vida',
+        'POLIZA ACTUAL': 'VIDA-101',
+        'FECHA DE INICIO': '2026-04-01',
+        'FECHA DE FINAL': '2027-04-01',
+        'PRIMA TOTAL': '$8,500.00',
+      }),
+      row('GNP', 3, {
+        ...person({ nombre: 'SOFIA', rfc: 'PELS850202AB3' }),
+        RAMO: 'GMM',
+        'POLIZA ACTUAL': 'GMM-202',
+        'FECHA DE INICIO': '2026-04-01',
+        'FECHA DE FINAL': '2027-04-01',
+        'PRIMA TOTAL': '$24,000.00',
+      }),
+    ];
+    const multiDrafts = assignPhones(
+      groupPeople(multiLineRows).map((g) =>
+        draftContact(g, { batch: 'b2', fileSha256: 'y', today: '2026-12-01' }),
+      ),
+      new Set(),
+    );
+    const built = buildPortfolio(multiLineRows, multiDrafts, {
+      batch: 'portfolio-multiline-test',
+      contactsBatch: 'b2',
+      today: '2026-12-01',
+    });
+    expect(built.counts.cellsInFields + built.counts.cellsInExtra).toBe(built.counts.cells);
+    expect(built.payload.vehicles).toEqual([]);
+    expect(built.payload.policies).toHaveLength(2);
+    expect(built.payload.policies[0]).toMatchObject({
+      vehicle: null,
+      fields: { line: 'vida', policy_number: 'VIDA-101' },
+    });
+    expect(built.payload.policies[1]).toMatchObject({
+      vehicle: null,
+      fields: { line: 'gastos_medicos', policy_number: 'GMM-202' },
+    });
+  });
+
+  it('preserves 14-digit Luhn-valid GNP policy numbers from parsed sheets without false card redaction', () => {
+    const gnpPolicy14 = '40000000000002';
+    const gnpPrevious14 = '38000000000006';
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('GNP');
+    ws.addRow(['AGENTE']);
+    ws.addRow(['ESTRUCTURA']);
+    ws.addRow([]);
+    ws.addRow([
+      'NOMBRE TIT',
+      'PATERNO TIT',
+      'MATERNO TIT',
+      'R.F.C. TIT',
+      'TEL.',
+      'POLIZA ACTUAL',
+      'POLIZA ANTERIOR',
+      'FECHA DE INICIO',
+      'FECHA DE FINAL',
+      'OBSERVACIONES',
+    ]);
+    ws.addRow([
+      'ELENA',
+      'PEREZ',
+      'LOPEZ',
+      'PELE880101AB4',
+      '5512345678',
+      gnpPolicy14,
+      gnpPrevious14,
+      '2026-04-01',
+      '2027-04-01',
+      `POLIZA ANTERIOR ${gnpPrevious14}`,
+    ]);
+    const parsed = parseSheet(ws);
+    expect(parsed.redactedCells).toBe(0);
+    const parsedDrafts = assignPhones(
+      groupPeople(parsed.records).map((g) =>
+        draftContact(g, { batch: 'b3', fileSha256: 'z', today: '2026-12-01' }),
+      ),
+      new Set(),
+    );
+    const built = buildPortfolio(parsed.records, parsedDrafts, {
+      batch: 'portfolio-gnp-14-test',
+      contactsBatch: 'b3',
+      today: '2026-12-01',
+    });
+    expect(built.payload.policies).toHaveLength(1);
+    expect(built.payload.policies[0]?.fields).toMatchObject({
+      policy_number: gnpPolicy14,
+      previous_policy_number: gnpPrevious14,
+      observations: `POLIZA ANTERIOR ${gnpPrevious14}`,
+    });
+    expect(notes(built.payload.policies[0]?.fields['review_notes'])).not.toMatch(/tarjeta/);
   });
 });
 

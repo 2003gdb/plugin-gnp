@@ -17,9 +17,17 @@ describe('assistantStatus', () => {
     expect(assistantStatus(false, live).title).toBe('Asistente en pausa');
   });
 
-  it('is red when the number dropped or was never connected', () => {
-    expect(assistantStatus(true, { ...live, status: 'disconnected' }).tone).toBe('red');
-    expect(assistantStatus(true, null).tone).toBe('red');
+  it('is neutral gray when WhatsApp is not connected', () => {
+    expect(assistantStatus(true, { ...live, status: 'disconnected' })).toEqual({
+      tone: 'gray',
+      title: 'WhatsApp sin conectar',
+      detail: null,
+    });
+    expect(assistantStatus(true, null)).toEqual({
+      tone: 'gray',
+      title: 'WhatsApp sin conectar',
+      detail: null,
+    });
   });
 
   it('shows a test account like a connected one, whatever the status', () => {

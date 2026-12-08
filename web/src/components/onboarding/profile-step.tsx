@@ -1,17 +1,16 @@
 'use client';
 
-// Step 1: the agent's name and whether they are an agent or a broker. One screen, one tap each.
+// Single onboarding screen: the agent's name and whether they are an agent or a broker, then straight into the CRM.
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { JSX } from 'react';
+import type { JSX, SubmitEvent } from 'react';
 import { saveAgentProfile } from '@/app/actions/profile';
 import { useAction } from '@/components/crm/use-action';
-import { Field } from '@/components/ui';
+import { Button, ErrorText, Field, Narrow } from '@/components/ui';
 import { AGENT_TYPES, profileSchema } from '@/lib/onboarding/profile';
 import type { AgentType } from '@/lib/onboarding/profile';
-import { WizardScreen } from './wizard-screen';
 
-const NEXT_URL = '/bienvenida?paso=guia';
+const NEXT_URL = '/clientes';
 
 export function ProfileStep({ name: initialName }: { name: string }): JSX.Element {
   const router = useRouter();
@@ -20,7 +19,8 @@ export function ProfileStep({ name: initialName }: { name: string }): JSX.Elemen
   const [agentType, setAgentType] = useState<AgentType>();
   const [problem, setProblem] = useState<string>();
 
-  function submit(): void {
+  function onSubmit(event: SubmitEvent<HTMLFormElement>): void {
+    event.preventDefault();
     const parsed = profileSchema.safeParse({ name, agentType });
     if (!parsed.success) {
       setProblem(parsed.error.issues[0]?.message);
@@ -36,37 +36,34 @@ export function ProfileStep({ name: initialName }: { name: string }): JSX.Elemen
   }
 
   return (
-    <WizardScreen
-      step={1}
-      title="Cuéntanos de ti"
-      intro={undefined}
-      submit={pending ? 'Guardando...' : 'Continuar'}
-      isBusy={pending}
-      error={problem ?? error}
-      onSubmit={submit}
-      onBack={undefined}
-      onSelectStep={undefined}
-    >
-      <Field
-        label="Tu nombre"
-        name="name"
-        autoComplete="name"
-        maxLength={80}
-        value={name}
-        onChange={(event) => {
-          setProblem(undefined);
-          setName(event.target.value);
-        }}
-      />
-      <AgentTypePicker
-        value={agentType}
-        disabled={pending}
-        onPick={(type) => {
-          setProblem(undefined);
-          setAgentType(type);
-        }}
-      />
-    </WizardScreen>
+    <Narrow fill={false}>
+      <h1 className="text-2xl font-semibold">Cuéntanos de ti</h1>
+      <form onSubmit={onSubmit} noValidate className="space-y-5">
+        <ErrorText>{problem ?? error}</ErrorText>
+        <Field
+          label="Tu nombre"
+          name="name"
+          autoComplete="name"
+          maxLength={80}
+          value={name}
+          onChange={(event) => {
+            setProblem(undefined);
+            setName(event.target.value);
+          }}
+        />
+        <AgentTypePicker
+          value={agentType}
+          disabled={pending}
+          onPick={(type) => {
+            setProblem(undefined);
+            setAgentType(type);
+          }}
+        />
+        <Button type="submit" disabled={pending} aria-busy={pending}>
+          {pending ? 'Guardando...' : 'Continuar'}
+        </Button>
+      </form>
+    </Narrow>
   );
 }
 

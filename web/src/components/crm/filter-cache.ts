@@ -72,6 +72,7 @@ export function createFilterCache(
     const hit = get(query);
     if (hit !== undefined || query.attention === 'todas') return hit;
     if (query.attention !== null) return forReason(get(ATTENTION_QUERY), query.attention);
+    if ((query.estado ?? null) !== null) return undefined;
     if (query.type === null && query.insurer === null) return undefined;
     const broader = get({ ...query, type: null, insurer: null });
     return filteredPrefix(broader, query, partial);
@@ -86,10 +87,6 @@ export function createFilterCache(
     const request = fetchPage(query, offset)
       .then((page) => {
         if (pending.get(key) === request) {
-          if (page.attention?.addedProspects === true) {
-            pages.clear();
-            pending.clear();
-          }
           pages.delete(key);
           pages.set(key, { page, time: now() });
           const oldest = pages.keys().next();

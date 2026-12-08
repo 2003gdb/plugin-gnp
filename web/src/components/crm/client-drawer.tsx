@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { Tab } from '@/lib/crm/list-query';
@@ -10,9 +10,9 @@ import { ContactEditing } from './contact-editing';
 import { ClientHistory } from './client-history';
 import { ClientFinances } from './finance/client-finances';
 import { ContactPanels } from './contact-panels';
-import { activateDrawer } from './drawer-focus';
+import { useModalDialog } from './drawer-focus';
 import { EmbeddedCases } from './embedded-case';
-import { formatPhone } from './format';
+import { contactPhone, formatPhone } from './format';
 import { PortfolioDetails } from './portfolio/portfolio-details';
 import { SaveIndicator, SaveStatusProvider } from './save-status';
 
@@ -36,21 +36,9 @@ const TABS = [
   ['whatsapp', 'WhatsApp'],
 ] as const;
 
-function useDrawerDialog() {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    if (element === null) return;
-    const previous = document.activeElement;
-    return activateDrawer(element, () => {
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-    });
-  }, []);
-  return dialog;
-}
 export function ClientDrawer(props: Props): JSX.Element {
   const [tab, setTab] = useState<Tab>(props.initialTab);
-  const dialog = useDrawerDialog();
+  const dialog = useModalDialog();
   function pick(next: Tab): void {
     setTab(next);
     const url = new URL(window.location.href);
@@ -136,7 +124,7 @@ function DrawerContent(props: Props & { detail: ClientDetail; tab: Tab }): JSX.E
   return (
     <SaveStatusProvider>
       {/* One indicator for every tab: a hidden copy would replay «Guardado» on each tab switch. */}
-      <div className="mb-3 h-4">
+      <div className="flow-root [&>*]:mb-3">
         <SaveIndicator />
       </div>
       <ContactEditing
@@ -177,16 +165,16 @@ function Header({
   onClose,
   children,
 }: Pick<Props, 'summary' | 'onClose'> & { children: ReactNode }): JSX.Element {
+  const rawPhone = contactPhone(summary);
+  const phone = formatPhone(rawPhone);
   return (
     <header className="flex items-start gap-3 px-5 pt-5 pb-3">
-      <Avatar name={summary.name} fallback={summary.wa_id ?? ''} size="lg" />
+      <Avatar name={summary.name} fallback={rawPhone ?? ''} size="lg" />
       <div className="min-w-0 flex-1">
         <h2 id="contact-title" className="break-words text-[19px] font-semibold">
-          {summary.name === '' ? formatPhone(summary.wa_id) : summary.name}
+          {summary.name === '' ? phone : summary.name}
         </h2>
-        <p className="text-[13px] text-neutral-500">
-          {formatPhone(summary.wa_id)} · Agenda comercial
-        </p>
+        <p className="text-[13px] text-neutral-500">{phone} · Agenda comercial</p>
       </div>
       {children}
       <button

@@ -6,7 +6,7 @@ import type { JSX, MouseEvent } from 'react';
 import { REASON_LABEL, type AttentionInfo, type Reason } from '@/lib/crm/attention-reasons';
 import type { ClientRow } from '@/lib/crm/clients-data';
 import { Avatar, Pill, type Tone } from './avatar';
-import { formatPhone, formatShortDate } from './format';
+import { contactPhone, formatPhone, formatShortDate } from './format';
 
 const TONE: Record<Reason, Tone> = { te_busca: 'amber', cotizar: 'green', pausa: 'gray' };
 const COLUMNS = ['Cliente', 'Motivo', 'Esperando desde'];
@@ -19,7 +19,8 @@ function Row(props: {
   onOpen: (id: string) => void;
 }): JSX.Element {
   const { client: c, info } = props;
-  const phone = formatPhone(c.wa_id);
+  const rawPhone = contactPhone(c);
+  const phone = formatPhone(rawPhone);
   function click(e: MouseEvent<HTMLAnchorElement>): void {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
@@ -29,7 +30,7 @@ function Row(props: {
     <tr className={`relative ${props.open ? 'bg-neutral-50' : 'hover:bg-neutral-50/70'}`}>
       <td className="py-2.5 pr-4 pl-5">
         <div className="flex items-center gap-3">
-          <Avatar name={c.name} fallback={c.wa_id ?? ''} />
+          <Avatar name={c.name} fallback={rawPhone ?? ''} />
           <div className="min-w-0">
             <a
               href={props.href}

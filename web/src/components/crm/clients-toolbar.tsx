@@ -7,20 +7,23 @@ import { useEffect, useRef, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { ATTENTION_QUERY, listHref } from '@/lib/crm/list-query';
 import type { ListQuery } from '@/lib/crm/list-query';
+import type { PortfolioState } from '@/lib/crm/carrier-status';
 import { CLIENT_TYPES } from '@/types';
+import type { ClientType } from '@/types';
 
 const SEARCH_DELAY = 200;
-const TABS = [
-  { value: null, label: 'Todos' },
-  ...CLIENT_TYPES.map((t) => ({ ...t, label: plural(t.label) })),
+
+const PORTFOLIO_FILTERS: readonly { readonly value: PortfolioState; readonly label: string }[] = [
+  { value: 'por_renovar', label: 'Por renovar' },
+  { value: 'cancelada', label: 'Canceladas' },
+  { value: 'bien', label: 'Bien' },
+  { value: 'sin_datos', label: 'Sin datos' },
 ];
 
-function plural(label: string): string {
-  return label === 'Antiguo cliente' ? 'Antiguos' : `${label}s`;
-}
+const typeLabel = (t: ClientType): string => CLIENT_TYPES.find((x) => x.value === t)?.label ?? t;
 
 const tabClass = (active: boolean): string =>
-  `-mb-px flex shrink-0 items-center gap-1.5 border-b-2 py-3 text-[14px] transition-colors ${
+  `-mb-px flex shrink-0 items-center gap-1.5 border-b-2 py-3 text-[14px] transition-[color,border-color] duration-150 ${
     active
       ? 'border-neutral-900 font-medium text-neutral-900'
       : 'border-transparent text-neutral-500 hover:text-neutral-800'
@@ -28,7 +31,7 @@ const tabClass = (active: boolean): string =>
 
 /**
  * `path`: the list page, /clientes by default (an admin's "ver como" passes its own). `waiting`: how many
- * bot conversations need the agent ("Por atender").
+ * urgent items need the agent ("Por atender").
  */
 export function TypeTabs({
   query,
@@ -41,12 +44,13 @@ export function TypeTabs({
 }): JSX.Element {
   const attention = query.attention !== null;
   return (
-    <nav aria-label="Relación comercial" className="flex gap-5 overflow-x-auto">
+    <nav aria-label="Vistas de clientes" className="flex gap-5 overflow-x-auto">
       <FilterLink
-        href={listHref(ATTENTION_QUERY, { path })}
+        href={listHref({ ...query, attention: ATTENTION_QUERY.attention }, { path })}
         aria-current={attention ? 'page' : undefined}
         className={tabClass(attention)}
       >
+        <ViewIcon attention />
         Por atender
         {waiting > 0 ? (
           <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-medium text-white tabular-nums">
@@ -54,20 +58,37 @@ export function TypeTabs({
           </span>
         ) : null}
       </FilterLink>
-      {TABS.map((t) => {
-        const active = !attention && query.type === t.value;
-        return (
-          <FilterLink
-            key={t.label}
-            href={listHref({ ...query, type: t.value, attention: null }, { path })}
-            aria-current={active ? 'page' : undefined}
-            className={tabClass(active)}
-          >
-            {t.label}
-          </FilterLink>
-        );
-      })}
+      <FilterLink
+        href={listHref({ ...query, attention: null }, { path })}
+        aria-current={attention ? undefined : 'page'}
+        className={tabClass(!attention)}
+      >
+        <ViewIcon />
+        Todos
+      </FilterLink>
     </nav>
+  );
+}
+
+function ViewIcon({ attention = false }: { attention?: boolean }): JSX.Element {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {attention ? (
+        <path d="M20 11a8 8 0 1 1-8-8m-3 8 3 3 8-8" />
+      ) : (
+        <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />
+      )}
+    </svg>
   );
 }
 
@@ -82,11 +103,21 @@ export function FilterBar({
   path?: string;
 }): JSX.Element {
   return (
-    <div className="flex items-center gap-2 border-b border-neutral-200/80 px-5 py-2">
-      {insurers.length > 0 ? <FiltersMenu query={query} insurers={insurers} path={path} /> : null}
+    <div className="flex items-center flex-wrap gap-2 border-b border-neutral-200/80 px-5 py-2">
+      <FiltersMenu query={query} insurers={insurers} path={path} />
       {query.insurer !== null ? (
         <Chip href={listHref({ ...query, insurer: null }, { path })}>
           Aseguradora: {query.insurer}
+        </Chip>
+      ) : null}
+      {query.type !== null ? (
+        <Chip href={listHref({ ...query, type: null }, { path })}>
+          Etapa: {typeLabel(query.type)}
+        </Chip>
+      ) : null}
+      {query.estado != null ? (
+        <Chip href={listHref({ ...query, estado: null }, { path })}>
+          {PORTFOLIO_FILTERS.find(({ value }) => value === query.estado)?.label}
         </Chip>
       ) : null}
       <Search query={query} path={path} />
@@ -145,6 +176,34 @@ function FilterIcon(): JSX.Element {
   );
 }
 
+function PortfolioFilters({
+  query,
+  path,
+  onPick,
+}: {
+  query: ListQuery;
+  path: string | undefined;
+  onPick: () => void;
+}): JSX.Element {
+  return (
+    <>
+      <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-500">
+        Estado de cartera
+      </p>
+      {PORTFOLIO_FILTERS.map(({ value, label }) => (
+        <MenuItem
+          key={value}
+          href={listHref({ ...query, estado: query.estado === value ? null : value }, { path })}
+          active={query.estado === value}
+          onPick={onPick}
+        >
+          {label}
+        </MenuItem>
+      ))}
+    </>
+  );
+}
+
 function FiltersMenu({
   query,
   insurers,
@@ -165,15 +224,36 @@ function FiltersMenu({
         Filtros
       </summary>
       <div className="absolute left-0 z-30 mt-1 w-52 rounded-xl border border-neutral-200/80 bg-white/95 p-1 shadow-lg shadow-neutral-900/5 backdrop-blur-xl">
-        <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-400">Aseguradora</p>
-        {insurers.map((name) => (
+        <PortfolioFilters query={query} path={path} onPick={close} />
+        {insurers.length > 0 ? (
+          <>
+            <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-400">
+              Aseguradora
+            </p>
+            {insurers.map((name) => (
+              <MenuItem
+                key={name}
+                href={listHref(
+                  { ...query, insurer: query.insurer === name ? null : name },
+                  { path },
+                )}
+                active={query.insurer === name}
+                onPick={close}
+              >
+                {name}
+              </MenuItem>
+            ))}
+          </>
+        ) : null}
+        <p className="label-caps px-2.5 pt-2 pb-1 font-medium text-neutral-400">Etapa</p>
+        {CLIENT_TYPES.map((t) => (
           <MenuItem
-            key={name}
-            href={listHref({ ...query, insurer: query.insurer === name ? null : name }, { path })}
-            active={query.insurer === name}
+            key={t.value}
+            href={listHref({ ...query, type: query.type === t.value ? null : t.value }, { path })}
+            active={query.type === t.value}
             onPick={close}
           >
-            {name}
+            {t.label}
           </MenuItem>
         ))}
       </div>

@@ -4,10 +4,12 @@
 // saves by itself; fields the Excel does not have wait behind ⋯.
 import { useState } from 'react';
 import type { JSX, ReactNode } from 'react';
+import { mexicoToday } from '@/lib/crm/carrier-status';
 import { FIELDS, isMore, type Entity } from '@/lib/crm/portfolio-fields';
 import {
   orText,
   policyStatus,
+  policySubjectLabel,
   receiptText,
   type Portfolio,
   type PolicyView,
@@ -133,14 +135,14 @@ function KeyValues({ title, value }: { title: string; value: unknown }): JSX.Ele
 
 function PolicySection(props: { policy: PolicyView; carName: string | undefined }): JSX.Element {
   const p = props.policy;
-  const status = policyStatus(p, new Date().toISOString().slice(0, 10));
+  const status = policyStatus(p, mexicoToday());
   const maybeCancelled = !p.cancelled && (p.cancel_ot !== null || p.cancel_date !== null);
   const receipts = p.receipts instanceof Array ? p.receipts : [];
   const meta = (
     <>
       <span className={STATUS_STYLE[status]}>{status}</span>
       {maybeCancelled ? <span className="text-amber-700"> · posible cancelación</span> : null} ·
-      vence {dateMx(p.end_on)} · {orText(props.carName ?? '', 'sin carro')}
+      vence {dateMx(p.end_on)} · {policySubjectLabel(p, props.carName)}
     </>
   );
   return (

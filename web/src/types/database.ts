@@ -37,16 +37,120 @@ export type Database = {
                   Relationships: [
                     
                   ]
-                },"contacts": {
+                },"carrier_receipt_observations": {
                   Row: {
-                    "agent_id": string,"client_type": Database["public"]['Enums']["client_type"],"created_at": string,"data": NonNullable<Json>,"id": string,"insurers": (string)[],"lines": (string)[],"name": string,"next_contact_on": string | null,"rfc": string | null,"search_text": string | null,"updated_at": string,"wa_id": string | null,"address_type": string | null,"birth_country": string | null,"birth_date": string | null,"business_name": string | null,"colony": string | null,"country": string | null,"email": string | null,"ext_number": string | null,"first_names": string | null,"fiscal_name": string | null,"fiscal_regime": string | null,"gender": string | null,"group_main_id": string | null,"incorporation_date": string | null,"int_number": string | null,"last_name_1": string | null,"last_name_2": string | null,"mercantile_folio": string | null,"municipality": string | null,"nationality": string | null,"pep_agency": string | null,"pep_role": string | null,"person_type": string | null,"phone": string | null,"phone_type": string | null,"postal_code": string | null,"state": string | null,"street": string | null,"fiscal_address_same": boolean | null,"pep": boolean | null,"fiscal_address": Json | null,"extra": NonNullable<Json>,"business": string | null,"occupation": string | null,"relationship": string | null,"age": number | null,"drives": boolean | null,"other_insurance": boolean | null,"other_insurer": string | null,"direct_contact": boolean,"notes": string | null
+                    "agent_id": string,"amount_centavos": number,"cancelled_on": string | null,"carrier": string,"carrier_status": string | null,"channel": string,"client_name": string,"client_name_key": string,"currency": string,"external_folio": string,"id": string,"is_additional_contribution": boolean,"line": string | null,"observed_at": string,"paid_on": string | null,"period_end": string | null,"period_start": string | null,"policy_number": string,"raw_carrier_status": string | null,"receipt_type": string | null,"report_kind": string,"source_row_number": number,"upload_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_type"?: string | null,"birth_country"?: string | null,"birth_date"?: string | null,"business_name"?: string | null,"colony"?: string | null,"country"?: string | null,"email"?: string | null,"ext_number"?: string | null,"first_names"?: string | null,"fiscal_name"?: string | null,"fiscal_regime"?: string | null,"gender"?: string | null,"group_main_id"?: string | null,"incorporation_date"?: string | null,"int_number"?: string | null,"last_name_1"?: string | null,"last_name_2"?: string | null,"mercantile_folio"?: string | null,"municipality"?: string | null,"nationality"?: string | null,"pep_agency"?: string | null,"pep_role"?: string | null,"person_type"?: string | null,"phone"?: string | null,"phone_type"?: string | null,"postal_code"?: string | null,"state"?: string | null,"street"?: string | null,"fiscal_address_same"?: boolean | null,"pep"?: boolean | null,"fiscal_address"?: Json | null,"extra"?: NonNullable<Json>,"business"?: string | null,"occupation"?: string | null,"relationship"?: string | null,"age"?: number | null,"drives"?: boolean | null,"other_insurance"?: boolean | null,"other_insurer"?: string | null,"direct_contact"?: boolean,"notes"?: string | null,"agent_id": string,"client_type"?: Database["public"]['Enums']["client_type"],"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"insurers"?: (string)[],"lines"?: (string)[],"name"?: string,"next_contact_on"?: string | null,"rfc"?: string | null,"search_text"?: never,"updated_at"?: string,"wa_id"?: string | null
+                    "agent_id": string,"amount_centavos": number,"cancelled_on"?: string | null,"carrier": string,"carrier_status"?: string | null,"channel": string,"client_name": string,"client_name_key": string,"currency"?: string,"external_folio": string,"id"?: string,"is_additional_contribution"?: boolean,"line"?: string | null,"observed_at"?: string,"paid_on"?: string | null,"period_end"?: string | null,"period_start"?: string | null,"policy_number": string,"raw_carrier_status"?: string | null,"receipt_type"?: string | null,"report_kind": string,"source_row_number": number,"upload_id": string
                   }
                   Update: {
-                    "address_type"?: string | null,"birth_country"?: string | null,"birth_date"?: string | null,"business_name"?: string | null,"colony"?: string | null,"country"?: string | null,"email"?: string | null,"ext_number"?: string | null,"first_names"?: string | null,"fiscal_name"?: string | null,"fiscal_regime"?: string | null,"gender"?: string | null,"group_main_id"?: string | null,"incorporation_date"?: string | null,"int_number"?: string | null,"last_name_1"?: string | null,"last_name_2"?: string | null,"mercantile_folio"?: string | null,"municipality"?: string | null,"nationality"?: string | null,"pep_agency"?: string | null,"pep_role"?: string | null,"person_type"?: string | null,"phone"?: string | null,"phone_type"?: string | null,"postal_code"?: string | null,"state"?: string | null,"street"?: string | null,"fiscal_address_same"?: boolean | null,"pep"?: boolean | null,"fiscal_address"?: Json | null,"extra"?: NonNullable<Json>,"business"?: string | null,"occupation"?: string | null,"relationship"?: string | null,"age"?: number | null,"drives"?: boolean | null,"other_insurance"?: boolean | null,"other_insurer"?: string | null,"direct_contact"?: boolean,"notes"?: string | null,"agent_id"?: string,"client_type"?: Database["public"]['Enums']["client_type"],"created_at"?: string,"data"?: NonNullable<Json>,"id"?: string,"insurers"?: (string)[],"lines"?: (string)[],"name"?: string,"next_contact_on"?: string | null,"rfc"?: string | null,"search_text"?: never,"updated_at"?: string,"wa_id"?: string | null
+                    "agent_id"?: string,"amount_centavos"?: number,"cancelled_on"?: string | null,"carrier"?: string,"carrier_status"?: string | null,"channel"?: string,"client_name"?: string,"client_name_key"?: string,"currency"?: string,"external_folio"?: string,"id"?: string,"is_additional_contribution"?: boolean,"line"?: string | null,"observed_at"?: string,"paid_on"?: string | null,"period_end"?: string | null,"period_start"?: string | null,"policy_number"?: string,"raw_carrier_status"?: string | null,"receipt_type"?: string | null,"report_kind"?: string,"source_row_number"?: number,"upload_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "carrier_receipt_observations_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "carrier_receipt_observations_agent_id_upload_id_fkey"
+      columns: ["agent_id","upload_id"]
+isOneToOne: false
+      referencedRelation: "carrier_uploads"
+      referencedColumns: ["agent_id","id"]
+    }
+                  ]
+                },"carrier_renewal_observations": {
+                  Row: {
+                    "agent_id": string,"carrier": string,"channel": string,"client_name": string,"client_name_key": string,"end_on": string,"id": string,"line": string,"low_mileage_badge": string | null,"new_premium_centavos": number | null,"observed_at": string,"payment_frequency": string | null,"policy_number": string,"policy_version": string | null,"previous_premium_centavos": number | null,"rejection_reason": string | null,"renewal_status": string,"renewed_policy_number": string | null,"source_row_number": number,"start_on": string,"upload_id": string,"vehicle_description": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"carrier": string,"channel": string,"client_name": string,"client_name_key": string,"end_on": string,"id"?: string,"line"?: string,"low_mileage_badge"?: string | null,"new_premium_centavos"?: number | null,"observed_at"?: string,"payment_frequency"?: string | null,"policy_number": string,"policy_version"?: string | null,"previous_premium_centavos"?: number | null,"rejection_reason"?: string | null,"renewal_status": string,"renewed_policy_number"?: string | null,"source_row_number": number,"start_on": string,"upload_id": string,"vehicle_description"?: string | null
+                  }
+                  Update: {
+                    "agent_id"?: string,"carrier"?: string,"channel"?: string,"client_name"?: string,"client_name_key"?: string,"end_on"?: string,"id"?: string,"line"?: string,"low_mileage_badge"?: string | null,"new_premium_centavos"?: number | null,"observed_at"?: string,"payment_frequency"?: string | null,"policy_number"?: string,"policy_version"?: string | null,"previous_premium_centavos"?: number | null,"rejection_reason"?: string | null,"renewal_status"?: string,"renewed_policy_number"?: string | null,"source_row_number"?: number,"start_on"?: string,"upload_id"?: string,"vehicle_description"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "carrier_renewal_observations_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "carrier_renewal_observations_agent_id_upload_id_fkey"
+      columns: ["agent_id","upload_id"]
+isOneToOne: false
+      referencedRelation: "carrier_uploads"
+      referencedColumns: ["agent_id","id"]
+    }
+                  ]
+                },"carrier_uploads": {
+                  Row: {
+                    "agent_id": string,"carrier": string,"counts": NonNullable<Json>,"detection_mode": string,"file_name": string | null,"file_sha256": string,"guardrails": (string)[],"header_signature": string,"id": string,"report_kind": string,"rolled_back_at": string | null,"row_errors": NonNullable<Json>,"uploaded_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"carrier": string,"counts"?: NonNullable<Json>,"detection_mode": string,"file_name"?: string | null,"file_sha256": string,"guardrails"?: (string)[],"header_signature": string,"id"?: string,"report_kind": string,"rolled_back_at"?: string | null,"row_errors"?: NonNullable<Json>,"uploaded_at"?: string
+                  }
+                  Update: {
+                    "agent_id"?: string,"carrier"?: string,"counts"?: NonNullable<Json>,"detection_mode"?: string,"file_name"?: string | null,"file_sha256"?: string,"guardrails"?: (string)[],"header_signature"?: string,"id"?: string,"report_kind"?: string,"rolled_back_at"?: string | null,"row_errors"?: NonNullable<Json>,"uploaded_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "carrier_uploads_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"client_followups": {
+                  Row: {
+                    "agent_id": string,"contact_id": string,"contacted_at": string,"id": string,"item_key": string,"note": string | null,"policy_id": string | null,"reason": string,"snooze_until": string,"undone_at": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"contact_id": string,"contacted_at"?: string,"id"?: string,"item_key": string,"note"?: string | null,"policy_id"?: string | null,"reason": string,"snooze_until": string,"undone_at"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "agent_id"?: string,"contact_id"?: string,"contacted_at"?: string,"id"?: string,"item_key"?: string,"note"?: string | null,"policy_id"?: string | null,"reason"?: string,"snooze_until"?: string,"undone_at"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_followups_agent_id_contact_id_fkey"
+      columns: ["agent_id","contact_id"]
+isOneToOne: false
+      referencedRelation: "contacts"
+      referencedColumns: ["agent_id","id"]
+    },{
+      foreignKeyName: "client_followups_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_followups_agent_id_policy_id_fkey"
+      columns: ["agent_id","policy_id"]
+isOneToOne: false
+      referencedRelation: "policies"
+      referencedColumns: ["agent_id","id"]
+    }
+                  ]
+                },"contacts": {
+                  Row: {
+                    "address_type": string | null,"age": number | null,"agent_id": string,"birth_country": string | null,"birth_date": string | null,"business": string | null,"business_name": string | null,"client_type": Database["public"]['Enums']["client_type"],"colony": string | null,"country": string | null,"created_at": string,"curp": string | null,"data": NonNullable<Json>,"direct_contact": boolean,"drives": boolean | null,"email": string | null,"ext_number": string | null,"extra": NonNullable<Json>,"first_names": string | null,"fiscal_address": Json | null,"fiscal_address_same": boolean | null,"fiscal_name": string | null,"fiscal_regime": string | null,"gender": string | null,"group_main_id": string | null,"id": string,"incorporation_date": string | null,"insurers": (string)[],"int_number": string | null,"last_name_1": string | null,"last_name_2": string | null,"lines": (string)[],"mercantile_folio": string | null,"municipality": string | null,"name": string,"nationality": string | null,"notes": string | null,"occupation": string | null,"other_insurance": boolean | null,"other_insurer": string | null,"pep": boolean | null,"pep_agency": string | null,"pep_role": string | null,"person_type": string | null,"phone": string | null,"phone_type": string | null,"postal_code": string | null,"relationship": string | null,"rfc": string | null,"search_text": string | null,"state": string | null,"street": string | null,"updated_at": string,"wa_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address_type"?: string | null,"age"?: number | null,"agent_id": string,"birth_country"?: string | null,"birth_date"?: string | null,"business"?: string | null,"business_name"?: string | null,"client_type"?: Database["public"]['Enums']["client_type"],"colony"?: string | null,"country"?: string | null,"created_at"?: string,"curp"?: string | null,"data"?: NonNullable<Json>,"direct_contact"?: boolean,"drives"?: boolean | null,"email"?: string | null,"ext_number"?: string | null,"extra"?: NonNullable<Json>,"first_names"?: string | null,"fiscal_address"?: Json | null,"fiscal_address_same"?: boolean | null,"fiscal_name"?: string | null,"fiscal_regime"?: string | null,"gender"?: string | null,"group_main_id"?: string | null,"id"?: string,"incorporation_date"?: string | null,"insurers"?: (string)[],"int_number"?: string | null,"last_name_1"?: string | null,"last_name_2"?: string | null,"lines"?: (string)[],"mercantile_folio"?: string | null,"municipality"?: string | null,"name"?: string,"nationality"?: string | null,"notes"?: string | null,"occupation"?: string | null,"other_insurance"?: boolean | null,"other_insurer"?: string | null,"pep"?: boolean | null,"pep_agency"?: string | null,"pep_role"?: string | null,"person_type"?: string | null,"phone"?: string | null,"phone_type"?: string | null,"postal_code"?: string | null,"relationship"?: string | null,"rfc"?: string | null,"search_text"?: never,"state"?: string | null,"street"?: string | null,"updated_at"?: string,"wa_id"?: string | null
+                  }
+                  Update: {
+                    "address_type"?: string | null,"age"?: number | null,"agent_id"?: string,"birth_country"?: string | null,"birth_date"?: string | null,"business"?: string | null,"business_name"?: string | null,"client_type"?: Database["public"]['Enums']["client_type"],"colony"?: string | null,"country"?: string | null,"created_at"?: string,"curp"?: string | null,"data"?: NonNullable<Json>,"direct_contact"?: boolean,"drives"?: boolean | null,"email"?: string | null,"ext_number"?: string | null,"extra"?: NonNullable<Json>,"first_names"?: string | null,"fiscal_address"?: Json | null,"fiscal_address_same"?: boolean | null,"fiscal_name"?: string | null,"fiscal_regime"?: string | null,"gender"?: string | null,"group_main_id"?: string | null,"id"?: string,"incorporation_date"?: string | null,"insurers"?: (string)[],"int_number"?: string | null,"last_name_1"?: string | null,"last_name_2"?: string | null,"lines"?: (string)[],"mercantile_folio"?: string | null,"municipality"?: string | null,"name"?: string,"nationality"?: string | null,"notes"?: string | null,"occupation"?: string | null,"other_insurance"?: boolean | null,"other_insurer"?: string | null,"pep"?: boolean | null,"pep_agency"?: string | null,"pep_role"?: string | null,"person_type"?: string | null,"phone"?: string | null,"phone_type"?: string | null,"postal_code"?: string | null,"relationship"?: string | null,"rfc"?: string | null,"search_text"?: never,"state"?: string | null,"street"?: string | null,"updated_at"?: string,"wa_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -55,170 +159,52 @@ export type Database = {
 isOneToOne: false
       referencedRelation: "agents"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "contacts_group_main_fkey"
+      columns: ["agent_id","group_main_id"]
+isOneToOne: false
+      referencedRelation: "contacts"
+      referencedColumns: ["agent_id","id"]
     }
                   ]
                 },"field_changes": {
                   Row: {
-                    "id": number,"agent_id": string,"entity": string,"entity_id": string,"field": string,"old_value": Json | null,"new_value": Json | null,"changed_by": string | null,"changed_at": string
+                    "agent_id": string,"changed_at": string,"changed_by": string | null,"entity": string,"entity_id": string,"field": string,"id": number,"new_value": Json | null,"old_value": Json | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: number,"agent_id": string,"entity": string,"entity_id": string,"field": string,"old_value"?: Json | null,"new_value"?: Json | null,"changed_by"?: string | null,"changed_at"?: string
+                    "agent_id": string,"changed_at"?: string,"changed_by"?: string | null,"entity": string,"entity_id": string,"field": string,"id"?: never,"new_value"?: Json | null,"old_value"?: Json | null
                   }
                   Update: {
-                    "id"?: number,"agent_id"?: string,"entity"?: string,"entity_id"?: string,"field"?: string,"old_value"?: Json | null,"new_value"?: Json | null,"changed_by"?: string | null,"changed_at"?: string
+                    "agent_id"?: string,"changed_at"?: string,"changed_by"?: string | null,"entity"?: string,"entity_id"?: string,"field"?: string,"id"?: never,"new_value"?: Json | null,"old_value"?: Json | null
                   }
                   Relationships: [
                     {
       foreignKeyName: "field_changes_agent_id_fkey"
       columns: ["agent_id"]
-      isOneToOne: false
+isOneToOne: false
       referencedRelation: "agents"
       referencedColumns: ["id"]
     }
                   ]
                 },"import_batches": {
                   Row: {
-                    "batch": string,"agent_id": string,"kind": string,"source_batch": string | null,"counts": NonNullable<Json>,"removed_contacts": NonNullable<Json>,"previous": NonNullable<Json>,"created_at": string
+                    "agent_id": string,"batch": string,"counts": NonNullable<Json>,"created_at": string,"kind": string,"previous": NonNullable<Json>,"removed_contacts": NonNullable<Json>,"source_batch": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "batch": string,"agent_id": string,"kind": string,"source_batch"?: string | null,"counts"?: NonNullable<Json>,"removed_contacts"?: NonNullable<Json>,"previous"?: NonNullable<Json>,"created_at"?: string
+                    "agent_id": string,"batch": string,"counts"?: NonNullable<Json>,"created_at"?: string,"kind": string,"previous"?: NonNullable<Json>,"removed_contacts"?: NonNullable<Json>,"source_batch"?: string | null
                   }
                   Update: {
-                    "batch"?: string,"agent_id"?: string,"kind"?: string,"source_batch"?: string | null,"counts"?: NonNullable<Json>,"removed_contacts"?: NonNullable<Json>,"previous"?: NonNullable<Json>,"created_at"?: string
+                    "agent_id"?: string,"batch"?: string,"counts"?: NonNullable<Json>,"created_at"?: string,"kind"?: string,"previous"?: NonNullable<Json>,"removed_contacts"?: NonNullable<Json>,"source_batch"?: string | null
                   }
                   Relationships: [
                     {
       foreignKeyName: "import_batches_agent_id_fkey"
       columns: ["agent_id"]
-      isOneToOne: false
+isOneToOne: false
       referencedRelation: "agents"
       referencedColumns: ["id"]
-    }
-                  ]
-                },"policies": {
-                  Row: {
-                    "id": string,"agent_id": string,"vehicle_id": string | null,"insurer": string,"policy_number": string | null,"previous_policy_number": string | null,"renewal_policy_number": string | null,"issued_on": string | null,"start_on": string | null,"end_on": string | null,"new_or_renewal": string | null,"business_name": string | null,"product": string | null,"package": string | null,"indemnity_type": string | null,"payment_channel": string | null,"payment_frequency": string | null,"payments_count": number | null,"net_premium": number | null,"policy_fee": number | null,"installment_surcharge": number | null,"tax": number | null,"total_premium": number | null,"commission": number | null,"commission_paid": string | null,"commission_expected_on": string | null,"payment_status": string | null,"payment_date": string | null,"receipts": NonNullable<Json>,"coverages": NonNullable<Json>,"discounts": (string)[],"special_authorization": boolean | null,"agent_info": NonNullable<Json>,"beneficiary_clause": string | null,"cancel_ot": string | null,"cancel_date": string | null,"cancelled": boolean,"observations": string | null,"review_notes": (string)[],"extra": NonNullable<Json>,"source": Json | null,"created_at": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "id"?: string,"agent_id": string,"vehicle_id"?: string | null,"insurer": string,"policy_number"?: string | null,"previous_policy_number"?: string | null,"renewal_policy_number"?: string | null,"issued_on"?: string | null,"start_on"?: string | null,"end_on"?: string | null,"new_or_renewal"?: string | null,"business_name"?: string | null,"product"?: string | null,"package"?: string | null,"indemnity_type"?: string | null,"payment_channel"?: string | null,"payment_frequency"?: string | null,"payments_count"?: number | null,"net_premium"?: number | null,"policy_fee"?: number | null,"installment_surcharge"?: number | null,"tax"?: number | null,"total_premium"?: number | null,"commission"?: number | null,"commission_paid"?: string | null,"commission_expected_on"?: string | null,"payment_status"?: string | null,"payment_date"?: string | null,"receipts"?: NonNullable<Json>,"coverages"?: NonNullable<Json>,"discounts"?: (string)[],"special_authorization"?: boolean | null,"agent_info"?: NonNullable<Json>,"beneficiary_clause"?: string | null,"cancel_ot"?: string | null,"cancel_date"?: string | null,"cancelled"?: boolean,"observations"?: string | null,"review_notes"?: (string)[],"extra"?: NonNullable<Json>,"source"?: Json | null,"created_at"?: string,"updated_at"?: string
-                  }
-                  Update: {
-                    "id"?: string,"agent_id"?: string,"vehicle_id"?: string | null,"insurer"?: string,"policy_number"?: string | null,"previous_policy_number"?: string | null,"renewal_policy_number"?: string | null,"issued_on"?: string | null,"start_on"?: string | null,"end_on"?: string | null,"new_or_renewal"?: string | null,"business_name"?: string | null,"product"?: string | null,"package"?: string | null,"indemnity_type"?: string | null,"payment_channel"?: string | null,"payment_frequency"?: string | null,"payments_count"?: number | null,"net_premium"?: number | null,"policy_fee"?: number | null,"installment_surcharge"?: number | null,"tax"?: number | null,"total_premium"?: number | null,"commission"?: number | null,"commission_paid"?: string | null,"commission_expected_on"?: string | null,"payment_status"?: string | null,"payment_date"?: string | null,"receipts"?: NonNullable<Json>,"coverages"?: NonNullable<Json>,"discounts"?: (string)[],"special_authorization"?: boolean | null,"agent_info"?: NonNullable<Json>,"beneficiary_clause"?: string | null,"cancel_ot"?: string | null,"cancel_date"?: string | null,"cancelled"?: boolean,"observations"?: string | null,"review_notes"?: (string)[],"extra"?: NonNullable<Json>,"source"?: Json | null,"created_at"?: string,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "policies_agent_id_fkey"
-      columns: ["agent_id"]
-      isOneToOne: false
-      referencedRelation: "agents"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "policies_agent_id_vehicle_id_fkey"
-      columns: ["agent_id","vehicle_id"]
-      isOneToOne: false
-      referencedRelation: "vehicles"
-      referencedColumns: ["agent_id","id"]
-    }
-                  ]
-                },"policy_receipts": {
-                  Row: {
-                    "id": string,"agent_id": string,"policy_id": string,"number": number,"amount": number,"due_on": string,"paid_amount": number,"payment_method": string | null
-                  }
-                  Insert: {
-                    "id"?: string,"agent_id": string,"policy_id": string,"number": number,"amount": number,"due_on": string,"paid_amount"?: number,"payment_method"?: string | null
-                  }
-                  Update: {
-                    "id"?: string,"agent_id"?: string,"policy_id"?: string,"number"?: number,"amount"?: number,"due_on"?: string,"paid_amount"?: number,"payment_method"?: string | null
-                  }
-                  ComputedFields: never
-                  Relationships: [{
-                    foreignKeyName: "policy_receipts_agent_id_policy_id_fkey"
-                    columns: ["agent_id","policy_id"]
-                    isOneToOne: false
-                    referencedRelation: "policies"
-                    referencedColumns: ["agent_id","id"]
-                  }]
-                },"policy_commission_deposits": {
-                  Row: {
-                    "id": string,"agent_id": string,"policy_id": string,"amount": number,"deposited_on": string
-                  }
-                  Insert: {
-                    "id"?: string,"agent_id": string,"policy_id": string,"amount": number,"deposited_on": string
-                  }
-                  Update: {
-                    "id"?: string,"agent_id"?: string,"policy_id"?: string,"amount"?: number,"deposited_on"?: string
-                  }
-                  ComputedFields: never
-                  Relationships: [{
-                    foreignKeyName: "policy_commission_deposits_agent_id_policy_id_fkey"
-                    columns: ["agent_id","policy_id"]
-                    isOneToOne: false
-                    referencedRelation: "policies"
-                    referencedColumns: ["agent_id","id"]
-                  }]
-                },"quotes": {
-                  Row: { id: string; agent_id: string; contact_id: string; vehicle_id: string | null; status: string; insurer: string | null; package: string | null; payment_frequency: string | null; total_premium: number | null; start_on: string | null; notes: string | null; policy_id: string | null; created_at: string; updated_at: string }
-                  Insert: { id?: string; agent_id: string; contact_id: string; vehicle_id?: string | null; status?: string; insurer?: string | null; package?: string | null; payment_frequency?: string | null; total_premium?: number | null; start_on?: string | null; notes?: string | null; policy_id?: string | null; created_at?: string; updated_at?: string }
-                  Update: Partial<Database['public']['Tables']['quotes']['Insert']>
-                  Relationships: [
-                    { foreignKeyName: "quotes_agent_id_fkey"; columns: ["agent_id"]; isOneToOne: false; referencedRelation: "agents"; referencedColumns: ["id"] },
-                    { foreignKeyName: "quotes_agent_id_contact_id_fkey"; columns: ["agent_id", "contact_id"]; isOneToOne: false; referencedRelation: "contacts"; referencedColumns: ["agent_id", "id"] },
-                    { foreignKeyName: "quotes_agent_id_vehicle_id_fkey"; columns: ["agent_id", "vehicle_id"]; isOneToOne: false; referencedRelation: "vehicles"; referencedColumns: ["agent_id", "id"] },
-                    { foreignKeyName: "quotes_agent_id_policy_id_fkey"; columns: ["agent_id", "policy_id"]; isOneToOne: false; referencedRelation: "policies"; referencedColumns: ["agent_id", "id"] }
-                  ]
-                },"policy_people": {
-                  Row: {
-                    "agent_id": string,"policy_id": string,"contact_id": string,"role": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "agent_id": string,"policy_id": string,"contact_id": string,"role": string
-                  }
-                  Update: {
-                    "agent_id"?: string,"policy_id"?: string,"contact_id"?: string,"role"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "policy_people_agent_id_policy_id_fkey"
-      columns: ["agent_id","policy_id"]
-      isOneToOne: false
-      referencedRelation: "policies"
-      referencedColumns: ["agent_id","id"]
-    },{
-      foreignKeyName: "policy_people_agent_id_contact_id_fkey"
-      columns: ["agent_id","contact_id"]
-      isOneToOne: false
-      referencedRelation: "contacts"
-      referencedColumns: ["agent_id","id"]
-    }
-                  ]
-                },"vehicles": {
-                  Row: {
-                    "id": string,"agent_id": string,"contact_id": string | null,"vin": string | null,"plates": string | null,"engine_number": string | null,"brand": string | null,"sub_brand": string | null,"description": string | null,"model_year": number | null,"vehicle_type": string | null,"origin": string,"use": string | null,"circulation_state": string | null,"gnp_catalog_key": string | null,"insured": boolean,"extra": NonNullable<Json>,"source": Json | null,"created_at": string,"updated_at": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "id"?: string,"agent_id": string,"contact_id"?: string | null,"vin"?: string | null,"plates"?: string | null,"engine_number"?: string | null,"brand"?: string | null,"sub_brand"?: string | null,"description"?: string | null,"model_year"?: number | null,"vehicle_type"?: string | null,"origin"?: string,"use"?: string | null,"circulation_state"?: string | null,"gnp_catalog_key"?: string | null,"insured"?: boolean,"extra"?: NonNullable<Json>,"source"?: Json | null,"created_at"?: string,"updated_at"?: string
-                  }
-                  Update: {
-                    "id"?: string,"agent_id"?: string,"contact_id"?: string | null,"vin"?: string | null,"plates"?: string | null,"engine_number"?: string | null,"brand"?: string | null,"sub_brand"?: string | null,"description"?: string | null,"model_year"?: number | null,"vehicle_type"?: string | null,"origin"?: string,"use"?: string | null,"circulation_state"?: string | null,"gnp_catalog_key"?: string | null,"insured"?: boolean,"extra"?: NonNullable<Json>,"source"?: Json | null,"created_at"?: string,"updated_at"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "vehicles_agent_id_fkey"
-      columns: ["agent_id"]
-      isOneToOne: false
-      referencedRelation: "agents"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "vehicles_agent_id_contact_id_fkey"
-      columns: ["agent_id","contact_id"]
-      isOneToOne: false
-      referencedRelation: "contacts"
-      referencedColumns: ["agent_id","id"]
     }
                   ]
                 },"not_family": {
@@ -233,7 +219,117 @@ isOneToOne: false
                     "agent_id"?: string,"contact_id"?: string,"other_id"?: string
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "not_family_agent_id_contact_id_fkey"
+      columns: ["agent_id","contact_id"]
+isOneToOne: false
+      referencedRelation: "contacts"
+      referencedColumns: ["agent_id","id"]
+    },{
+      foreignKeyName: "not_family_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "not_family_agent_id_other_id_fkey"
+      columns: ["agent_id","other_id"]
+isOneToOne: false
+      referencedRelation: "contacts"
+      referencedColumns: ["agent_id","id"]
+    }
+                  ]
+                },"policies": {
+                  Row: {
+                    "agent_id": string,"agent_info": NonNullable<Json>,"beneficiary_clause": string | null,"business_name": string | null,"cancel_date": string | null,"cancel_ot": string | null,"cancelled": boolean,"commission": number | null,"commission_expected_on": string | null,"commission_paid": string | null,"coverages": NonNullable<Json>,"created_at": string,"discounts": (string)[],"end_on": string | null,"extra": NonNullable<Json>,"id": string,"indemnity_type": string | null,"installment_surcharge": number | null,"insurer": string,"issued_on": string | null,"line": string | null,"net_premium": number | null,"new_or_renewal": string | null,"observations": string | null,"package": string | null,"payment_channel": string | null,"payment_date": string | null,"payment_frequency": string | null,"payment_status": string | null,"payments_count": number | null,"policy_fee": number | null,"policy_number": string | null,"previous_policy_number": string | null,"product": string | null,"receipts": NonNullable<Json>,"renewal_policy_number": string | null,"review_notes": (string)[],"source": Json | null,"special_authorization": boolean | null,"start_on": string | null,"tax": number | null,"total_premium": number | null,"updated_at": string,"vehicle_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"agent_info"?: NonNullable<Json>,"beneficiary_clause"?: string | null,"business_name"?: string | null,"cancel_date"?: string | null,"cancel_ot"?: string | null,"cancelled"?: boolean,"commission"?: number | null,"commission_expected_on"?: string | null,"commission_paid"?: string | null,"coverages"?: NonNullable<Json>,"created_at"?: string,"discounts"?: (string)[],"end_on"?: string | null,"extra"?: NonNullable<Json>,"id"?: string,"indemnity_type"?: string | null,"installment_surcharge"?: number | null,"insurer": string,"issued_on"?: string | null,"line"?: string | null,"net_premium"?: number | null,"new_or_renewal"?: string | null,"observations"?: string | null,"package"?: string | null,"payment_channel"?: string | null,"payment_date"?: string | null,"payment_frequency"?: string | null,"payment_status"?: string | null,"payments_count"?: number | null,"policy_fee"?: number | null,"policy_number"?: string | null,"previous_policy_number"?: string | null,"product"?: string | null,"receipts"?: NonNullable<Json>,"renewal_policy_number"?: string | null,"review_notes"?: (string)[],"source"?: Json | null,"special_authorization"?: boolean | null,"start_on"?: string | null,"tax"?: number | null,"total_premium"?: number | null,"updated_at"?: string,"vehicle_id"?: string | null
+                  }
+                  Update: {
+                    "agent_id"?: string,"agent_info"?: NonNullable<Json>,"beneficiary_clause"?: string | null,"business_name"?: string | null,"cancel_date"?: string | null,"cancel_ot"?: string | null,"cancelled"?: boolean,"commission"?: number | null,"commission_expected_on"?: string | null,"commission_paid"?: string | null,"coverages"?: NonNullable<Json>,"created_at"?: string,"discounts"?: (string)[],"end_on"?: string | null,"extra"?: NonNullable<Json>,"id"?: string,"indemnity_type"?: string | null,"installment_surcharge"?: number | null,"insurer"?: string,"issued_on"?: string | null,"line"?: string | null,"net_premium"?: number | null,"new_or_renewal"?: string | null,"observations"?: string | null,"package"?: string | null,"payment_channel"?: string | null,"payment_date"?: string | null,"payment_frequency"?: string | null,"payment_status"?: string | null,"payments_count"?: number | null,"policy_fee"?: number | null,"policy_number"?: string | null,"previous_policy_number"?: string | null,"product"?: string | null,"receipts"?: NonNullable<Json>,"renewal_policy_number"?: string | null,"review_notes"?: (string)[],"source"?: Json | null,"special_authorization"?: boolean | null,"start_on"?: string | null,"tax"?: number | null,"total_premium"?: number | null,"updated_at"?: string,"vehicle_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "policies_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "policies_agent_id_vehicle_id_fkey"
+      columns: ["agent_id","vehicle_id"]
+isOneToOne: false
+      referencedRelation: "vehicles"
+      referencedColumns: ["agent_id","id"]
+    }
+                  ]
+                },"policy_commission_deposits": {
+                  Row: {
+                    "agent_id": string,"amount": number,"deposited_on": string,"id": string,"policy_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"amount": number,"deposited_on": string,"id"?: string,"policy_id": string
+                  }
+                  Update: {
+                    "agent_id"?: string,"amount"?: number,"deposited_on"?: string,"id"?: string,"policy_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "policy_commission_deposits_agent_id_policy_id_fkey"
+      columns: ["agent_id","policy_id"]
+isOneToOne: false
+      referencedRelation: "policies"
+      referencedColumns: ["agent_id","id"]
+    }
+                  ]
+                },"policy_people": {
+                  Row: {
+                    "agent_id": string,"contact_id": string,"policy_id": string,"role": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"contact_id": string,"policy_id": string,"role": string
+                  }
+                  Update: {
+                    "agent_id"?: string,"contact_id"?: string,"policy_id"?: string,"role"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "policy_people_agent_id_contact_id_fkey"
+      columns: ["agent_id","contact_id"]
+isOneToOne: false
+      referencedRelation: "contacts"
+      referencedColumns: ["agent_id","id"]
+    },{
+      foreignKeyName: "policy_people_agent_id_policy_id_fkey"
+      columns: ["agent_id","policy_id"]
+isOneToOne: false
+      referencedRelation: "policies"
+      referencedColumns: ["agent_id","id"]
+    }
+                  ]
+                },"policy_receipts": {
+                  Row: {
+                    "agent_id": string,"amount": number,"due_on": string,"external_folio": string | null,"id": string,"last_seen_batch": string | null,"number": number,"paid_amount": number,"payment_method": string | null,"period_end": string | null,"period_start": string | null,"policy_id": string,"status": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"amount": number,"due_on": string,"external_folio"?: string | null,"id"?: string,"last_seen_batch"?: string | null,"number": number,"paid_amount"?: number,"payment_method"?: string | null,"period_end"?: string | null,"period_start"?: string | null,"policy_id": string,"status"?: string | null
+                  }
+                  Update: {
+                    "agent_id"?: string,"amount"?: number,"due_on"?: string,"external_folio"?: string | null,"id"?: string,"last_seen_batch"?: string | null,"number"?: number,"paid_amount"?: number,"payment_method"?: string | null,"period_end"?: string | null,"period_start"?: string | null,"policy_id"?: string,"status"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "policy_receipts_agent_id_policy_id_fkey"
+      columns: ["agent_id","policy_id"]
+isOneToOne: false
+      referencedRelation: "policies"
+      referencedColumns: ["agent_id","id"]
+    }
                   ]
                 },"portal_admins": {
                   Row: {
@@ -251,6 +347,70 @@ isOneToOne: false
       foreignKeyName: "portal_admins_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: true
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"quotes": {
+                  Row: {
+                    "agent_id": string,"contact_id": string,"created_at": string,"id": string,"insurer": string | null,"notes": string | null,"package": string | null,"payment_frequency": string | null,"policy_id": string | null,"start_on": string | null,"status": string,"total_premium": number | null,"updated_at": string,"vehicle_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"contact_id": string,"created_at"?: string,"id"?: string,"insurer"?: string | null,"notes"?: string | null,"package"?: string | null,"payment_frequency"?: string | null,"policy_id"?: string | null,"start_on"?: string | null,"status"?: string,"total_premium"?: number | null,"updated_at"?: string,"vehicle_id"?: string | null
+                  }
+                  Update: {
+                    "agent_id"?: string,"contact_id"?: string,"created_at"?: string,"id"?: string,"insurer"?: string | null,"notes"?: string | null,"package"?: string | null,"payment_frequency"?: string | null,"policy_id"?: string | null,"start_on"?: string | null,"status"?: string,"total_premium"?: number | null,"updated_at"?: string,"vehicle_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "quotes_agent_id_contact_id_fkey"
+      columns: ["agent_id","contact_id"]
+isOneToOne: false
+      referencedRelation: "contacts"
+      referencedColumns: ["agent_id","id"]
+    },{
+      foreignKeyName: "quotes_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "quotes_agent_id_policy_id_fkey"
+      columns: ["agent_id","policy_id"]
+isOneToOne: false
+      referencedRelation: "policies"
+      referencedColumns: ["agent_id","id"]
+    },{
+      foreignKeyName: "quotes_agent_id_vehicle_id_fkey"
+      columns: ["agent_id","vehicle_id"]
+isOneToOne: false
+      referencedRelation: "vehicles"
+      referencedColumns: ["agent_id","id"]
+    }
+                  ]
+                },"vehicles": {
+                  Row: {
+                    "agent_id": string,"brand": string | null,"circulation_state": string | null,"contact_id": string | null,"created_at": string,"description": string | null,"engine_number": string | null,"extra": NonNullable<Json>,"gnp_catalog_key": string | null,"id": string,"insured": boolean,"model_year": number | null,"origin": string,"plates": string | null,"source": Json | null,"sub_brand": string | null,"updated_at": string,"use": string | null,"vehicle_type": string | null,"vin": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"brand"?: string | null,"circulation_state"?: string | null,"contact_id"?: string | null,"created_at"?: string,"description"?: string | null,"engine_number"?: string | null,"extra"?: NonNullable<Json>,"gnp_catalog_key"?: string | null,"id"?: string,"insured"?: boolean,"model_year"?: number | null,"origin"?: string,"plates"?: string | null,"source"?: Json | null,"sub_brand"?: string | null,"updated_at"?: string,"use"?: string | null,"vehicle_type"?: string | null,"vin"?: string | null
+                  }
+                  Update: {
+                    "agent_id"?: string,"brand"?: string | null,"circulation_state"?: string | null,"contact_id"?: string | null,"created_at"?: string,"description"?: string | null,"engine_number"?: string | null,"extra"?: NonNullable<Json>,"gnp_catalog_key"?: string | null,"id"?: string,"insured"?: boolean,"model_year"?: number | null,"origin"?: string,"plates"?: string | null,"source"?: Json | null,"sub_brand"?: string | null,"updated_at"?: string,"use"?: string | null,"vehicle_type"?: string | null,"vin"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "vehicles_agent_id_contact_id_fkey"
+      columns: ["agent_id","contact_id"]
+isOneToOne: false
+      referencedRelation: "contacts"
+      referencedColumns: ["agent_id","id"]
+    },{
+      foreignKeyName: "vehicles_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
       referencedRelation: "agents"
       referencedColumns: ["id"]
     }
@@ -281,32 +441,76 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            "agent_insurers":
+            "admin_portal_read":
+{ Args: { "p_action": string,"p_conversation": string,"p_offset": number,"p_tenant": string,"p_view": string }; Returns: Json
+                           },
+"agent_insurers":
 { Args: { "p_agent": string }; Returns: string[]
-                           },"admin_portal_read":
-{ Args: { "p_tenant": string; "p_view": string; "p_conversation": string | null; "p_action": string | null; "p_offset": number }; Returns: Json
-                           },"agent_portfolio_matches":
-{ Args: { "p_pattern": string; "p_agent": string }; Returns: string[]
-                           },"edit_portfolio_field":
-{ Args: { "p_agent": string; "p_actor": string; "p_entity": string; "p_id": string; "p_field": string; "p_value": Json; "p_expected": string }; Returns: string | null
-                           },"save_policy_finance":
-{ Args: { "p_agent": string; "p_actor": string; "p_policy": string; "p_kind": string; "p_value": Json }; Returns: undefined
-                           },"latest_open_quotes":
-{ Args: { p_agent: string; p_contacts: string[] }; Returns: { contact_id: string; status: string }[]
-                           },"quote_add":
-{ Args: { p_agent: string; p_actor: string; p_contact: string; p_vehicle: string | null }; Returns: string
-                           },"quote_win":
-{ Args: { p_agent: string; p_actor: string; p_quote: string }; Returns: string
-                           },"portfolio_add":
-{ Args: { "p_agent": string; "p_actor": string; "p_kind": string; "p_fields": Json; "p_contact": string | null; "p_vehicle": string | null }; Returns: string
-                           },"set_group":
-{ Args: { "p_agent": string; "p_actor": string; "p_op": string; "p_contact": string; "p_main": string | null }; Returns: undefined
-                           },"import_portfolio":
-{ Args: { "p_agent": string; "p_payload": Json; "p_dry_run"?: boolean }; Returns: Json
-                           },"rollback_portfolio":
-{ Args: { "p_agent": string; "p_batch": string }; Returns: Json
-                           },"search_norm":
+                           },
+"agent_portfolio_matches":
+{ Args: { "p_agent": string,"p_pattern": string }; Returns: string[]
+                           },
+"apply_carrier_upload":
+{ Args: { "p_actor": string,"p_agent": string,"p_payload": Json }; Returns: Json
+                           },
+"apply_carrier_upload_batch":
+{ Args: { "p_actor": string,"p_agent": string,"p_files": Json }; Returns: Json
+                           },
+"edit_portfolio_field":
+{ Args: { "p_actor": string,"p_agent": string,"p_entity": string,"p_expected": string,"p_field": string,"p_id": string,"p_value": Json }; Returns: string
+                           },
+"import_portfolio":
+{ Args: { "p_agent": string,"p_dry_run"?: boolean,"p_payload": Json }; Returns: Json
+                           },
+"latest_open_quotes":
+{ Args: { "p_agent": string,"p_contacts": (string)[] }; Returns: {
+              "contact_id": string,"status": string
+            }[]
+                           },
+"name_parts":
+{ Args: { "p_name": string }; Returns: Record<string, unknown>
+                           },
+"portfolio_add":
+{ Args: { "p_actor": string,"p_agent": string,"p_contact": string,"p_fields": Json,"p_kind": string,"p_vehicle": string }; Returns: string
+                           },
+"portfolio_create_client":
+{ Args: { "p_actor": string,"p_agent": string,"p_input": Json }; Returns: string
+                           },
+"portfolio_editable":
+{ Args: { "p_entity": string }; Returns: (string)[]
+                           },
+"quote_add":
+{ Args: { "p_actor": string,"p_agent": string,"p_contact": string,"p_vehicle": string }; Returns: string
+                           },
+"quote_win":
+{ Args: { "p_actor": string,"p_agent": string,"p_quote": string }; Returns: string
+                           },
+"refresh_client_stage":
+{ Args: { "p_agent": string,"p_contact": string }; Returns: undefined
+                           },
+"refresh_contact_insurers":
+{ Args: { "p_contact": string }; Returns: undefined
+                           },
+"rollback_carrier_upload":
+{ Args: { "p_actor": string,"p_agent": string,"p_upload_id": string }; Returns: Json
+                           },
+"rollback_portfolio":
+{ Args: { "p_agent": string,"p_batch": string }; Returns: Json
+                           },
+"save_policy_finance":
+{ Args: { "p_actor": string,"p_agent": string,"p_kind": string,"p_policy": string,"p_value": Json }; Returns: undefined
+                           },
+"search_norm":
 { Args: { "t": string }; Returns: string
+                           },
+"set_contact_phone":
+{ Args: { "p_actor": string,"p_agent": string,"p_contact_id": string,"p_phone": string }; Returns: Json
+                           },
+"set_group":
+{ Args: { "p_actor": string,"p_agent": string,"p_contact": string,"p_main": string,"p_op": string }; Returns: undefined
+                           },
+"toggle_client_followup":
+{ Args: { "p_actor": string,"p_agent": string,"p_contact_id": string,"p_done": boolean,"p_item_key": string,"p_note"?: string,"p_policy_id": string,"p_reason": string,"p_snooze_until": string }; Returns: Json
                            }
           }
           Enums: {

@@ -83,8 +83,24 @@ describe('Finanzas', () => {
     expect(report.unconfirmed).toHaveLength(1);
   });
 
-  it('forecasts the remaining commission and excludes registered renewals from the next 30 days', () => {
+  it('forecasts the remaining commission and excludes registered renewals from the next 45 days', () => {
     const due = { ...policy, commission_expected_on: '2026-12-26' };
+    const at45Days = {
+      ...policy,
+      id: 'p45',
+      policy_number: '124',
+      end_on: '2027-01-16',
+      commission: null,
+      commission_expected_on: null,
+    };
+    const at46Days = {
+      ...policy,
+      id: 'p46',
+      policy_number: '125',
+      end_on: '2027-01-17',
+      commission: null,
+      commission_expected_on: null,
+    };
     const renewal = {
       ...policy,
       id: 'r',
@@ -105,6 +121,13 @@ describe('Finanzas', () => {
       commissionPending: 700,
       clientPending: 4800,
     });
+    expect(
+      financeReport(
+        { ...data, policies: [due, at45Days, at46Days] },
+        '2026-12',
+        '2026-12-02',
+      ).renewals.map((p) => p.id),
+    ).toEqual(['p', 'p45']);
     expect(
       financeReport({ ...data, policies: [due, renewal] }, '2026-12', '2026-12-02').renewals,
     ).toEqual([]);

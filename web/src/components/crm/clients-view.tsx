@@ -2,11 +2,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
-import type { AttentionInfo } from '@/lib/crm/attention-reasons';
-import { financeToday } from '@/lib/crm/finance';
+import type { AttentionQueue } from '@/lib/crm/attention-queue';
+import { classifyClient, mexicoToday } from '@/lib/crm/carrier-status';
 import { rowPolicy, stageFromPolicies } from '@/lib/crm/portfolio-types';
 import { listPaths, listHref, type ListQuery } from '@/lib/crm/list-query';
-import { AttentionTable } from './attention-table';
+import { AttentionQueueView } from './attention-v2/attention-queue-view';
+import { summaryRowFromTask } from './attention-v2/helpers';
 import type { FilterCache } from './filter-cache';
 import { createClientCache, createDetailLoader } from './client-cache';
 import { ClientDrawer } from './client-drawer';
@@ -26,8 +27,12 @@ interface Props {
   emptyText: string;
   /** The agent an admin is looking at ("ver como"); absent on the agent's own list. */
   viewAs?: string | undefined;
-  /** On the "Por atender" tab: why each client is there. Opened clients start on WhatsApp. */
-  attention?: Readonly<Record<string, AttentionInfo>> | undefined;
+  /** Momento 2 3-milestone attention queue (urgent, next, done + upload freshness). */
+  attentionQueue: AttentionQueue;
+  /** Opens the Momento 1 upload modal from Momento 2 empty state (absent in read-only admin). */
+  onOpenUpload?: (() => void) | undefined;
+  /** Syncs the live urgent count back to the "Por atender" tab badge. */
+  onUrgentCountChange?: ((count: number) => void) | undefined;
 }
 function urlWithClient(id: string | null): string {
   const url = new URL(window.location.href);
@@ -77,6 +82,7 @@ function useContactDetails(props: Props) {
 }
 function usePanelNavigation(initial: string | null, show: (id: string | null) => void) {
   const [id, setId] = useState(initial);
+  const [preferredTab, setPreferredTab] = useState<Tab | undefined>(undefined);
   const select = useCallback(
     (next: string | null): void => {
       setId(next);
@@ -86,6 +92,7 @@ function usePanelNavigation(initial: string | null, show: (id: string | null) =>
   );
   useEffect(() => {
     function pop(): void {
+      setPreferredTab(undefined);
       select(new URL(window.location.href).searchParams.get('cliente'));
     }
     window.addEventListener('popstate', pop);
@@ -93,16 +100,18 @@ function usePanelNavigation(initial: string | null, show: (id: string | null) =>
       window.removeEventListener('popstate', pop);
     };
   }, [select]);
-  function open(next: string): void {
+  function open(next: string, tab?: Tab): void {
+    setPreferredTab(tab);
     if (next === id) return;
     window.history.pushState(null, '', urlWithClient(next));
     select(next);
   }
   function close(): void {
+    setPreferredTab(undefined);
     window.history.pushState(null, '', urlWithClient(null));
     select(null);
   }
-  return { id, open, close };
+  return { id, preferredTab, open, close };
 }
 function useClientRows(props: Props) {
   const { cache, query } = props;
@@ -165,7 +174,7 @@ export function ClientsView(props: Props): JSX.Element {
   const details = useContactDetails(props);
   const panel = usePanelNavigation(props.initialId, details.show);
   const { sentinel, ...list } = useClientRows(props);
-  const { path } = listPaths(props.viewAs);
+  const { path, cases } = listPaths(props.viewAs);
   function change(patch: Partial<ClientDetail>): void {
     if (panel.id === null) return;
     details.change(panel.id, patch);
@@ -173,27 +182,29 @@ export function ClientsView(props: Props): JSX.Element {
   }
   return (
     <>
-      {list.rows.length === 0 ? (
+      {props.query.attention !== null ? (
+        <AttentionQueueView
+          queue={props.attentionQueue}
+          query={props.query}
+          api={listPaths(props.viewAs).api}
+          readOnly={props.viewAs !== undefined}
+          casePath={cases}
+          onOpenClient={panel.open}
+          onPrefetchClient={details.prefetch}
+          onOpenUpload={props.onOpenUpload}
+          onUrgentCountChange={props.onUrgentCountChange}
+        />
+      ) : list.rows.length === 0 ? (
         <p className="px-5 py-16 text-center text-[14px] text-neutral-400">{props.emptyText}</p>
       ) : (
         <div className="overflow-x-auto">
-          {props.attention === undefined ? (
-            <ClientsTable
-              clients={list.rows}
-              hrefFor={(id) => listHref(props.query, { path, cliente: id })}
-              openId={panel.id}
-              onOpen={panel.open}
-              onPrefetch={details.prefetch}
-            />
-          ) : (
-            <AttentionTable
-              clients={list.rows}
-              info={props.attention}
-              hrefFor={(id) => listHref(props.query, { path, cliente: id })}
-              openId={panel.id}
-              onOpen={panel.open}
-            />
-          )}
+          <ClientsTable
+            clients={list.rows}
+            hrefFor={(id) => listHref(props.query, { path, cliente: id })}
+            openId={panel.id}
+            onOpen={panel.open}
+            onPrefetch={details.prefetch}
+          />
           <div ref={sentinel} aria-hidden className="h-px" />
           <PaginationStatus list={list} />
         </div>
@@ -202,10 +213,18 @@ export function ClientsView(props: Props): JSX.Element {
     </>
   );
 }
-/** The panel tab a client opens on: the URL's for the first one, WhatsApp on "Por atender". */
-function openingTab(props: Props, id: string | null): Tab {
+/** The panel tab a client opens on: explicit click choice, URL's for the first one, or Perfil. */
+function openingTab(props: Props, id: string | null, preferred: Tab | undefined): Tab {
+  if (preferred !== undefined) return preferred;
   if (props.initialId !== null && props.initialId === id) return props.initialTab;
-  return props.attention === undefined ? 'datos' : 'whatsapp';
+  return 'datos';
+}
+function summaryFromQueue(queue: AttentionQueue, contactId: string): ClientRow | undefined {
+  for (const bucket of [queue.urgent, queue.next, queue.done]) {
+    const match = bucket.find((item) => item.contactId === contactId);
+    if (match !== undefined) return summaryRowFromTask(match) ?? undefined;
+  }
+  return undefined;
 }
 function SelectedClient({
   props,
@@ -221,8 +240,11 @@ function SelectedClient({
   onChange: (patch: Partial<ClientDetail>) => void;
 }): JSX.Element | null {
   const summary =
-    list.rows.find((row) => row.id === panel.id) ??
-    (details.detail?.id === panel.id ? toRow(details.detail) : undefined);
+    panel.id === null
+      ? undefined
+      : (list.rows.find((row) => row.id === panel.id) ??
+        (details.detail?.id === panel.id ? toRow(details.detail) : undefined) ??
+        summaryFromQueue(props.attentionQueue, panel.id));
   return (
     <>
       {panel.id === null || summary === undefined ? null : (
@@ -232,7 +254,7 @@ function SelectedClient({
           revision={details.revision}
           detail={details.detail?.id === panel.id ? details.detail : undefined}
           error={details.error}
-          initialTab={openingTab(props, panel.id)}
+          initialTab={openingTab(props, panel.id, panel.preferredTab)}
           viewAs={props.viewAs}
           onClose={panel.close}
           onChange={onChange}
@@ -268,26 +290,40 @@ function PaginationStatus({
     </>
   );
 }
-function toRow(detail: ClientDetail): ClientRow {
-  const quotes = detail.portfolio?.quotes ?? [];
-  const openStatus = quotes
-    .map(({ status }) => status)
-    .find((status) => status === 'cotizando' || status === 'cotizada');
-  const policies =
+function detailPhone(detail: ClientDetail): string | null {
+  return detail.portfolio !== null ? detail.portfolio.person.phone : (detail.phone ?? null);
+}
+
+function ownPolicies(detail: ClientDetail) {
+  return (
     detail.portfolio?.policies.filter((policy) =>
       policy.people.some(
         ({ contact_id, role }) => contact_id === detail.id && role === 'contratante',
       ),
-    ) ?? [];
-  const today = financeToday();
+    ) ?? []
+  );
+}
+
+export function toRow(detail: ClientDetail): ClientRow {
+  const quotes = detail.portfolio?.quotes ?? [];
+  const openStatus = quotes
+    .map(({ status }) => status)
+    .find((status) => status === 'cotizando' || status === 'cotizada');
+  const policies = ownPolicies(detail);
+  const today = mexicoToday();
+  const classification = classifyClient({ policies, today });
   return {
     id: detail.id,
     name: detail.name,
     insurers: detail.portfolio?.person.insurers ?? [],
     wa_id: detail.wa_id,
+    phone: detailPhone(detail),
     client_type:
       detail.portfolio === null ? detail.client_type : stageFromPolicies(policies, today),
     quoteStatus: openStatus ?? null,
     policy: rowPolicy(policies, today),
+    portfolioState: classification.state,
+    urgencyDays: classification.urgencyDays,
+    urgencyReason: classification.urgencyReason,
   };
 }

@@ -81,6 +81,20 @@ describe('listPaths', () => {
   });
 });
 
+describe('estado filter', () => {
+  it('parses valid portfolio states, drops invalid values, and round-trips through listHref', () => {
+    expect(parseListQuery({ estado: 'por_renovar' }).estado).toBe('por_renovar');
+    expect(parseListQuery({ estado: 'cancelada' }).estado).toBe('cancelada');
+    expect(parseListQuery({ estado: 'bien' }).estado).toBe('bien');
+    expect(parseListQuery({ estado: 'sin_datos' }).estado).toBe('sin_datos');
+    expect(parseListQuery({ estado: 'antiguo_cliente' }).estado).toBeUndefined();
+    const href = listHref({ ...parseListQuery({}), estado: 'por_renovar' });
+    expect(href).toBe('/clientes?estado=por_renovar');
+    const params = Object.fromEntries(new URLSearchParams(href.split('?')[1]));
+    expect(parseListQuery(params).estado).toBe('por_renovar');
+  });
+});
+
 describe('parseTab', () => {
   it('keeps a known tab and falls back to the summary', () => {
     expect(parseTab('cotizacion')).toBe('cotizacion');

@@ -6,17 +6,18 @@ import { createClient } from '@/lib/supabase/server';
 import { engineSidebarStatus } from '@/components/shell/engine-status';
 import { enginePortalSession } from '@/lib/engine-portal/server';
 import { readAssistantSettings } from '@/lib/engine-portal/controls';
+import { ONBOARDING_COMPLETE_STEP } from '@/lib/onboarding/profile';
 import { logger } from '@/platform/logger';
 
 // Shell for signed in agents who finished onboarding: menu on the left, the page in a white panel.
 export default async function AppLayout({ children }: LayoutProps<'/'>): Promise<JSX.Element> {
   const agent = await requireAgent();
-  if (agent.onboarding_step < 3) redirect('/bienvenida');
+  if (agent.onboarding_step < ONBOARDING_COMPLETE_STEP) redirect('/bienvenida');
 
   const supabase = await createClient();
   const { data: connection, error } = await supabase
     .from('whatsapp_connections')
-    .select('provider, status, status_reason, display_phone')
+    .select('provider, status, display_phone')
     .eq('agent_id', agent.id)
     .maybeSingle();
   // The banner is a hint; never block the page on it.

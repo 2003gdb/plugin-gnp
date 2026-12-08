@@ -5,6 +5,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
 import { logger } from '@/platform/logger';
+import { mexicoToday } from './carrier-status';
 import {
   currentInsurer,
   type GroupView,
@@ -63,7 +64,7 @@ async function readFamilyPolicies(
           'family policies',
         );
   const byId = new Map(policies.map((p) => [p.id, p]));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = mexicoToday();
   return new Map(
     ids.map((id) => [
       id,
