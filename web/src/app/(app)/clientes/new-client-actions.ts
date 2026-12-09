@@ -100,7 +100,8 @@ export async function findExistingClientsAction(
   query: ExistingQuery,
   agentId?: string,
 ): Promise<ExistingClient[]> {
-  const who = await actorFor(agentId);
+  // Matching is a preflight for the intake flow and uses the same access as saving it.
+  const who = await actorFor(agentId, 'write');
   if (who === null) return [];
   const shape = existingQuerySchema.safeParse(query);
   if (!shape.success) return [];
@@ -126,7 +127,7 @@ export async function createClientAction(
   draft: unknown,
   agentId?: string,
 ): Promise<CreateClientResult> {
-  const who = await actorFor(agentId);
+  const who = await actorFor(agentId, 'write');
   if (who === null) return { ok: false, error: 'No tienes permiso para agregar clientes.' };
   const shape = newClientDraftSchema.safeParse(draft);
   if (!shape.success) return { ok: false, error: 'Datos no válidos.' };

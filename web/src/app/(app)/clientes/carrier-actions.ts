@@ -38,7 +38,7 @@ export async function rollbackCarrierUploadsAction(
   uploadIds: string[],
   agentId?: string,
 ): Promise<RollbackUploadsResult> {
-  const who = await actorFor(agentId);
+  const who = await actorFor(agentId, 'write');
   if (who === null) {
     return { ok: false, code: 'denied', error: 'No tienes permiso para deshacer esta carga.' };
   }
@@ -152,7 +152,7 @@ function parseFollowupRpcResult(agentId: string, data: unknown): ToggleFollowupR
 export async function toggleFollowupAction(
   input: ToggleFollowupInput,
 ): Promise<ToggleFollowupResult> {
-  const who = await actorFor(input.agentId);
+  const who = await actorFor(input.agentId, 'write');
   if (who === null) {
     return {
       ok: false,
@@ -228,7 +228,7 @@ export async function quickSavePhoneAction(input: {
   readonly defaultCountryCode?: string | undefined;
   readonly agentId?: string | undefined;
 }): Promise<QuickSavePhoneResult> {
-  const who = await actorFor(input.agentId);
+  const who = await actorFor(input.agentId, 'write');
   if (who === null) return { ok: false, code: 'error' };
 
   const shape = quickSavePhoneSchema.safeParse(input);
