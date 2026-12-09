@@ -39,8 +39,7 @@ function DropzoneCopy({ busy }: { readonly busy: boolean }): JSX.Element {
         {busy ? 'Procesando archivos…' : 'Arrastra tus reportes aquí o elige archivos'}
       </p>
       <p className="mt-1 max-w-sm text-xs text-neutral-500">
-        Acepta varios .csv y .xlsx a la vez — por ejemplo Pendientes, Pagadas, Canceladas y
-        Renovaciones de GNP, o de otra aseguradora.
+        Puedes subir juntos los CSV de cobranza y el XLSX de renovaciones de GNP.
       </p>
     </>
   );

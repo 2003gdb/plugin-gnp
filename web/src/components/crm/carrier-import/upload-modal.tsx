@@ -1,7 +1,6 @@
 'use client';
 
-// Momento 1: multi-file drag-and-drop upload modal. Immediately posts selected CSV/XLSX reports
-// to /api/clientes/importar (0 extra confirmation clicks on the happy path).
+// Preview CSV/XLSX reports before storing observations for review.
 import { useEffect, useRef, useState, type JSX, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import { rollbackCarrierUploadsAction } from '@/app/(app)/clientes/carrier-actions';
@@ -16,7 +15,7 @@ import {
   type UploadSummary,
 } from './types';
 import { UploadDropzone } from './upload-dropzone';
-import { AppliedView, BlockedView, NeedsConfirmationView } from './upload-result-views';
+import { StagedView, BlockedView, NeedsConfirmationView } from './upload-result-views';
 
 type ModalState =
   | { readonly phase: 'idle'; readonly error: string | null }
@@ -29,13 +28,17 @@ type ModalState =
     }
   | { readonly phase: 'blocked'; readonly files: readonly FileInspection[] }
   | {
-      readonly phase: 'applied';
+      readonly phase: 'staged';
       readonly uploadIds: readonly string[];
       readonly summary: UploadSummary;
       readonly rollingBack: boolean;
       readonly rolledBack: boolean;
       readonly rollbackError: string | null;
     };
+
+function uploadFailed(error: string): ModalState {
+  return { phase: 'idle', error };
+}
 
 function useUploadDialog(): RefObject<HTMLDialogElement | null> {
   const ref = useRef<HTMLDialogElement>(null);
@@ -52,9 +55,9 @@ function useUploadDialog(): RefObject<HTMLDialogElement | null> {
 
 function toModalState(data: UploadApiResponse, files: readonly File[]): ModalState {
   switch (data.stage) {
-    case 'applied':
+    case 'staged':
       return {
-        phase: 'applied',
+        phase: 'staged',
         uploadIds: data.uploadIds,
         summary: data.summary,
         rollingBack: false,
@@ -71,7 +74,7 @@ function toModalState(data: UploadApiResponse, files: readonly File[]): ModalSta
     case 'blocked':
       return { phase: 'blocked', files: data.files };
     case 'error':
-      return { phase: 'idle', error: data.error };
+      return uploadFailed(data.error);
   }
 }
 
@@ -79,6 +82,7 @@ async function postUpload(
   files: readonly File[],
   options?: {
     readonly confirmGuardrails?: boolean;
+    readonly confirmStage?: boolean;
     readonly confirmedMappings?: Record<
       string,
       { reportKind?: string; mapping: Record<string, string> }
@@ -88,6 +92,7 @@ async function postUpload(
   const formData = new FormData();
   for (const file of files) formData.append('files', file);
   if (options?.confirmGuardrails === true) formData.set('confirmGuardrails', 'true');
+  if (options?.confirmStage === true) formData.set('confirmStage', 'true');
   if (options?.confirmedMappings !== undefined) {
     formData.set('confirmedMappings', JSON.stringify(options.confirmedMappings));
   }
@@ -95,7 +100,7 @@ async function postUpload(
   const json: unknown = await response.json().catch(() => ({}));
   const parsed = uploadResponseSchema.safeParse(json);
   if (!response.ok || !parsed.success) {
-    return { phase: 'idle', error: parseUploadError(json) };
+    return uploadFailed(parseUploadError(json));
   }
   return toModalState(parsed.data, files);
 }
@@ -105,17 +110,14 @@ function useUploadFlow(onDoneRefresh: () => void, onClose: () => void) {
   const busy =
     state.phase === 'uploading' ||
     (state.phase === 'needs_confirmation' && state.submitting) ||
-    (state.phase === 'applied' && state.rollingBack);
+    (state.phase === 'staged' && state.rollingBack);
 
   async function upload(files: File[]): Promise<void> {
     setState({ phase: 'uploading' });
     try {
       setState(await postUpload(files));
     } catch {
-      setState({
-        phase: 'idle',
-        error: 'No pudimos conectar. Revisa tu conexión e intenta de nuevo.',
-      });
+      setState(uploadFailed('No pudimos conectar. Revisa tu conexión e intenta de nuevo.'));
     }
   }
 
@@ -125,16 +127,17 @@ function useUploadFlow(onDoneRefresh: () => void, onClose: () => void) {
     try {
       const next = await postUpload(state.pendingFiles, {
         confirmGuardrails: true,
+        confirmStage: true,
         confirmedMappings: buildConfirmedMappingsPayload(state.files),
       });
       setState(next);
     } catch {
-      setState({ phase: 'idle', error: 'No pudimos guardar los archivos. Intenta de nuevo.' });
+      setState(uploadFailed('No pudimos guardar los archivos. Intenta de nuevo.'));
     }
   }
 
   async function rollback(): Promise<void> {
-    if (state.phase !== 'applied' || state.uploadIds.length === 0) return;
+    if (state.phase !== 'staged' || state.uploadIds.length === 0) return;
     setState({ ...state, rollingBack: true, rollbackError: null });
     try {
       const result = await rollbackCarrierUploadsAction([...state.uploadIds]);
@@ -147,13 +150,13 @@ function useUploadFlow(onDoneRefresh: () => void, onClose: () => void) {
       setState({
         ...state,
         rollingBack: false,
-        rollbackError: 'No se pudo deshacer la carga. Intenta de nuevo.',
+        rollbackError: 'No se pudieron retirar los reportes.',
       });
     }
   }
 
   function finish(): void {
-    if (state.phase === 'applied') onDoneRefresh();
+    if (state.phase === 'staged') onDoneRefresh();
     onClose();
   }
 
@@ -244,7 +247,7 @@ function ModalBody({ flow }: { readonly flow: ReturnType<typeof useUploadFlow> }
     return <BlockedView files={state.files} onRetry={flow.reset} onClose={flow.finish} />;
   }
   return (
-    <AppliedView
+    <StagedView
       summary={state.summary}
       canRollback={state.uploadIds.length > 0}
       rollingBack={state.rollingBack}

@@ -39,8 +39,10 @@ async function allRows<T>(
   for (let offset = 0; ; offset += BATCH_SIZE) {
     const { data, error } = await page(offset, offset + BATCH_SIZE - 1);
     if (error !== null || data === null) {
-      logger.error('attention_queue_read_failed', { what });
-      throw new Error('No se pudo cargar la cola de atención.');
+      if (what !== 'carrier_uploads' || !isMissingRelation(error)) {
+        logger.error('attention_queue_read_failed', { what });
+      }
+      throw new Error('No se pudo cargar la cola de atención.', { cause: error });
     }
     rows.push(...data);
     if (data.length < BATCH_SIZE) return rows;
@@ -88,7 +90,19 @@ interface ActiveUploadsResult {
   readonly rows: readonly QueueUploadRow[];
 }
 
-async function fetchActiveUploads(db: AdminDb, agentId: string): Promise<ActiveUploadsResult> {
+function isMissingRelation(cause: unknown): boolean {
+  return (
+    typeof cause === 'object' &&
+    cause !== null &&
+    'code' in cause &&
+    (cause.code === 'PGRST205' || cause.code === '42P01')
+  );
+}
+
+async function fetchActiveUploads(
+  db: AdminDb,
+  agentId: string,
+): Promise<ActiveUploadsResult | null> {
   const raw = await allRows(
     (from, to) =>
       db
@@ -99,7 +113,12 @@ async function fetchActiveUploads(db: AdminDb, agentId: string): Promise<ActiveU
         .order('uploaded_at', { ascending: false })
         .range(from, to),
     'carrier_uploads',
-  );
+  ).catch((error: unknown) => {
+    if (error instanceof Error && isMissingRelation(error.cause)) return null;
+    throw error;
+  });
+  // The earlier portal history has no carrier tracking. Staged pilot evidence uses separate tables.
+  if (raw === null) return null;
   const ids = new Set<string>();
   const rows: QueueUploadRow[] = [];
   for (const row of raw) {
@@ -208,7 +227,7 @@ async function fetchActiveRenewals(
 export async function loadCarrierPolicySnapshot(agentId: string): Promise<CarrierPolicySnapshot> {
   const db = createAdminClient();
   const uploads = await fetchActiveUploads(db, agentId);
-  if (uploads.ids.size === 0) return EMPTY_CARRIER_SNAPSHOT;
+  if (uploads === null || uploads.ids.size === 0) return EMPTY_CARRIER_SNAPSHOT;
   const [receipts, renewals] = await Promise.all([
     fetchActiveReceipts(db, agentId, uploads.ids),
     fetchActiveRenewals(db, agentId, uploads.ids),
@@ -216,17 +235,13 @@ export async function loadCarrierPolicySnapshot(agentId: string): Promise<Carrie
   return buildCarrierPolicySnapshot(receipts, renewals);
 }
 
-async function fetchPortfolioTables(
+async function loadQueuePolicies(
   db: AdminDb,
   agentId: string,
-): Promise<{
-  readonly policies: QueuePolicyRow[];
-  readonly policyPeople: QueuePolicyPersonRow[];
-  readonly contacts: QueueContactRow[];
-  readonly followups: QueueFollowupRow[];
-}> {
-  const [policies, policyPeople, contacts, followups] = await Promise.all([
-    allRows<QueuePolicyRow>(
+  hasCarrierTracking: boolean,
+): Promise<QueuePolicyRow[]> {
+  if (hasCarrierTracking) {
+    return allRows(
       (from, to) =>
         db
           .from('policies')
@@ -237,7 +252,35 @@ async function fetchPortfolioTables(
           .order('id')
           .range(from, to),
       'policies',
-    ),
+    );
+  }
+  const policies = await allRows(
+    (from, to) =>
+      db
+        .from('policies')
+        .select(
+          'id, insurer, policy_number, previous_policy_number, renewal_policy_number, end_on, cancelled, cancel_date, payment_frequency, total_premium',
+        )
+        .eq('agent_id', agentId)
+        .order('id')
+        .range(from, to),
+    'policies',
+  );
+  return policies.map((policy) => ({ ...policy, line: null }));
+}
+
+async function fetchPortfolioTables(
+  db: AdminDb,
+  agentId: string,
+  hasCarrierTracking: boolean,
+): Promise<{
+  readonly policies: QueuePolicyRow[];
+  readonly policyPeople: QueuePolicyPersonRow[];
+  readonly contacts: QueueContactRow[];
+  readonly followups: QueueFollowupRow[];
+}> {
+  const [policies, policyPeople, contacts, followups] = await Promise.all([
+    loadQueuePolicies(db, agentId, hasCarrierTracking),
     allRows<QueuePolicyPersonRow>(
       (from, to) =>
         db
@@ -258,16 +301,20 @@ async function fetchPortfolioTables(
           .range(from, to),
       'contacts',
     ),
-    allRows<QueueFollowupRow>(
-      (from, to) =>
-        db
-          .from('client_followups')
-          .select('item_key, contact_id, policy_id, reason, contacted_at, snooze_until, undone_at')
-          .eq('agent_id', agentId)
-          .order('id')
-          .range(from, to),
-      'client_followups',
-    ),
+    hasCarrierTracking
+      ? allRows<QueueFollowupRow>(
+          (from, to) =>
+            db
+              .from('client_followups')
+              .select(
+                'item_key, contact_id, policy_id, reason, contacted_at, snooze_until, undone_at',
+              )
+              .eq('agent_id', agentId)
+              .order('id')
+              .range(from, to),
+          'client_followups',
+        )
+      : Promise.resolve([]),
   ]);
   return { policies, policyPeople, contacts, followups };
 }
@@ -312,15 +359,16 @@ export async function loadAttentionQueue(
 ): Promise<AttentionQueue> {
   const db = createAdminClient();
   const uploads = await fetchActiveUploads(db, agentId);
+  const ids = uploads?.ids ?? new Set<string>();
   const [receipts, renewals, portfolio] = await Promise.all([
-    fetchActiveReceipts(db, agentId, uploads.ids),
-    fetchActiveRenewals(db, agentId, uploads.ids),
-    fetchPortfolioTables(db, agentId),
+    fetchActiveReceipts(db, agentId, ids),
+    fetchActiveRenewals(db, agentId, ids),
+    fetchPortfolioTables(db, agentId, uploads !== null),
   ]);
 
   return buildAttentionQueue({
     today: options?.today,
-    uploads: uploads.rows,
+    uploads: uploads?.rows ?? [],
     receipts,
     renewals,
     ...portfolio,

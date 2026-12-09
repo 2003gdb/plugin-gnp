@@ -7,6 +7,19 @@ export type WhatsappCrmConnection = Pick<
   'provider' | 'status' | 'display_phone'
 > | null;
 
+export type StoredWhatsappConnection = Pick<
+  WhatsappConnection,
+  'provider' | 'status' | 'display_phone' | 'phone_number_id'
+> | null;
+
+/** A dropped number keeps its CRM conversation history. A default pending row has no number. */
+export function hasConfiguredWhatsapp(connection: StoredWhatsappConnection): boolean {
+  return (
+    connection !== null &&
+    (connection.status === 'connected' || Boolean(connection.phone_number_id?.trim()))
+  );
+}
+
 export type WhatsappCrmStatus =
   | {
       readonly kind: 'connected';

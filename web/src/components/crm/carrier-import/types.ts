@@ -38,20 +38,21 @@ const fileInspectionSchema = z.object({
 
 const uploadSummarySchema = z.object({
   totalFiles: z.number(),
-  newPolicies: z.number(),
-  updatedPolicies: z.number(),
-  newContacts: z.number(),
+  matchedPolicies: z.number(),
+  ambiguousPolicies: z.number(),
+  unmatchedPolicies: z.number(),
   paidReceipts: z.number(),
   pendingReceipts: z.number(),
   rejectedReceipts: z.number(),
   cancelledReceipts: z.number(),
   renewals: z.number(),
   alreadyImported: z.number(),
+  previouslyWithdrawn: z.number(),
 });
 
 export const uploadResponseSchema = z.discriminatedUnion('stage', [
   z.object({
-    stage: z.literal('applied'),
+    stage: z.literal('staged'),
     uploadIds: z.array(z.string()),
     summary: uploadSummarySchema,
   }),

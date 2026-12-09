@@ -22,7 +22,20 @@ vi.mock('@/lib/engine-portal/server', () => ({
 }));
 vi.mock('@/lib/supabase/admin', () => ({
   createAdminClient: () => ({
-    from: () => ({ select: access.select, upsert: access.upsert }),
+    from: (table: string) =>
+      table === 'whatsapp_connections'
+        ? {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: () =>
+                  Promise.resolve({
+                    data: { provider: 'kapso', status: 'connected' },
+                    error: null,
+                  }),
+              }),
+            }),
+          }
+        : { select: access.select, upsert: access.upsert },
   }),
 }));
 

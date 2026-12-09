@@ -43,21 +43,22 @@ describe('Momento 1 upload modal response schemas and mapping payload', () => {
     expect(fieldLabel('unknownField')).toBe('unknownField');
   });
 
-  it('validates applied stage responses strictly via Zod', () => {
+  it('validates staged observation counts for the review summary', () => {
     const parsed = uploadResponseSchema.safeParse({
-      stage: 'applied',
+      stage: 'staged',
       uploadIds: ['0193b2c4-0000-7000-8000-000000000010'],
       summary: {
         totalFiles: 2,
-        newPolicies: 4,
-        updatedPolicies: 3,
-        newContacts: 2,
+        matchedPolicies: 4,
+        ambiguousPolicies: 3,
+        unmatchedPolicies: 2,
         paidReceipts: 10,
         pendingReceipts: 5,
         rejectedReceipts: 1,
         cancelledReceipts: 0,
         renewals: 3,
         alreadyImported: 0,
+        previouslyWithdrawn: 0,
       },
     });
     expect(parsed.success).toBe(true);
