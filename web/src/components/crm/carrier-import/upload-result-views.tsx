@@ -1,6 +1,6 @@
 'use client';
 
-// Stage-specific views for the Momento 1 upload modal: applied summary, confirmation guardrails, and blocked guidance.
+// Review summary, preview and blocked guidance for carrier reports.
 import type { JSX } from 'react';
 import { fieldLabel, REPORT_KIND_LABELS, type FileInspection, type UploadSummary } from './types';
 
@@ -8,11 +8,14 @@ function summaryMetrics(
   summary: UploadSummary,
 ): readonly { readonly label: string; readonly value: number }[] {
   const candidates = [
-    { label: 'Pagos', value: summary.paidReceipts },
-    { label: 'Rechazos', value: summary.rejectedReceipts },
-    { label: 'Cancelaciones', value: summary.cancelledReceipts },
-    { label: 'Renovaciones', value: summary.renewals },
-    { label: 'Pólizas nuevas', value: summary.newPolicies },
+    { label: 'Pagos reportados', value: summary.paidReceipts },
+    { label: 'Recibos pendientes', value: summary.pendingReceipts },
+    { label: 'Rechazos de cargo', value: summary.rejectedReceipts },
+    { label: 'Recibos cancelados', value: summary.cancelledReceipts },
+    { label: 'Posibles renovaciones', value: summary.renewals },
+    { label: 'Coincidencias únicas', value: summary.matchedPolicies },
+    { label: 'Coincidencias ambiguas', value: summary.ambiguousPolicies },
+    { label: 'Pólizas sin coincidencia', value: summary.unmatchedPolicies },
   ];
   return candidates.filter((entry) => entry.value > 0);
 }
@@ -23,7 +26,7 @@ function alreadyImportedText(count: number): string {
     : `${String(count)} archivos ya estaban importados.`;
 }
 
-function AppliedMetrics({ summary }: { readonly summary: UploadSummary }): JSX.Element {
+function StagedMetrics({ summary }: { readonly summary: UploadSummary }): JSX.Element {
   const metrics = summaryMetrics(summary);
   return (
     <div className="space-y-3">
@@ -31,7 +34,7 @@ function AppliedMetrics({ summary }: { readonly summary: UploadSummary }): JSX.E
         <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-50 text-xs text-emerald-600">
           ✓
         </span>
-        Datos actualizados
+        Reportes guardados para revisión
       </div>
       {metrics.length > 0 ? (
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -62,7 +65,7 @@ function AppliedMetrics({ summary }: { readonly summary: UploadSummary }): JSX.E
   );
 }
 
-export function AppliedView(props: {
+export function StagedView(props: {
   readonly summary: UploadSummary;
   readonly canRollback: boolean;
   readonly rollingBack: boolean;
@@ -71,23 +74,26 @@ export function AppliedView(props: {
   readonly onRollback: () => void;
   readonly onDone: () => void;
 }): JSX.Element {
-  const allAlreadyImported =
-    props.summary.totalFiles > 0 && props.summary.alreadyImported >= props.summary.totalFiles;
-  const showRollback = props.canRollback && !props.rolledBack && !allAlreadyImported;
+  const showRollback = props.canRollback && !props.rolledBack;
 
   return (
     <div className="space-y-4">
       {props.rolledBack ? (
         <div className="rounded-xl border border-neutral-200/80 bg-neutral-50 px-4 py-3 text-[13px] text-neutral-700">
-          Subida deshecha. Los datos volvieron a su estado anterior.
+          Se retiraron los reportes de la revisión.
         </div>
-      ) : allAlreadyImported ? (
+      ) : !props.canRollback ? (
         <div className="rounded-xl border border-neutral-200/80 bg-neutral-50 px-4 py-3 text-[13px] text-neutral-700">
-          Estos archivos ya estaban importados sin cambios nuevos.
+          Estos archivos ya se habían procesado.
         </div>
       ) : (
-        <AppliedMetrics summary={props.summary} />
+        <StagedMetrics summary={props.summary} />
       )}
+      {props.summary.previouslyWithdrawn > 0 ? (
+        <p className="text-xs text-neutral-600">
+          Archivos retirados anteriormente: {props.summary.previouslyWithdrawn}.
+        </p>
+      ) : null}
       {props.rollbackError !== null ? (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">
           {props.rollbackError}
@@ -101,7 +107,7 @@ export function AppliedView(props: {
             onClick={props.onRollback}
             className="press rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-[13px] font-medium text-neutral-700 transition-[background-color,border-color,transform] duration-150 hover:bg-neutral-50 disabled:opacity-50"
           >
-            {props.rollingBack ? 'Deshaciendo…' : 'Deshacer subida'}
+            {props.rollingBack ? 'Retirando…' : 'Retirar reportes'}
           </button>
         ) : null}
         <button
@@ -148,6 +154,9 @@ export function NeedsConfirmationView(props: {
 }): JSX.Element {
   return (
     <div className="space-y-4">
+      <p className="text-sm text-neutral-700">
+        Revisa los reportes antes de guardarlos como observaciones de la aseguradora.
+      </p>
       <div className="space-y-2.5">
         {props.files.map((file) => (
           <div
@@ -162,6 +171,9 @@ export function NeedsConfirmationView(props: {
                 </span>
               ) : null}
             </div>
+            <p className="mt-1 text-xs text-neutral-600">
+              Filas leídas: {file.stats.parsedRows} de {file.stats.totalDataRows}
+            </p>
             {file.guidance.length > 0 ? (
               <ul className="mt-1.5 space-y-1 text-xs text-neutral-700">
                 {file.guidance.map((line) => (
@@ -188,7 +200,7 @@ export function NeedsConfirmationView(props: {
           onClick={props.onConfirm}
           className="press rounded-md bg-neutral-900 px-3.5 py-1.5 text-[13px] font-medium text-white transition-[background-color,transform] duration-150 hover:bg-neutral-800 disabled:opacity-50"
         >
-          {props.busy ? 'Subiendo…' : 'Confirmar y subir'}
+          {props.busy ? 'Guardando…' : 'Guardar para revisión'}
         </button>
       </div>
     </div>

@@ -14,10 +14,9 @@ import { logger } from '@/platform/logger';
 const uploadIdsSchema = z.array(uuidSchema).min(1).max(20);
 
 const rollbackRpcSchema = z.object({
-  rolled_back: z.boolean(),
-  upload_id: z.string(),
-  deleted_policies: z.number().int().nonnegative(),
-  deleted_contacts: z.number().int().nonnegative(),
+  rolled_back_count: z.number().int().nonnegative(),
+  deleted_policies: z.literal(0),
+  deleted_contacts: z.literal(0),
 });
 
 export type RollbackUploadsResult =
@@ -33,56 +32,43 @@ export type RollbackUploadsResult =
       readonly error: string;
     };
 
-/** Rolls back one or more carrier uploads for the authenticated agent (or admin "ver como"). */
+/** Withdraws staged reports from review in a single agent-scoped operation. */
 export async function rollbackCarrierUploadsAction(
   uploadIds: string[],
   agentId?: string,
 ): Promise<RollbackUploadsResult> {
   const who = await actorFor(agentId, 'write');
-  if (who === null) {
-    return { ok: false, code: 'denied', error: 'No tienes permiso para deshacer esta carga.' };
+  if (who === null || who.agent !== who.actor) {
+    return { ok: false, code: 'denied', error: 'No tienes permiso para retirar esta carga.' };
   }
   const parsedIds = uploadIdsSchema.safeParse(uploadIds);
   if (!parsedIds.success) {
     return { ok: false, code: 'invalid', error: 'Carga no válida.' };
   }
 
-  const db = createAdminClient();
-  let rolledBackCount = 0;
-  let deletedPolicies = 0;
-  let deletedContacts = 0;
-
-  for (const uploadId of [...parsedIds.data].reverse()) {
-    const { data, error } = await db.rpc('rollback_carrier_upload', {
-      p_agent: who.agent,
-      p_actor: who.actor,
-      p_upload_id: uploadId,
-    });
-    if (error !== null) {
-      logger.error('carrier_upload_rollback_failed', { agent: who.agent, code: error.code });
-      return {
-        ok: false,
-        code: 'error',
-        error: 'No se pudo deshacer la carga. Intenta de nuevo.',
-      };
-    }
-    const result = rollbackRpcSchema.safeParse(data);
-    if (result.success && result.data.rolled_back) {
-      rolledBackCount += 1;
-      deletedPolicies += result.data.deleted_policies;
-      deletedContacts += result.data.deleted_contacts;
-    }
+  const { data, error } = await createAdminClient().rpc('withdraw_gnp_carrier_upload_batch', {
+    p_agent: who.agent,
+    p_actor: who.actor,
+    p_upload_ids: parsedIds.data,
+  });
+  const result = rollbackRpcSchema.safeParse(data);
+  if (error !== null || !result.success) {
+    logger.error('carrier_upload_withdraw_failed', { agent: who.agent, code: error?.code });
+    return {
+      ok: false,
+      code: 'error',
+      error: 'No se pudieron retirar los reportes. Intenta de nuevo.',
+    };
   }
 
-  logger.info('carrier_uploads_rolled_back', {
+  const rolledBackCount = result.data.rolled_back_count;
+  logger.info('carrier_uploads_withdrawn', {
     agent: who.agent,
     actor: who.actor,
     rolledBackCount,
-    deletedPolicies,
-    deletedContacts,
   });
 
-  return { ok: true, rolledBackCount, deletedPolicies, deletedContacts };
+  return { ok: true, rolledBackCount, deletedPolicies: 0, deletedContacts: 0 };
 }
 
 const toggleFollowupSchema = z.object({

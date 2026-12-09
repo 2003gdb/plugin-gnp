@@ -68,7 +68,7 @@ export interface ContactLinks {
   readonly mfa: boolean;
 }
 
-const EMPTY_CONTACT_LINKS: ContactLinks = { ids: [], message: null, mfa: false };
+export const EMPTY_CONTACT_LINKS: ContactLinks = { ids: [], message: null, mfa: false };
 
 /**
  * The engine cases of this client, read with the given engine session: the ones linked by hand and the

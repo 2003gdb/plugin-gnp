@@ -83,6 +83,17 @@ describe('carrier upload payload & guardrails', () => {
     expect(evaluateUploadStage([{ fileName: 'b.csv', parsed: fallback }], true)).toBe('ready');
   });
 
+  it('blocks a report with duplicate folios even if the user confirms the preview', () => {
+    const file = {
+      fileName: 'duplicados.csv',
+      parsed: parsedResult({ guardrails: ['duplicate_folio_in_file'] }),
+    };
+    expect(evaluateUploadStage([file], true)).toBe('blocked');
+    expect(inspectUploadedFile(file).guidance).toContain(
+      'El reporte tiene folios repetidos. Revisa el archivo de origen antes de continuar.',
+    );
+  });
+
   it('orders renewals before pending, paid, and cancelled receipts for apply', () => {
     const ordered = sortFilesForApply([
       { fileName: 'cancel.csv', parsed: parsedResult({ reportKind: 'cancelled_receipts' }) },

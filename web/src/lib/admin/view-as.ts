@@ -2,8 +2,8 @@ import 'server-only';
 
 // "Ver como": an allowed admin, signed in with MFA on their own account, sees another agent's clients
 // list and panels exactly as the agent does, read with the service client. Never the agent's password or
-// session. Every view is logged; edits of people, cars and policies go through portfolio-actions.ts,
-// which record the admin as their author.
+// session. Every view is logged. Owner edits record the owner as their author.
+import { cache } from 'react';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
 import {
   loadAttentionQueue,
@@ -12,19 +12,21 @@ import {
 } from '@/lib/crm/attention-queue-data';
 import {
   contactLinks,
+  EMPTY_CONTACT_LINKS,
   queryClientRecord,
   queryClients,
   queryInsurers,
   type ClientDetail,
   type ClientPage,
 } from '@/lib/crm/clients-data';
-import { loadAttention, type Attention } from '@/lib/crm/attention';
+import { EMPTY_ATTENTION, loadAttention, type Attention } from '@/lib/crm/attention';
 import type { AttentionFilter, ListQuery } from '@/lib/crm/list-query';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
-import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import { notFound } from 'next/navigation';
-import type { Database } from '@/types/database';
+import { AgendaAccessError } from '@/lib/crm/agenda-session';
+import { readCrmConnection } from '@/lib/whatsapp/crm-connection';
+import { hasConfiguredWhatsapp } from '@/lib/whatsapp/crm-status';
 import { isUuid, requireAdmin } from './admins';
 import { viewAsPortalSession } from './view-as-portal';
 
@@ -60,15 +62,18 @@ export function viewedInsurers(agentId: string): Promise<string[]> {
   return queryInsurers(createAdminClient(), agentId);
 }
 
-/** The agent's "Por atender" counts and, with a filter, its rows (new people become prospects). */
+/** The agent's conversational "Por atender" rows, or an empty queue when they use only CRM. */
 export async function viewedAttention(
   agentId: string,
   filter: AttentionFilter | null,
 ): Promise<Attention> {
+  const session = await viewAsPortalSession(agentId);
+  if (!session.ok) throw new AgendaAccessError(session.error);
+  if (!hasConfiguredWhatsapp(await viewedConnection(agentId))) return EMPTY_ATTENTION;
   return loadAttention({
     db: createAdminClient(),
     agentId,
-    session: await viewAsPortalSession(agentId),
+    session,
     filter,
   });
 }
@@ -79,8 +84,7 @@ export async function viewedAttentionQueue(
   attention: Attention,
 ): Promise<AttentionQueue> {
   const botCases = toBotCaseRows(attention);
-  const hasBotEngine =
-    botCases.length > 0 || Object.values(attention.counts).some((count) => count > 0);
+  const hasBotEngine = hasConfiguredWhatsapp(await viewedConnection(agentId));
   return loadAttentionQueue(agentId, { hasBotEngine, botCases });
 }
 
@@ -91,15 +95,14 @@ export async function viewedClient(
   id: string,
 ): Promise<ClientDetail | null> {
   if (!isUuid(id)) return null;
-  const [record, session] = await Promise.all([
-    queryClientRecord(createAdminClient(), agentId, id),
-    viewAsPortalSession(agentId),
-  ]);
+  const session = await viewAsPortalSession(agentId);
+  if (!session.ok) return null;
+  const record = await queryClientRecord(createAdminClient(), agentId, id);
   if (record === null) return null;
   logger.info('admin_view_client', { adminId, agentId, contactId: id });
-  const links = session.ok
+  const links = hasConfiguredWhatsapp(await viewedConnection(agentId))
     ? await contactLinks(record, session.value)
-    : { ids: [], message: ISSUE_TEXT[session.error], mfa: false };
+    : EMPTY_CONTACT_LINKS;
   return { ...record, canEditCommercial: false, links };
 }
 
@@ -110,19 +113,7 @@ export async function requireViewAs(agentId: string): Promise<string> {
   return admin.id;
 }
 
-type Tables = Database['public']['Tables'];
-export type ViewedConnection = Pick<
-  Tables['whatsapp_connections']['Row'],
-  'provider' | 'status' | 'status_reason' | 'display_phone'
->;
-
-/** The agent's WhatsApp connection as stored; null when there is none or it could not be read. */
-export async function viewedConnection(agentId: string): Promise<ViewedConnection | null> {
-  const { data, error } = await createAdminClient()
-    .from('whatsapp_connections')
-    .select('provider, status, status_reason, display_phone')
-    .eq('agent_id', agentId)
-    .maybeSingle();
-  if (error !== null) logger.error('admin_view_connection_failed', { error });
-  return data;
-}
+/** The authorized target's stored connection. Callers verify impersonation before reading it. */
+export const viewedConnection = cache((agentId: string) =>
+  readCrmConnection(createAdminClient(), agentId),
+);

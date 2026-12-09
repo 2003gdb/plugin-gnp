@@ -16,7 +16,7 @@ export default async function AjustesPage(): Promise<JSX.Element> {
   const supabase = await createClient();
   const { data: connection, error } = await supabase
     .from('whatsapp_connections')
-    .select('provider, status, display_phone')
+    .select('provider, status, display_phone, phone_number_id')
     .eq('agent_id', agent.id)
     .maybeSingle();
   if (error !== null) {

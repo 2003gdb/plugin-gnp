@@ -6,7 +6,6 @@ import { notFound, redirect } from 'next/navigation';
 import { getCurrentAgent } from '@/lib/auth';
 import { readAgendaSession } from '@/lib/crm/agenda-session';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { portalRequiresMfa } from '@/platform/config/portal-mfa';
 import { serverConfig } from '@/platform/config/server';
 import { logger } from '@/platform/logger';
 
@@ -48,13 +47,10 @@ export async function currentAdmin(): Promise<{ id: string; role: AdminRole } | 
   return id !== null && role !== null ? { id, role } : null;
 }
 
-/**
- * The admin, for an admin page. When MFA is required, an admin signed in without it is sent to verify it; anyone else gets a plain 404, so the routes are not revealed.
- */
+/** An admin without AAL2 is sent to verify it; anyone else gets a plain 404. */
 export async function requireAdmin(): Promise<{ id: string; role: AdminRole }> {
   const admin = await currentAdmin();
   if (admin !== null) return admin;
-  if (!portalRequiresMfa()) notFound();
   const agent = await getCurrentAgent();
   if (
     agent !== null &&

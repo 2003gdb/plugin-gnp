@@ -1,5 +1,5 @@
 // Pure helpers mapping ParsedCarrierFileResult into PII-free guardrail summaries and
-// `apply_carrier_upload` RPC payloads (matching migration 20261209120000).
+// carrier observation payloads for the staging RPC.
 import type {
   CanonicalReceiptObservation,
   CarrierId,
@@ -48,7 +48,7 @@ const GUARDRAIL_GUIDANCE: Readonly<Record<GuardrailCode, string>> = {
   webseal_preamble_stripped:
     'Se ignoró el encabezado técnico inicial del portal antes de los títulos.',
   duplicate_folio_in_file:
-    'Se detectaron folios repetidos dentro del mismo archivo; se conservó el último registro de cada folio.',
+    'El reporte tiene folios repetidos. Revisa el archivo de origen antes de continuar.',
   partial_row_errors:
     'Algunas filas tenían formato incompleto y se omitieron; el resto del archivo se leyó correctamente.',
 };
@@ -76,6 +76,12 @@ export function toDbCarrierReceiptStatus(
 }
 
 /** True when a file cannot be safely imported without being re-downloaded. */
+function hasRepeatedRenewal(parsed: ParsedCarrierFileResult): boolean {
+  return (
+    new Set(parsed.renewals.map(({ policyNumber }) => policyNumber)).size < parsed.renewals.length
+  );
+}
+
 export function isBlockedFile(parsed: ParsedCarrierFileResult): boolean {
   return (
     parsed.fileError !== undefined ||
@@ -83,7 +89,9 @@ export function isBlockedFile(parsed: ParsedCarrierFileResult): boolean {
     parsed.carrier === null ||
     parsed.reportKind === null ||
     parsed.guardrails.includes('scientific_notation_corrupted') ||
-    parsed.guardrails.includes('empty_report')
+    parsed.guardrails.includes('empty_report') ||
+    parsed.guardrails.includes('duplicate_folio_in_file') ||
+    hasRepeatedRenewal(parsed)
   );
 }
 
@@ -124,6 +132,11 @@ export function inspectUploadedFile(entry: ParsedUploadedFile): FileInspectionSu
   }
   for (const code of parsed.guardrails) {
     guidance.push(GUARDRAIL_GUIDANCE[code]);
+  }
+  if (hasRepeatedRenewal(parsed)) {
+    guidance.push(
+      'El reporte tiene más de una renovación para la misma póliza. Revisa el archivo de origen.',
+    );
   }
   return {
     fileName,
@@ -179,7 +192,7 @@ function receiptToRpcItem(obs: CanonicalReceiptObservation): Json {
   };
 }
 
-/** Builds the JSONB payload expected by `public.apply_carrier_upload`. */
+/** Builds a JSONB file entry accepted by the observation staging RPC. */
 export function buildApplyUploadPayload(entry: ParsedUploadedFile): Json {
   const { fileName, parsed } = entry;
   const detectionMode = parsed.detectionMode === 'exact' ? 'exact' : 'fallback_confirmed';
