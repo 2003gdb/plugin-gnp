@@ -1,10 +1,11 @@
 import 'server-only';
 import { cache } from 'react';
 import { getCurrentAgent } from '@/lib/auth';
-import { enginePortalSession } from '@/lib/engine-portal/server';
+import { agendaPortalSession, enginePortalSession } from '@/lib/engine-portal/server';
 import type { PortalSession } from '@/lib/engine-portal/server';
 import type { PortalIssue, PortalResult } from '@/lib/engine-portal/result';
-import { createClient } from '@/lib/supabase/server';
+import { readOwnCrmConnection } from '@/lib/whatsapp/crm-connection';
+import { hasConfiguredWhatsapp } from '@/lib/whatsapp/crm-status';
 import { authorizeAgendaRead } from './agenda-access';
 
 interface AgendaReader {
@@ -14,7 +15,7 @@ interface AgendaReader {
 
 export interface CrmReader {
   readonly agentId: string;
-  /** True when the agent has a connected WhatsApp bot or active engine tenant session. */
+  /** True when a WhatsApp connection is configured for the agent. */
   readonly hasBotEngine: boolean;
   /** Optional engine portal session; only queried when `hasBotEngine` is true. */
   readonly engineSession: PortalResult<PortalSession>;
@@ -29,32 +30,20 @@ export const readAgendaSession = cache(async (): Promise<PortalResult<AgendaRead
   return { ok: true, value: { agentId: access.value, session: session.value } };
 });
 
-async function hasConnectedWhatsapp(agentId: string): Promise<boolean> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('whatsapp_connections')
-    .select('status')
-    .eq('agent_id', agentId)
-    .maybeSingle();
-  return error === null && data?.status === 'connected';
-}
-
-/**
- * Option A CRM session: authorizes via Supabase `getCurrentAgent()` so CRM-only agents
- * (without a linked WhatsApp bot tenant or engine claims) are never blocked.
- * Bot engine session is treated as optional enrichment (`hasBotEngine`).
- */
+/** Commercial access follows the verified agent. A configured channel can add conversation data. */
 export const readCrmSession = cache(async (): Promise<PortalResult<CrmReader>> => {
-  const [agent, engineSession] = await Promise.all([getCurrentAgent(), enginePortalSession()]);
+  const agent = await getCurrentAgent();
   if (agent === null) return { ok: false, error: 'session' };
+  const hasBotEngine = hasConfiguredWhatsapp(await readOwnCrmConnection(agent.id));
+  const engineSession = hasBotEngine
+    ? await agendaPortalSession()
+    : ({ ok: false, error: 'not_configured' } as const);
   if (
     engineSession.ok &&
     (engineSession.value.role !== 'agent_owner' || engineSession.value.tenantId !== agent.id)
   ) {
     return { ok: false, error: 'forbidden' };
   }
-  const hasBotEngine =
-    engineSession.ok || agent.bot_enabled || (await hasConnectedWhatsapp(agent.id));
   return {
     ok: true,
     value: {

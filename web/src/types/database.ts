@@ -187,6 +187,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"gnp_observation_uploads": {
+                  Row: {
+                    "agent_id": string,"detection_mode": string,"diagnostics": NonNullable<Json>,"file_name": string | null,"file_sha256": string,"header_signature": string,"id": string,"ingested_at": string,"ingested_by": string,"report_kind": string,"result_counts": NonNullable<Json>,"source_as_of": string | null,"withdrawn_at": string | null,"withdrawn_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"detection_mode": string,"diagnostics": NonNullable<Json>,"file_name"?: string | null,"file_sha256": string,"header_signature": string,"id"?: string,"ingested_at"?: string,"ingested_by": string,"report_kind": string,"result_counts"?: NonNullable<Json>,"source_as_of"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                  }
+                  Update: {
+                    "agent_id"?: string,"detection_mode"?: string,"diagnostics"?: NonNullable<Json>,"file_name"?: string | null,"file_sha256"?: string,"header_signature"?: string,"id"?: string,"ingested_at"?: string,"ingested_by"?: string,"report_kind"?: string,"result_counts"?: NonNullable<Json>,"source_as_of"?: string | null,"withdrawn_at"?: string | null,"withdrawn_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gnp_observation_uploads_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"gnp_observations": {
+                  Row: {
+                    "agent_id": string,"evidence": NonNullable<Json>,"external_folio": string | null,"policy_number": string,"review_status": string,"source_row_number": number,"upload_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"evidence": NonNullable<Json>,"external_folio"?: string | null,"policy_number": string,"review_status": string,"source_row_number": number,"upload_id": string
+                  }
+                  Update: {
+                    "agent_id"?: string,"evidence"?: NonNullable<Json>,"external_folio"?: string | null,"policy_number"?: string,"review_status"?: string,"source_row_number"?: number,"upload_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "gnp_observations_agent_id_upload_id_fkey"
+      columns: ["agent_id","upload_id"]
+isOneToOne: false
+      referencedRelation: "gnp_observation_uploads"
+      referencedColumns: ["agent_id","id"]
+    }
+                  ]
                 },"import_batches": {
                   Row: {
                     "agent_id": string,"batch": string,"counts": NonNullable<Json>,"created_at": string,"kind": string,"previous": NonNullable<Json>,"removed_contacts": NonNullable<Json>,"source_batch": string | null
@@ -509,8 +549,17 @@ isOneToOne: true
 "set_group":
 { Args: { "p_actor": string,"p_agent": string,"p_contact": string,"p_main": string,"p_op": string }; Returns: undefined
                            },
+"stage_gnp_carrier_upload_batch":
+{ Args: { "p_actor": string,"p_agent": string,"p_files": Json }; Returns: Json
+                           },
 "toggle_client_followup":
 { Args: { "p_actor": string,"p_agent": string,"p_contact_id": string,"p_done": boolean,"p_item_key": string,"p_note"?: string,"p_policy_id": string,"p_reason": string,"p_snooze_until": string }; Returns: Json
+                           },
+"withdraw_gnp_carrier_upload":
+{ Args: { "p_actor": string,"p_agent": string,"p_upload_id": string }; Returns: Json
+                           },
+"withdraw_gnp_carrier_upload_batch":
+{ Args: { "p_actor": string,"p_agent": string,"p_upload_ids": (string)[] }; Returns: Json
                            }
           }
           Enums: {

@@ -15,7 +15,8 @@ export function AppShell(props: {
   viewAs?: string | undefined;
   children: ReactNode;
 }): JSX.Element {
-  const isNotConnected = whatsappCrmStatus(props.connection).kind === 'not_connected';
+  const isNotConnected =
+    props.status !== null && whatsappCrmStatus(props.connection).kind === 'not_connected';
   return (
     <div className="flex min-h-dvh flex-col md:h-dvh md:flex-row">
       <Sidebar name={props.name} email={props.email} status={props.status} viewAs={props.viewAs} />

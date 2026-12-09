@@ -1,8 +1,12 @@
 import type { JSX, ReactNode } from 'react';
 import { portalSessionFor } from '@/lib/admin/view-as-portal';
 import { readAssistantSettings } from '@/lib/engine-portal/controls';
-import { whatsappCrmStatus } from '@/lib/whatsapp/crm-status';
-import type { WhatsappCrmConnection } from '@/lib/whatsapp/crm-status';
+import {
+  hasConfiguredWhatsapp,
+  whatsappCrmStatus,
+  type StoredWhatsappConnection,
+  type WhatsappCrmConnection,
+} from '@/lib/whatsapp/crm-status';
 import { mayRoleSend } from '@insurance-agent-platform/contracts';
 import { LiveEngineSettings } from './live-engine-settings';
 import { AgentNameForm } from './settings-forms';
@@ -62,7 +66,7 @@ function WhatsAppSettings({ connection }: { connection: WhatsappCrmConnection })
 }
 
 export function SettingsView(props: {
-  connection: WhatsappCrmConnection;
+  connection: StoredWhatsappConnection;
   name: string;
   viewAs?: string | undefined;
 }): JSX.Element {
@@ -73,9 +77,11 @@ export function SettingsView(props: {
 
       <WhatsAppSettings connection={props.connection} />
 
-      <Section title="Asistente">
-        <EngineSettings viewAs={props.viewAs} />
-      </Section>
+      {hasConfiguredWhatsapp(props.connection) ? (
+        <Section title="Asistente">
+          <EngineSettings viewAs={props.viewAs} />
+        </Section>
+      ) : null}
 
       <Section title="Tu perfil">
         <AgentNameForm name={props.name} readOnly={!own} />

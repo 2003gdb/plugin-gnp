@@ -1,6 +1,5 @@
 // Multi-file carrier report upload endpoint (`POST /api/clientes/importar`).
-// Authenticates strictly via the shared CRM session, validates guardrails
-// before committing, and logs only PII-free operational codes and counts.
+// Previews and stages insurer observations for review under the signed-in agent.
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { readCrmSession } from '@/lib/crm/agenda-session';
@@ -40,46 +39,46 @@ const confirmedMappingsSchema = z.record(
   }),
 );
 
-const applyRpcResultSchema = z.object({
+const stageRpcResultSchema = z.object({
   already_imported: z.boolean(),
   upload_id: z.string(),
-  counts: z
-    .object({
-      observations: z.number().int().nonnegative(),
-      new_contacts: z.number().int().nonnegative(),
-      new_policies: z.number().int().nonnegative(),
-      updated_policies: z.number().int().nonnegative(),
-    })
-    .optional(),
+  withdrawn: z.boolean(),
+  counts: z.object({
+    matched_policies: z.number().int().nonnegative(),
+    ambiguous_policies: z.number().int().nonnegative(),
+    unmatched_policies: z.number().int().nonnegative(),
+  }),
 });
 
 type ConfirmedMappings = z.infer<typeof confirmedMappingsSchema>;
 
 interface UploadSummary {
   totalFiles: number;
-  newPolicies: number;
-  updatedPolicies: number;
-  newContacts: number;
+  matchedPolicies: number;
+  ambiguousPolicies: number;
+  unmatchedPolicies: number;
   paidReceipts: number;
   pendingReceipts: number;
   rejectedReceipts: number;
   cancelledReceipts: number;
   renewals: number;
   alreadyImported: number;
+  previouslyWithdrawn: number;
 }
 
 function emptySummary(totalFiles: number): UploadSummary {
   return {
     totalFiles,
-    newPolicies: 0,
-    updatedPolicies: 0,
-    newContacts: 0,
+    matchedPolicies: 0,
+    ambiguousPolicies: 0,
+    unmatchedPolicies: 0,
     paidReceipts: 0,
     pendingReceipts: 0,
     rejectedReceipts: 0,
     cancelledReceipts: 0,
     renewals: 0,
     alreadyImported: 0,
+    previouslyWithdrawn: 0,
   };
 }
 
@@ -173,7 +172,7 @@ async function parseFormFiles(
   return results;
 }
 
-async function applyParsedFiles(
+async function stageParsedFiles(
   agentId: string,
   parsedFiles: readonly ParsedUploadedFile[],
 ): Promise<
@@ -185,31 +184,33 @@ async function applyParsedFiles(
   const uploadIds: string[] = [];
   const summary = emptySummary(ordered.length);
 
-  const { data, error } = await db.rpc('apply_carrier_upload_batch', {
+  const { data, error } = await db.rpc('stage_gnp_carrier_upload_batch', {
     p_agent: agentId,
     p_actor: agentId,
     p_files: ordered.map(buildApplyUploadPayload),
   });
   if (error !== null) {
-    logger.error('carrier_upload_apply_failed', { agent: agentId, code: error.code });
-    return { ok: false, code: 'apply_failed' };
+    logger.error('carrier_upload_stage_failed', { agent: agentId, code: error.code });
+    return { ok: false, code: 'stage_failed' };
   }
-  const results = z.array(applyRpcResultSchema).length(ordered.length).safeParse(data);
+  const results = z.array(stageRpcResultSchema).length(ordered.length).safeParse(data);
   if (!results.success) {
     logger.error('carrier_upload_result_invalid', { agent: agentId });
     return { ok: false, code: 'invalid_response' };
   }
   for (const [index, result] of results.data.entries()) {
+    if (result.withdrawn) {
+      summary.previouslyWithdrawn += 1;
+      continue;
+    }
     if (result.already_imported) {
       summary.alreadyImported += 1;
       continue;
     }
     uploadIds.push(result.upload_id);
-    if (result.counts !== undefined) {
-      summary.newPolicies += result.counts.new_policies;
-      summary.updatedPolicies += result.counts.updated_policies;
-      summary.newContacts += result.counts.new_contacts;
-    }
+    summary.matchedPolicies += result.counts.matched_policies;
+    summary.ambiguousPolicies += result.counts.ambiguous_policies;
+    summary.unmatchedPolicies += result.counts.unmatched_policies;
     const entry = ordered[index];
     if (entry !== undefined) accumulateReceiptCounts(summary, entry);
   }
@@ -222,6 +223,7 @@ type ParsedUploadRequest =
       readonly files: readonly File[];
       readonly confirmedMappings: ConfirmedMappings;
       readonly confirmGuardrails: boolean;
+      readonly confirmStage: boolean;
     }
   | { readonly ok: false; readonly response: Response };
 
@@ -272,6 +274,7 @@ async function readUploadRequest(request: NextRequest): Promise<ParsedUploadRequ
     files,
     confirmedMappings,
     confirmGuardrails: formData.get('confirmGuardrails') === 'true',
+    confirmStage: formData.get('confirmStage') === 'true',
   };
 }
 
@@ -289,35 +292,38 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   const parsedFiles = await parseFormFiles(parsedRequest.files, parsedRequest.confirmedMappings);
   const stage = evaluateUploadStage(parsedFiles, parsedRequest.confirmGuardrails);
-  if (stage === 'blocked' || stage === 'needs_confirmation') {
+  if (stage !== 'ready' || !parsedRequest.confirmStage) {
     return Response.json(
-      { stage, files: parsedFiles.map(inspectUploadedFile) },
+      {
+        stage: stage === 'blocked' ? 'blocked' : 'needs_confirmation',
+        files: parsedFiles.map(inspectUploadedFile),
+      },
       { status: 200, headers: HEADERS },
     );
   }
 
-  const applied = await applyParsedFiles(access.value.agentId, parsedFiles);
-  if (!applied.ok) {
+  const staged = await stageParsedFiles(access.value.agentId, parsedFiles);
+  if (!staged.ok) {
     return Response.json(
       {
         stage: 'error',
-        code: applied.code,
+        code: staged.code,
         error: 'No se pudieron guardar los archivos. Intenta de nuevo.',
       },
       { status: 500, headers: HEADERS },
     );
   }
 
-  logger.info('carrier_uploads_applied', {
+  logger.info('carrier_uploads_staged', {
     agent: access.value.agentId,
-    totalFiles: applied.summary.totalFiles,
-    newPolicies: applied.summary.newPolicies,
-    updatedPolicies: applied.summary.updatedPolicies,
-    alreadyImported: applied.summary.alreadyImported,
+    totalFiles: staged.summary.totalFiles,
+    matchedPolicies: staged.summary.matchedPolicies,
+    ambiguousPolicies: staged.summary.ambiguousPolicies,
+    unmatchedPolicies: staged.summary.unmatchedPolicies,
   });
 
   return Response.json(
-    { stage: 'applied', uploadIds: applied.uploadIds, summary: applied.summary },
+    { stage: 'staged', uploadIds: staged.uploadIds, summary: staged.summary },
     { status: 200, headers: HEADERS },
   );
 }

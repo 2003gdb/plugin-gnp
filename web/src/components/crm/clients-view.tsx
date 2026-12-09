@@ -255,6 +255,7 @@ function SelectedClient({
           detail={details.detail?.id === panel.id ? details.detail : undefined}
           error={details.error}
           initialTab={openingTab(props, panel.id, panel.preferredTab)}
+          hasBotEngine={props.attentionQueue.hasBotEngine}
           viewAs={props.viewAs}
           onClose={panel.close}
           onChange={onChange}

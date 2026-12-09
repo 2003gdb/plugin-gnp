@@ -1,5 +1,34 @@
 # Historia SQL del portal
 
+## Piloto Solo CRM y observaciones de GNP
+
+La adaptación de [#208](https://github.com/eamorales-ETE/insurance-agent-platform/pull/208)
+conserva los 31 SQL del portal de Carlos e incorpora una sola migración
+[`20261209160000_portal_gnp_observation_pilot.sql`](migrations/20261209160000_portal_gnp_observation_pilot.sql).
+Su SHA-256 es `fbc07753b51ef3cfc2aadda3d1fe4f98af5c467942e1ded02043d99342225778`.
+`20261209150000_confirm_contact_name_parts.sql` conserva su identificador y su propósito.
+El manifiesto de abajo corresponde al prefijo histórico de diez SQL.
+
+1. Integrar y verificar primero el [PR de acceso #4](https://github.com/2003gdb/plugin-gnp/pull/4).
+   Comprobar lectura para el admin nombrado, escrituras de cartera según el rol y AAL2 para
+   «ver como» y expedientes.
+2. Contrastar el ledger del entorno objetivo con los 31 SQL del historial de Carlos, incluida
+   `20261203035704_policy_finances` y la confirmación de nombres en `20261209150000`.
+   Verificar que `20261209160000` esté libre. Ensayar la actualización en una copia local con
+   datos sintéticos y comprobar que `supabase migration up --local` aplica solo el piloto.
+3. Coordinar con Carlos la aplicación de ese SQL antes de activar el portal que lo usa.
+   Verificar un único asiento nuevo en el ledger, el acceso de servicio a las RPC del piloto y
+   la conservación del importador comercial, las pólizas y los recibos previos.
+4. Verificar en el portal publicado que Solo CRM abre Clientes y Finanzas, que la vista previa de
+   GNP deja la base sin cambios y que guardar, volver a cargar y retirar afectan solamente a las
+   observaciones. Incluir casos de coincidencia única, ambigua y ausente.
+
+Si se necesita revertir la aplicación, volver al artefacto de portal anterior preserva el SQL
+aditivo y los lotes observados. Cualquier carga posterior con el importador comercial sigue su
+flujo habitual. La reversión de la aplicación no retira ni confirma observaciones existentes.
+
+## Prefijo de reconciliación
+
 Este paquete conserva diez migraciones web y su [manifiesto SHA-256](history-manifest.json), tomados de
 [`insurance-agent-platform@5468c2f`](https://github.com/eamorales-ETE/insurance-agent-platform/tree/5468c2f7991a66228e7dc260cc8fee50dd680bc1/apps/web/supabase). Las siete fuentes de Carlos `98a4a936` y
 las siete de la integración anterior `911e599` comparten las primeras cinco: son nueve SQL originales

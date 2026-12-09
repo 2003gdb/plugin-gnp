@@ -77,17 +77,15 @@ describe('CRM-01 · verified session composes with the real portal and server ac
     },
   );
 
-  it.each([undefined, 'false'])(
-    'accepts a verified password session when MFA is paused (%s)',
+  it.each([undefined, 'false', 'true'])(
+    'requires MFA for engine files independently of the legacy agenda setting (%s)',
     async (setting) => {
       vi.stubEnv('PORTAL_REQUIRE_MFA', setting);
       sdk.claims.mockResolvedValue({ data: { claims: { ...verified, aal: 'aal1' } }, error: null });
-      fetcher.mockResolvedValue(Response.json({}, { status: 403 }));
-      expect((await enginePortalSession()).ok).toBe(true);
-      expect(await loadCaseWorkspace(CONVERSATION)).toMatchObject({
-        ok: false,
-        error: 'forbidden',
-      });
+      expect(await enginePortalSession()).toEqual({ ok: false, error: 'mfa' });
+      expect(await loadCaseWorkspace(CONVERSATION)).toEqual({ ok: false, error: 'mfa' });
+      expect(sdk.session).not.toHaveBeenCalled();
+      expect(fetcher).not.toHaveBeenCalled();
     },
   );
 
@@ -131,6 +129,17 @@ describe('CRM-01 · verified session composes with the real portal and server ac
     vi.stubEnv('PORTAL_BACKEND_URL', '');
     const result = await loadCaseWorkspace(CONVERSATION);
     expect(result.ok && result.value.canEdit).toBe(false);
+    expect(result.ok && result.value.canControl).toBe(false);
+    expect(result.ok && result.value.file.catalog).toEqual({ ok: false, error: 'not_configured' });
+    expect(
+      fetcher.mock.calls.every(([url]) => requestUrl(url).pathname.startsWith('/rest/v1/')),
+    ).toBe(true);
+  });
+
+  it('keeps authenticated case reads available when the configured action origin is invalid', async () => {
+    vi.stubEnv('PORTAL_BACKEND_URL', 'https://engine.example/portal/v1');
+    const result = await loadCaseWorkspace(CONVERSATION);
+    expect(result.ok && result.value.file.status.conversation_id).toBe(CONVERSATION);
     expect(result.ok && result.value.canControl).toBe(false);
     expect(result.ok && result.value.file.catalog).toEqual({ ok: false, error: 'not_configured' });
     expect(
