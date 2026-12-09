@@ -14,6 +14,18 @@ import {
   fixtureRows,
 } from './test-support/fixture';
 
+function expectBackendRead(
+  calls: readonly { readonly url: URL; readonly init: RequestInit | undefined }[],
+  path: string,
+): URL {
+  const call = calls.find(({ url }) => url.pathname === path);
+  if (call === undefined) throw new Error('backend read was not made');
+  expect(new Headers(call.init?.headers).get('Authorization')).toBe('Bearer synthetic-user-token');
+  expect(call.init?.cache).toBe('no-store');
+  expect(call.url.toString()).not.toContain('synthetic-user-token');
+  return call.url;
+}
+
 describe('CRM-01 · user JWT reads the canonical case file and sends versioned corrections', () => {
   it('uses only portal_api, tenant and case filters, a user bearer and no-store; no credentials in URLs', async () => {
     const { client, calls } = fakePortal();
@@ -38,6 +50,39 @@ describe('CRM-01 · user JWT reads the canonical case file and sends versioned c
       'Bearer synthetic-user-token',
     );
     expect(metadata?.init?.cache).toBe('no-store');
+  });
+
+  it('looks up only the explicitly chosen policy in the confirmed-term endpoint', async () => {
+    const term = {
+      policy_id: SUBJECT,
+      issued_on: '2026-12-01',
+      start_on: '2026-12-01',
+      end_on: '2027-12-01',
+      confirmation_id: ACTION,
+    };
+    const { client, calls } = fakePortal({ response: () => Response.json(term) });
+    expect(await client.confirmedPolicyTerm(CONVERSATION, SUBJECT)).toEqual({
+      ok: true,
+      value: term,
+    });
+    const url = expectBackendRead(
+      calls,
+      `/portal/v1/conversations/${CONVERSATION}/confirmed-policy-term`,
+    );
+    expect([...url.searchParams]).toEqual([['policy_id', SUBJECT]]);
+    expect(calls[0]?.init?.redirect).toBe('error');
+    expect(await client.confirmedPolicyTerm(CONVERSATION, ACTION)).toEqual({
+      ok: false,
+      error: 'invalid_data',
+    });
+  });
+
+  it('keeps an absent confirmed term separate from a transport failure', async () => {
+    const { client } = fakePortal({ response: () => new Response(null, { status: 404 }) });
+    expect(await client.confirmedPolicyTerm(CONVERSATION, SUBJECT)).toEqual({
+      ok: false,
+      error: 'not_found',
+    });
   });
 
   it('pending is not applied; the exact subject, expected version and idempotency id go to the backend', async () => {

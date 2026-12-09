@@ -69,6 +69,7 @@ export async function viewAsPortalSession(agentId: string): Promise<PortalResult
         read: readAs(agentId),
         capture: () => Promise.resolve({ ok: false, error: 'forbidden', definitive: true }),
         catalog: () => (own.ok ? own.value.client.catalog() : Promise.resolve(own)),
+        confirmedPolicyTerm: () => Promise.resolve({ ok: false, error: 'forbidden' }),
       },
     },
   };

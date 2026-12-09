@@ -9,6 +9,8 @@ export const packageName = '@insurance-agent-platform/contracts';
 
 export { captureFieldsSchema, fieldCaptureFieldSchema } from './capture-fields.ts';
 export type { CaptureFields, FieldCaptureField } from './capture-fields.ts';
+export { confirmedPolicyTermSchema } from './confirmed-policy-term.ts';
+export type { ConfirmedPolicyTerm } from './confirmed-policy-term.ts';
 
 export {
   AGENT_TEXT_MAX,
