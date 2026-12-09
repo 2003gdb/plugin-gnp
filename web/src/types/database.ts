@@ -371,6 +371,20 @@ isOneToOne: false
       referencedColumns: ["agent_id","id"]
     }
                   ]
+                },"policy_term_confirmations": {
+                  Row: {
+                    "agent_id": string,"confirmed_at": string,"confirmed_by": string,"end_on": string,"evidence_ref": string,"id": string,"insurer": string,"invalidated_at": string | null,"issued_on": string,"policy_id": string,"policy_number": string,"start_on": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"confirmed_at"?: string,"confirmed_by": string,"end_on": string,"evidence_ref": string,"id"?: string,"insurer": string,"invalidated_at"?: string | null,"issued_on": string,"policy_id": string,"policy_number": string,"start_on": string
+                  }
+                  Update: {
+                    "agent_id"?: string,"confirmed_at"?: string,"confirmed_by"?: string,"end_on"?: string,"evidence_ref"?: string,"id"?: string,"insurer"?: string,"invalidated_at"?: string | null,"issued_on"?: string,"policy_id"?: string,"policy_number"?: string,"start_on"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"portal_admins": {
                   Row: {
                     "granted_at": string,"granted_by": string,"user_id": string
@@ -495,6 +509,9 @@ isOneToOne: true
                            },
 "apply_carrier_upload_batch":
 { Args: { "p_actor": string,"p_agent": string,"p_files": Json }; Returns: Json
+                           },
+"confirm_policy_term":
+{ Args: { "p_actor": string,"p_agent": string,"p_evidence_ref": string,"p_expected_updated_at": string,"p_policy": string }; Returns: string
                            },
 "edit_portfolio_field":
 { Args: { "p_actor": string,"p_agent": string,"p_entity": string,"p_expected": string,"p_field": string,"p_id": string,"p_value": Json }; Returns: string

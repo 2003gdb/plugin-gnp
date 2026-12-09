@@ -24,6 +24,7 @@ export interface RowTarget {
 }
 
 interface Editing {
+  readonly readOnly: boolean;
   /** Commercial fields (name and lines) are the agent's only. */
   readonly disabled: boolean;
   /** A save failed in a way only a reload fixes. */
@@ -138,7 +139,8 @@ export function ContactEditing({
     latest.current = { detail, onChange };
   }, [detail, onChange]);
   const editorFor = useRowEditors(detail, viewAs);
-  const disabled = !detail.canEditCommercial || blocked;
+  const readOnly = !detail.canEditCommercial;
+  const disabled = readOnly || blocked;
   function publish(patch: Partial<ClientDetail>): void {
     const current = latest.current;
     current.detail = { ...current.detail, ...patch };
@@ -172,7 +174,7 @@ export function ContactEditing({
     return { ok: true };
   }
   return (
-    <EditingContext value={{ disabled, blocked, save, saveRow }}>
+    <EditingContext value={{ readOnly, disabled, blocked, save, saveRow }}>
       {blocked ? <Blocked onReload={onReload} /> : null}
       {children}
     </EditingContext>

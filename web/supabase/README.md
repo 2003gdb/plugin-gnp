@@ -27,6 +27,18 @@ Si se necesita revertir la aplicación, volver al artefacto de portal anterior p
 aditivo y los lotes observados. Cualquier carga posterior con el importador comercial sigue su
 flujo habitual. La reversión de la aplicación no retira ni confirma observaciones existentes.
 
+## Confirmación de vigencias
+
+La migración comercial
+[`20261209170000_portal_policy_term_confirmations.sql`](migrations/20261209170000_portal_policy_term_confirmations.sql)
+añade el historial de vigencias confirmadas y la RPC que registra la revisión desde la ficha de
+Cotización. Se aplica después de `20261209160000` con el historial del portal de Carlos.
+
+La consulta desde un expediente requiere la migración
+`20261209170100_supabase_confirmed_policy_term.sql` y la ruta correspondiente del motor. Se
+aplican y verifican por separado, después del SQL comercial. Usar el JWT de un agente propio con
+AAL2 para comprobar la consulta y su invalidación después de cambiar la vigencia.
+
 ## Prefijo de reconciliación
 
 Este paquete conserva diez migraciones web y su [manifiesto SHA-256](history-manifest.json), tomados de

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import type { JSX } from 'react';
 import type { ActionAccepted } from '@insurance-agent-platform/contracts';
@@ -26,6 +27,7 @@ interface LinkProps {
   readonly operations: LinkOperations;
 }
 function useLegacyLink(props: LinkProps) {
+  const router = useRouter();
   const [view, setView] = useState(props.initial);
   const [choice, setChoice] = useState<LegacyChoice>({ selected: '', confirmed: false });
   const [refreshing, startRefresh] = useTransition();
@@ -35,7 +37,10 @@ function useLegacyLink(props: LinkProps) {
   }
   const load = async (): Promise<void> => {
     try {
-      setFreshView(await props.operations.refresh(props.conversationId));
+      const next = await props.operations.refresh(props.conversationId);
+      setFreshView(next);
+      if (next.ok && next.value.contact !== null && (!view.ok || view.value.contact === null))
+        router.refresh();
     } catch {
       setFreshView({ ok: false, error: 'unavailable' });
     }

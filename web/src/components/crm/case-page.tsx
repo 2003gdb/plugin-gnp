@@ -20,9 +20,11 @@ import { LegacyCaseLinkSection } from './legacy-case-link-section';
 export async function CasePageView({
   conversationId,
   viewAs,
+  policyId,
 }: {
   conversationId: string;
   viewAs?: string | undefined;
+  policyId?: string | string[] | undefined;
 }): Promise<JSX.Element> {
   const session = await portalSessionFor(viewAs);
   const paths = listPaths(viewAs);
@@ -62,7 +64,8 @@ export async function CasePageView({
           mayRoleSend(session.value.role, 'link_legacy_contact') ? (
             <LegacyCaseLinkSection
               conversationId={conversationId}
-              configured={session.value.actionsConfigured}
+              session={session.value}
+              policyId={policyId}
             />
           ) : null}
         </>

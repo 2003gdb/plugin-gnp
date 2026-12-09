@@ -27,6 +27,7 @@ import {
 import { AddForms } from './add-forms';
 import { FieldRow } from './edit-field';
 import { GroupActions } from './group-actions';
+import { PolicyTermReview } from './policy-term-review';
 import { QuotesSection } from './quotes-section';
 
 const STATUS_STYLE: Record<string, string> = {
@@ -133,7 +134,11 @@ function KeyValues({ title, value }: { title: string; value: unknown }): JSX.Ele
   );
 }
 
-function PolicySection(props: { policy: PolicyView; carName: string | undefined }): JSX.Element {
+function PolicySection(props: {
+  policy: PolicyView;
+  carName: string | undefined;
+  agentId: string | undefined;
+}): JSX.Element {
   const p = props.policy;
   const status = policyStatus(p, mexicoToday());
   const maybeCancelled = !p.cancelled && (p.cancel_ot !== null || p.cancel_date !== null);
@@ -178,6 +183,7 @@ function PolicySection(props: { policy: PolicyView; carName: string | undefined 
           </>
         }
       />
+      <PolicyTermReview key={p.updated_at} policy={p} agentId={props.agentId} />
     </Section>
   );
 }
@@ -250,6 +256,7 @@ export function PortfolioDetails(props: {
           key={p.id}
           policy={p}
           carName={p.vehicle_id === null ? undefined : carName.get(p.vehicle_id)}
+          agentId={props.agentId}
         />
       ))}
       <AddForms portfolio={props.portfolio} {...common} />

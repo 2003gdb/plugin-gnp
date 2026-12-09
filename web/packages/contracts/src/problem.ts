@@ -1,4 +1,4 @@
-// The errors of POST /portal/v1/actions as application/problem+json (RFC 9457; coding standards,
+// The errors of the portal's HTTP routes as application/problem+json (RFC 9457; coding standards,
 // section 6; portal contract, section 2.1). They are answered at once, before the action is accepted;
 // what happens after acceptance goes to portal_actions (actions.ts). No problem carries a value the user
 // sent, a trace or personal data (principle 6).
@@ -21,6 +21,7 @@ export const problemReasonSchema = z.enum([
   'spec_validation_failed',
   'internal_error',
   'policy_not_found',
+  'confirmed_policy_term_not_found',
   'proposal_option_not_found',
   'version_conflict',
   'policy_already_renews',
@@ -68,6 +69,8 @@ export const problemStatuses = {
   internal_error: 500,
   /** A policy of the action does not exist for the tenant of the JWT (POLICY-01). */
   policy_not_found: 404,
+  /** The selected conversation and policy have no visible, confirmed term. */
+  confirmed_policy_term_not_found: 404,
   /** register_policy names an option César did not register in that conversation. */
   proposal_option_not_found: 404,
   /** correct_policy on a version that is no longer the current one: read the policy again. */
