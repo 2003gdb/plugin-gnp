@@ -383,7 +383,7 @@ isOneToOne: false
                     "agent_id"?: string,"confirmed_at"?: string,"confirmed_by"?: string,"end_on"?: string,"evidence_ref"?: string,"id"?: string,"insurer"?: string,"invalidated_at"?: string | null,"issued_on"?: string,"policy_id"?: string,"policy_number"?: string,"start_on"?: string
                   }
                   Relationships: [
-                    
+
                   ]
                 },"portal_admins": {
                   Row: {
