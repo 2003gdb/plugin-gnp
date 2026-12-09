@@ -35,13 +35,14 @@ export function Avatar({
   );
 }
 
-export type Tone = 'green' | 'blue' | 'amber' | 'gray' | 'violet';
+export type Tone = 'green' | 'blue' | 'amber' | 'red' | 'gray' | 'violet';
 
 // Neutral pill with a colored dot: the color marks the stage without shouting.
 const DOTS: Record<Tone, string> = {
   green: 'bg-emerald-500',
   blue: 'bg-sky-500',
   amber: 'bg-amber-500',
+  red: 'bg-red-500',
   gray: 'bg-neutral-400',
   violet: 'bg-indigo-500',
 };

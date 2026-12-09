@@ -1,9 +1,10 @@
 // Filtered clients and additional pages. Same query params as /clientes, plus `desde`.
 // A GET route, not a server action: reads run in parallel with autosaves instead of queueing.
 import type { NextRequest } from 'next/server';
-import { readAgendaSession } from '@/lib/crm/agenda-session';
+import { readCrmSession } from '@/lib/crm/agenda-session';
+import { loadCarrierPolicySnapshot } from '@/lib/crm/attention-queue-data';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
-import { queryClients, queryInsurers } from '@/lib/crm/clients-data';
+import { queryClients, queryInsurers, queryMatchingClientIds } from '@/lib/crm/clients-data';
 import { loadAttention } from '@/lib/crm/attention';
 import { createClient } from '@/lib/supabase/server';
 import { parseListQuery } from '@/lib/crm/list-query';
@@ -12,7 +13,7 @@ const MAX_OFFSET = 100_000;
 const headers = { 'Cache-Control': 'private, no-store' };
 
 export async function GET(request: NextRequest): Promise<Response> {
-  const access = await readAgendaSession();
+  const access = await readCrmSession();
   if (!access.ok)
     return Response.json(
       { error: ISSUE_TEXT[access.error] },
@@ -32,8 +33,8 @@ export async function GET(request: NextRequest): Promise<Response> {
     const attentionInput = {
       db,
       agentId: access.value.agentId,
-      session: { ok: true as const, value: access.value.session },
-      canCreateProspects: true,
+      session: access.value.engineSession,
+      hasBotEngine: access.value.hasBotEngine,
     };
     if (params['metadatos'] === '1') {
       const [insurers, { counts }] = await Promise.all([
@@ -42,6 +43,10 @@ export async function GET(request: NextRequest): Promise<Response> {
       ]);
       return Response.json({ insurers, counts }, { headers });
     }
+    if (params['coincidencias'] === '1') {
+      const ids = await queryMatchingClientIds(db, access.value.agentId, query);
+      return Response.json({ ids }, { headers });
+    }
     if (query.attention !== null) {
       const { rows, ...attention } = await loadAttention({
         ...attentionInput,
@@ -49,9 +54,11 @@ export async function GET(request: NextRequest): Promise<Response> {
       });
       return Response.json({ rows, more: false, attention }, { headers });
     }
-    return Response.json(await queryClients(db, access.value.agentId, { query, offset }), {
-      headers,
-    });
+    const carrierSnapshot = await loadCarrierPolicySnapshot(access.value.agentId);
+    return Response.json(
+      await queryClients(db, access.value.agentId, { query, offset, carrierSnapshot }),
+      { headers },
+    );
   } catch {
     return Response.json(
       { error: 'No se pudieron cargar los clientes.' },

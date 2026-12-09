@@ -104,6 +104,25 @@ function isIndexColumn(col: number, key: string): boolean {
   return col <= 2 && (key === 'NUM.' || key.startsWith('COLUMNA '));
 }
 
+const IDENTIFIER_COLUMNS = new Set([
+  'VIN',
+  'PLACAS',
+  'NUMERO PROMOTOR',
+  'CURP',
+  'NO. DE RECIBO',
+  'NO DE RECIBO',
+  'NUMERO DE RECIBO',
+]);
+
+const IDENTIFIER_PATTERN =
+  /^(?:(?:NO\.?|NUM\.?|NUMERO)\s+(?:DE\s+)?)?(?:POLIZA(?:\s+(?:ACTUAL|ANTERIOR|RENOVACION))?|RECIBO\s*\/\s*FOLIO|FOLIO(?:\s+(?:DE\s+)?RECIBO)?|SERIE|MOTOR)$|^CLAVE\s+(?:DE\s+)?(?:EMPLEADO|AGENTE)$|^R\.?F\.?C\.?(?:\s+(?:TIT|COND\.?))?$/u;
+
+/** Identifier columns (policy, receipt/folio, VIN/series, engine, employee/agent keys, RFC) are never card-redacted. */
+export function isIdentifierColumn(key: string): boolean {
+  const base = key.replace(/\s+\(COL [A-Z]+\)$/u, '');
+  return IDENTIFIER_COLUMNS.has(base) || IDENTIFIER_PATTERN.test(base);
+}
+
 export function parseSheet(ws: Worksheet): ParsedSheet {
   const head = headers(ws);
   const records: SourceRow[] = [];
@@ -121,7 +140,9 @@ export function parseSheet(ws: Worksheet): ParsedSheet {
       const formula = formulaOf(cell);
       const plain = scalar(cell.value);
       if (plain === '') return;
-      const { text, redacted } = redactCard(plain);
+      const { text, redacted } = isIdentifierColumn(h.key)
+        ? { text: plain, redacted: false }
+        : redactCard(plain);
       if (redacted) redactedCells += 1;
       const source: SourceCell = { col: letter, key: h.key, title: h.title, value: text, formula };
       cells.push(source);

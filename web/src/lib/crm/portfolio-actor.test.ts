@@ -3,7 +3,7 @@ import { actorFor } from './portfolio-actor';
 
 const session = vi.hoisted(() => ({
   currentAdmin: vi.fn(),
-  readAgendaSession: vi.fn(),
+  readCrmSession: vi.fn(),
 }));
 
 vi.mock('server-only', () => ({}));
@@ -12,7 +12,7 @@ vi.mock(import('@/lib/admin/admins'), async (importOriginal) => ({
   currentAdmin: session.currentAdmin,
 }));
 vi.mock('@/lib/crm/agenda-session', () => ({
-  readAgendaSession: session.readAgendaSession,
+  readCrmSession: session.readCrmSession,
 }));
 
 const viewer = '11111111-1111-4111-8111-111111111111';
@@ -20,7 +20,7 @@ const target = '22222222-2222-4222-8222-222222222222';
 
 beforeEach(() => {
   session.currentAdmin.mockReset();
-  session.readAgendaSession.mockReset();
+  session.readCrmSession.mockReset();
 });
 
 describe('CRM actor', () => {
@@ -46,7 +46,7 @@ describe('CRM actor', () => {
   });
 
   it('uses the verified agent for reads and writes in their own account', async () => {
-    session.readAgendaSession.mockResolvedValue({ ok: true, value: { agentId: viewer } });
+    session.readCrmSession.mockResolvedValue({ ok: true, value: { agentId: viewer } });
 
     await expect(actorFor(undefined, 'read')).resolves.toEqual({ agent: viewer, actor: viewer });
     await expect(actorFor(undefined, 'write')).resolves.toEqual({ agent: viewer, actor: viewer });
@@ -54,7 +54,7 @@ describe('CRM actor', () => {
   });
 
   it('denies an invalid target or a missing own session', async () => {
-    session.readAgendaSession.mockResolvedValue({ ok: false, error: 'session' });
+    session.readCrmSession.mockResolvedValue({ ok: false, error: 'session' });
 
     await expect(actorFor('invalid', 'read')).resolves.toBeNull();
     expect(session.currentAdmin).not.toHaveBeenCalled();

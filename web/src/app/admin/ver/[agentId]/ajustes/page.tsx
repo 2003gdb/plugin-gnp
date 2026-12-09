@@ -9,7 +9,7 @@ export default async function ViewAsSettingsPage({
   params,
 }: PageProps<'/admin/ver/[agentId]/ajustes'>): Promise<JSX.Element> {
   const { agentId } = await params;
-  const { id: adminId } = await requireViewAs(agentId);
+  const adminId = await requireViewAs(agentId);
   const [agent, connection] = await Promise.all([
     viewedAgent(adminId, agentId),
     viewedConnection(agentId),

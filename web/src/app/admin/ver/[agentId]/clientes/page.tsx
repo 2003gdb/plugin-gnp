@@ -4,6 +4,7 @@ import { isUuid } from '@/lib/admin/admins';
 import {
   requireViewAs,
   viewedAttention,
+  viewedAttentionQueue,
   viewedClient,
   viewedClients,
   viewedInsurers,
@@ -11,13 +12,13 @@ import {
 import { panelTab, parseListQuery } from '@/lib/crm/list-query';
 
 // The agent's clients page in "ver como": same tabs, filters, search, table and panel.
-// The owner can edit people, cars, policies and groups; named admins can read.
+// People, cars, policies and groups can be edited; each change is recorded with the admin as author.
 export default async function ViewAsClientsPage({
   params,
   searchParams,
 }: PageProps<'/admin/ver/[agentId]/clientes'>): Promise<JSX.Element> {
   const { agentId } = await params;
-  const { id: adminId, role } = await requireViewAs(agentId);
+  const adminId = await requireViewAs(agentId);
   const search = await searchParams;
   const query = parseListQuery(search);
   const cliente = search['cliente'];
@@ -28,8 +29,9 @@ export default async function ViewAsClientsPage({
       : Promise.resolve({ rows: [], more: false }),
     openId === null ? Promise.resolve(null) : viewedClient(adminId, agentId, openId),
     viewedInsurers(agentId),
-    viewedAttention(agentId, query.attention, role),
+    viewedAttention(agentId, query.attention ?? 'todas'),
   ]);
+  const attentionQueue = await viewedAttentionQueue(agentId, attention);
   return (
     <ClientsPageView
       scope={`admin:${adminId}:${agentId}`}
@@ -37,6 +39,7 @@ export default async function ViewAsClientsPage({
       query={query}
       page={page}
       attention={attention}
+      attentionQueue={attentionQueue}
       open={open}
       tab={panelTab(query, search['tab'])}
       insurers={insurers}

@@ -3,6 +3,8 @@
 import type { NextRequest } from 'next/server';
 import { currentAdmin, isUuid } from '@/lib/admin/admins';
 import { viewedAttention, viewedClients, viewedInsurers } from '@/lib/admin/view-as';
+import { queryMatchingClientIds } from '@/lib/crm/clients-data';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { parseListQuery } from '@/lib/crm/list-query';
 
 const MAX_OFFSET = 100_000;
@@ -25,12 +27,16 @@ export async function GET(
     if (query['metadatos'] === '1') {
       const [insurers, { counts }] = await Promise.all([
         viewedInsurers(agentId),
-        viewedAttention(agentId, null, admin.role),
+        viewedAttention(agentId, null),
       ]);
       return Response.json({ insurers, counts }, { headers: NO_STORE });
     }
+    if (query['coincidencias'] === '1') {
+      const ids = await queryMatchingClientIds(createAdminClient(), agentId, filters);
+      return Response.json({ ids }, { headers: NO_STORE });
+    }
     if (filters.attention !== null) {
-      const { rows, ...attention } = await viewedAttention(agentId, filters.attention, admin.role);
+      const { rows, ...attention } = await viewedAttention(agentId, filters.attention);
       return Response.json({ rows, more: false, attention }, { headers: NO_STORE });
     }
     return Response.json(await viewedClients(agentId, filters, offset), {

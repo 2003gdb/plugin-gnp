@@ -2,12 +2,24 @@
 
 const TIME_ZONE = 'America/Mexico_City';
 
-/** "5215512345678" or "525512345678" -> "+52 55 1234 5678". Non numeric ids are returned unchanged. */
-export function formatPhone(waId: string | null): string {
-  if (waId === null) return 'Sin teléfono';
-  const local = /^521?(\d{10})$/.exec(waId)?.[1];
+/** Picks the first non-empty phone string among WhatsApp ID and saved contact phone. */
+export function contactPhone(contact: {
+  readonly wa_id: string | null;
+  readonly phone?: string | null | undefined;
+}): string | null {
+  const wa = contact.wa_id?.trim() ?? '';
+  if (wa !== '') return wa;
+  const phone = contact.phone?.trim() ?? '';
+  return phone !== '' ? phone : null;
+}
+
+/** "5215512345678", "525512345678", or "+525512345678" -> "+52 55 1234 5678". Non-numeric ids stay unchanged. */
+export function formatPhone(value: string | null | undefined): string {
+  const trimmed = value?.trim() ?? '';
+  if (trimmed === '') return 'Sin teléfono';
+  const local = /^\+?521?(\d{10})$/.exec(trimmed)?.[1];
   if (local !== undefined) return `+52 ${local.slice(0, 2)} ${local.slice(2, 6)} ${local.slice(6)}`;
-  return /^\d+$/.test(waId) ? `+${waId}` : waId;
+  return /^\d+$/.test(trimmed) ? `+${trimmed}` : trimmed;
 }
 
 function dayKey(date: Date): string {

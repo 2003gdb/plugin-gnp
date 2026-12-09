@@ -1,5 +1,5 @@
 // One client's full detail for the side panel; prefetched on hover so the panel opens complete.
-import { readAgendaSession, AgendaAccessError } from '@/lib/crm/agenda-session';
+import { readCrmSession, AgendaAccessError } from '@/lib/crm/agenda-session';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import { loadClientDetail } from '@/lib/crm/clients-data';
 
@@ -12,7 +12,7 @@ export async function GET(
   const { id } = await params;
   if (!UUID.test(id))
     return Response.json({ error: 'No encontramos este cliente.' }, { status: 404 });
-  const access = await readAgendaSession();
+  const access = await readCrmSession();
   if (!access.ok)
     return Response.json(
       { error: ISSUE_TEXT[access.error] },

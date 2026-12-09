@@ -10,7 +10,7 @@ import { listCases } from '@/lib/engine-portal/case-file';
 import { readLegacyLinks } from '@/lib/engine-portal/legacy-links';
 import { phoneKey } from './attention-reasons';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
-import { requireAgendaReader } from './agenda-session';
+import { requireCrmReader } from './agenda-session';
 import type { PortalSession } from '@/lib/engine-portal/server';
 import type { Contact } from '@/types';
 import type { Database } from '@/types/database';
@@ -18,27 +18,45 @@ import { searchPattern } from './list-query';
 import { loadPortfolio } from './portfolio-data';
 import type { Portfolio, RowPolicy } from './portfolio-types';
 import { rowPolicy } from './portfolio-types';
-import { financeToday } from './finance';
+import {
+  classifyClient,
+  compareClientUrgency,
+  EMPTY_CARRIER_SNAPSHOT,
+  mexicoToday,
+  type CarrierPolicySnapshot,
+  type PortfolioState,
+} from './carrier-status';
+import { loadCarrierPolicySnapshot } from './attention-queue-data';
 import type { ListQuery } from './list-query';
+import { compatibleContactSearch, type ContactSearchColumn } from './contact-search';
 
 export const PAGE_SIZE = 50;
+const STATE_SCAN_BATCH = 500;
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 export type OpenQuoteStatus = 'cotizando' | 'cotizada';
 
 export type ClientRow = Pick<Contact, 'id' | 'name' | 'wa_id' | 'client_type'> & {
+  phone?: string | null | undefined;
   insurers: string[];
   /** Status of the client's newest open quote. */
   quoteStatus: OpenQuoteStatus | null;
   /** The newest current policy, for the "Póliza" column; null when there is none. */
   policy: RowPolicy | null;
+  /** Honest 4-state portfolio classification across all policies + latest carrier observations. */
+  portfolioState?: PortfolioState | undefined;
+  /** Days until the driving policy event (negative = overdue/past due), or null. */
+  urgencyDays?: number | null | undefined;
+  /** Short Spanish reason for urgent/attention/cancelled rows, or null. */
+  urgencyReason?: string | null | undefined;
 };
 
 export type ClientDetail = Pick<
   Contact,
   'id' | 'updated_at' | 'name' | 'wa_id' | 'client_type' | 'lines'
 > & {
+  phone?: string | null | undefined;
   links: ContactLinks;
   canEditCommercial: boolean;
   portfolio: Portfolio | null;
@@ -50,9 +68,12 @@ export interface ContactLinks {
   readonly mfa: boolean;
 }
 
+const EMPTY_CONTACT_LINKS: ContactLinks = { ids: [], message: null, mfa: false };
+
 /**
  * The engine cases of this client, read with the given engine session: the ones linked by hand and the
- * ones whose customer has the client's phone (same last 10 digits).
+ * visual candidates with the exact full international phone. An explicit link always wins; no
+ * canonical association or identity is created by this read.
  */
 export async function contactLinks(
   contact: { id: string; wa_id: string | null },
@@ -63,25 +84,34 @@ export async function contactLinks(
     listCases(session.client, session.tenantId),
   ]);
   const key = phoneKey(contact.wa_id);
+  const linkedCases = new Set(linked.ok ? linked.value.map((row) => row.conversation_id) : []);
   const byPhone =
-    cases.ok && key !== null
+    linked.ok && cases.ok && key !== null
       ? cases.value
-          .filter((row) => phoneKey(row.customer_whatsapp) === key)
+          .filter(
+            (row) =>
+              !linkedCases.has(row.conversation_id) && phoneKey(row.customer_whatsapp) === key,
+          )
           .map((row) => row.conversation_id)
       : [];
-  if (!linked.ok)
-    return { ids: byPhone, message: ISSUE_TEXT[linked.error], mfa: linked.error === 'mfa' };
-  const byHand = linked.value
-    .filter((row) => row.legacy_contact_id === contact.id)
-    .map((row) => row.conversation_id);
-  return { ids: [...new Set([...byHand, ...byPhone])], message: null, mfa: false };
+  const byHand = linked.ok
+    ? linked.value
+        .filter((row) => row.legacy_contact_id === contact.id)
+        .map((row) => row.conversation_id)
+    : [];
+  const issue = !linked.ok ? linked.error : !cases.ok ? cases.error : undefined;
+  return {
+    ids: [...new Set([...byHand, ...byPhone])],
+    message: issue === undefined ? null : ISSUE_TEXT[issue],
+    mfa: issue === 'mfa',
+  };
 }
 
-const ROW_COLUMNS = `id, name, wa_id, client_type, insurers,
+const ROW_COLUMNS = `id, name, wa_id, phone, client_type, insurers,
   policy_people!policy_people_agent_id_contact_id_fkey(
-    policies!policy_people_agent_id_policy_id_fkey(insurer, cancelled, start_on, end_on, policy_number, payment_frequency, cancel_ot, cancel_date)
+    policies!policy_people_agent_id_policy_id_fkey(insurer, cancelled, start_on, end_on, policy_number, previous_policy_number, renewal_policy_number, payment_frequency, cancel_ot, cancel_date)
   ), quotes!quotes_agent_id_contact_id_fkey(status)`;
-const DETAIL_COLUMNS = 'id, updated_at, name, wa_id, client_type, lines';
+const DETAIL_COLUMNS = 'id, updated_at, name, wa_id, phone, client_type, lines';
 
 type Db = SupabaseClient<Database>;
 export interface ClientPage {
@@ -91,17 +121,21 @@ export interface ClientPage {
 /** The panel's data that does not depend on who is looking (no case links, no edit rights). */
 export type ClientRecord = Omit<ClientDetail, 'links' | 'canEditCommercial'>;
 
-/**
- * One page of one agent's clients, newest first. `offset` counts rows already shown. `db`
- * is the signed-in agent's client (RLS) or, for an admin's "ver como", the service client; every query
- * also filters by agent.
- */
-export async function queryClients(
+function clientsQuery(
   db: Db,
   agentId: string,
-  { query, offset }: { query: ListQuery; offset: number },
-): Promise<ClientPage> {
-  // One extra row tells whether another page exists, without counting the table.
+  {
+    query,
+    from,
+    to,
+    search,
+  }: {
+    query: ListQuery;
+    from: number;
+    to: number;
+    search?: { pattern: string; matches: string[]; column: ContactSearchColumn };
+  },
+) {
   let q = db
     .from('contacts')
     .select(ROW_COLUMNS)
@@ -115,43 +149,182 @@ export async function queryClients(
     .limit(1, { referencedTable: 'quotes' })
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
-    .range(offset, offset + PAGE_SIZE);
+    .range(from, to);
   if (query.type !== null) q = q.eq('client_type', query.type);
   if (query.insurer !== null) q = q.contains('insurers', [query.insurer]);
-  const pattern = searchPattern(query.q);
-  if (pattern !== null) {
-    // Also clients whose cars or policies match (serie, plates, policy number).
-    const matches = await db.rpc('agent_portfolio_matches', {
-      p_pattern: pattern,
-      p_agent: agentId,
-    });
-    if (matches.error !== null) logger.error('portfolio_matches_failed', { error: matches.error });
-    const ids = matches.error === null ? matches.data : [];
+  if (search !== undefined) {
+    const { column, pattern, matches } = search;
     q =
-      ids.length === 0
-        ? q.ilike('search_text', pattern)
-        : q.or(`search_text.ilike.${pattern},id.in.(${ids.join(',')})`);
+      matches.length === 0
+        ? q.ilike(column, pattern)
+        : q.or(`${column}.ilike.${pattern},id.in.(${matches.join(',')})`);
   }
-  const { data, error } = await q;
+  return q;
+}
+
+type RawContactRow = NonNullable<Awaited<ReturnType<typeof clientsQuery>>['data']>[number];
+
+interface ClassifiedRow {
+  readonly row: ClientRow;
+  readonly urgencyRank: number;
+  readonly urgencyDays: number | null;
+}
+
+function classifyContactRow(
+  raw: RawContactRow,
+  snapshot: CarrierPolicySnapshot,
+  today: string,
+): ClassifiedRow {
+  const { policy_people, quotes, ...contact } = raw;
+  const policies = policy_people.map(({ policies: p }) => p);
+  const status = quotes[0]?.status;
+  const classification = classifyClient({ policies, snapshot, today });
+  return {
+    urgencyRank: classification.urgencyRank,
+    urgencyDays: classification.urgencyDays,
+    row: {
+      ...contact,
+      quoteStatus: status === 'cotizando' || status === 'cotizada' ? status : null,
+      policy: rowPolicy(policies, today),
+      portfolioState: classification.state,
+      urgencyDays: classification.urgencyDays,
+      urgencyReason: classification.urgencyReason,
+    },
+  };
+}
+
+async function fetchContactRange(
+  db: Db,
+  agentId: string,
+  params: {
+    readonly query: ListQuery;
+    readonly from: number;
+    readonly to: number;
+    readonly pattern: string | null;
+    readonly matches: string[];
+  },
+): Promise<RawContactRow[]> {
+  const { query, from, to, pattern, matches } = params;
+  const { data, error } =
+    pattern === null
+      ? await clientsQuery(db, agentId, { query, from, to })
+      : await compatibleContactSearch((column) =>
+          clientsQuery(db, agentId, { query, from, to, search: { column, pattern, matches } }),
+        );
   if (error !== null) {
-    logger.error('clients_list_failed', { error });
+    logger.error('clients_list_failed', { code: error.code });
     throw new Error('No se pudieron cargar los clientes.');
   }
-  const today = financeToday();
-  return {
-    rows: data.slice(0, PAGE_SIZE).map(({ policy_people, quotes, ...contact }) => {
-      const status = quotes[0]?.status;
-      return {
-        ...contact,
-        quoteStatus: status === 'cotizando' || status === 'cotizada' ? status : null,
-        policy: rowPolicy(
-          policy_people.map(({ policies }) => policies),
-          today,
+  return data;
+}
+
+async function fetchAllMatchingContacts(
+  db: Db,
+  agentId: string,
+  params: {
+    readonly query: ListQuery;
+    readonly pattern: string | null;
+    readonly matches: string[];
+  },
+): Promise<RawContactRow[]> {
+  const rows: RawContactRow[] = [];
+  for (let from = 0; ; from += STATE_SCAN_BATCH) {
+    const batch = await fetchContactRange(db, agentId, {
+      ...params,
+      from,
+      to: from + STATE_SCAN_BATCH - 1,
+    });
+    rows.push(...batch);
+    if (batch.length < STATE_SCAN_BATCH) return rows;
+  }
+}
+
+async function portfolioMatches(db: Db, agentId: string, pattern: string): Promise<string[]> {
+  const matches = await db.rpc('agent_portfolio_matches', {
+    p_pattern: pattern,
+    p_agent: agentId,
+  });
+  if (matches.error !== null)
+    logger.error('portfolio_matches_failed', { code: matches.error.code });
+  return matches.error === null ? matches.data : [];
+}
+
+/**
+ * One page of one agent's clients. When `query.estado` is set, evaluates all matching contacts
+ * against their policies and latest carrier observations so state filtering and global urgency
+ * sorting operate across the full portfolio (never truncated to 50 rows).
+ */
+export async function queryClients(
+  db: Db,
+  agentId: string,
+  {
+    query,
+    offset,
+    carrierSnapshot,
+  }: {
+    query: ListQuery;
+    offset: number;
+    carrierSnapshot?: CarrierPolicySnapshot | undefined;
+  },
+): Promise<ClientPage> {
+  const pattern = searchPattern(query.q);
+  const matches = pattern === null ? [] : await portfolioMatches(db, agentId, pattern);
+  const snapshot = carrierSnapshot ?? EMPTY_CARRIER_SNAPSHOT;
+  const today = mexicoToday();
+  const targetEstado = query.estado ?? null;
+
+  if (targetEstado !== null) {
+    const all = await fetchAllMatchingContacts(db, agentId, { query, pattern, matches });
+    const matched = all
+      .map((raw) => classifyContactRow(raw, snapshot, today))
+      .filter((entry) => entry.row.portfolioState === targetEstado);
+    if (targetEstado === 'por_renovar') {
+      matched.sort((a, b) =>
+        compareClientUrgency(
+          { urgencyRank: a.urgencyRank, urgencyDays: a.urgencyDays, name: a.row.name },
+          { urgencyRank: b.urgencyRank, urgencyDays: b.urgencyDays, name: b.row.name },
         ),
-      };
-    }),
+      );
+    }
+    const slice = matched.slice(offset, offset + PAGE_SIZE);
+    return {
+      rows: slice.map((entry) => entry.row),
+      more: matched.length > offset + PAGE_SIZE,
+    };
+  }
+
+  // One extra row tells whether another page exists, without counting the table.
+  const data = await fetchContactRange(db, agentId, {
+    query,
+    from: offset,
+    to: offset + PAGE_SIZE,
+    pattern,
+    matches,
+  });
+  return {
+    rows: data.slice(0, PAGE_SIZE).map((raw) => classifyContactRow(raw, snapshot, today).row),
     more: data.length > PAGE_SIZE,
   };
+}
+
+/** Applies the same contact filters as Todos to the full set of eligible queue contacts. */
+export async function queryMatchingClientIds(
+  db: Db,
+  agentId: string,
+  query: ListQuery,
+): Promise<string[]> {
+  const pattern = searchPattern(query.q);
+  const matches = pattern === null ? [] : await portfolioMatches(db, agentId, pattern);
+  const rows = await fetchAllMatchingContacts(db, agentId, { query, pattern, matches });
+  const state = query.estado ?? null;
+  const snapshot =
+    state === null ? EMPTY_CARRIER_SNAPSHOT : await loadCarrierPolicySnapshot(agentId);
+  const today = mexicoToday();
+  return rows.flatMap((row) =>
+    state === null || classifyContactRow(row, snapshot, today).row.portfolioState === state
+      ? [row.id]
+      : [],
+  );
 }
 
 /**
@@ -161,7 +334,7 @@ export async function queryClients(
 export async function queryInsurers(db: Db, agentId: string): Promise<string[]> {
   const { data, error } = await db.rpc('agent_insurers', { p_agent: agentId });
   if (error !== null) {
-    logger.error('insurers_list_failed', { error });
+    logger.error('insurers_list_failed', { code: error.code });
     return [];
   }
   return data;
@@ -180,7 +353,7 @@ export async function queryClientRecord(
     .eq('agent_id', agentId)
     .maybeSingle();
   if (error !== null) {
-    logger.error('client_detail_failed', { error });
+    logger.error('client_detail_failed', { code: error.code });
     throw new Error('No se pudo cargar este cliente.');
   }
   if (data === null) return null;
@@ -193,13 +366,17 @@ export async function listClients(
   offset: number,
   supabase?: Supabase,
 ): Promise<ClientPage> {
-  const reader = await requireAgendaReader();
-  return queryClients(supabase ?? (await createClient()), reader.agentId, { query, offset });
+  const reader = await requireCrmReader();
+  const [db, carrierSnapshot] = await Promise.all([
+    supabase ?? createClient(),
+    loadCarrierPolicySnapshot(reader.agentId),
+  ]);
+  return queryClients(db, reader.agentId, { query, offset, carrierSnapshot });
 }
 
 /** The insurers among the signed-in agent's clients. */
 export async function listInsurers(supabase?: Supabase): Promise<string[]> {
-  const reader = await requireAgendaReader();
+  const reader = await requireCrmReader();
   return queryInsurers(supabase ?? (await createClient()), reader.agentId);
 }
 
@@ -208,8 +385,17 @@ export async function loadClientDetail(
   id: string,
   supabase?: Supabase,
 ): Promise<ClientDetail | null> {
-  const reader = await requireAgendaReader();
+  const reader = await requireCrmReader();
   const record = await queryClientRecord(supabase ?? (await createClient()), reader.agentId, id);
   if (record === null) return null;
-  return { ...record, canEditCommercial: true, links: await contactLinks(record, reader.session) };
+  const links = !reader.hasBotEngine
+    ? EMPTY_CONTACT_LINKS
+    : reader.engineSession.ok
+      ? await contactLinks(record, reader.engineSession.value)
+      : {
+          ids: [],
+          message: ISSUE_TEXT[reader.engineSession.error],
+          mfa: reader.engineSession.error === 'mfa',
+        };
+  return { ...record, canEditCommercial: true, links };
 }

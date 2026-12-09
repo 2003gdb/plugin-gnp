@@ -16,10 +16,11 @@ describe('reasonOf', () => {
 });
 
 describe('phoneKey', () => {
-  it('matches the same Mexican number written with 52, 521 or without a prefix', () => {
-    expect(phoneKey('5214433381082')).toBe('4433381082');
-    expect(phoneKey('524433381082')).toBe('4433381082');
-    expect(phoneKey('+52 443 338 1082')).toBe('4433381082');
+  it('compares full international digits without assuming a country or removing 521', () => {
+    expect(phoneKey('5214433381082')).toBe('5214433381082');
+    expect(phoneKey('524433381082')).toBe('524433381082');
+    expect(phoneKey('+52 443 338 1082')).toBe('524433381082');
+    expect(phoneKey('4433381082')).toBeNull();
   });
 
   it('has no key for an empty or short value', () => {

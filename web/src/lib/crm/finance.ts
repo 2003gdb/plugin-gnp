@@ -1,3 +1,5 @@
+import { addCalendarDays, mexicoToday, RENEWAL_WINDOW_DAYS } from './carrier-status';
+
 export interface FinancePolicy {
   readonly id: string;
   readonly insurer: string;
@@ -97,9 +99,8 @@ export function commissionSummary(
   };
 }
 
-const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Mexico_City' });
 const currency = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
-export const financeToday = (): string => calendar.format(new Date());
+export const financeToday = (): string => mexicoToday();
 export const moneyText = (amount: number | null): string =>
   amount === null ? '—' : currency.format(amount);
 
@@ -138,9 +139,7 @@ export interface FinanceReport {
 }
 
 function renewalWindow(policies: FinancePolicy[], today: string): FinancePolicy[] {
-  const end = new Date(`${today}T00:00:00Z`);
-  end.setUTCDate(end.getUTCDate() + 30);
-  const cutoff = end.toISOString().slice(0, 10);
+  const cutoff = addCalendarDays(today, RENEWAL_WINDOW_DAYS);
   const key = (insurer: string, number: string | null) => JSON.stringify([insurer, number]);
   const renewed = new Set(policies.map((p) => key(p.insurer, p.previous_policy_number)));
   return policies

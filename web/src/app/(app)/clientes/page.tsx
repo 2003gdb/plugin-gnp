@@ -1,10 +1,11 @@
 import { requireAgent } from '@/lib/auth';
-import { readAgendaSession } from '@/lib/crm/agenda-session';
+import { readCrmSession } from '@/lib/crm/agenda-session';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import type { PortalIssue } from '@/lib/engine-portal/result';
 import Link from 'next/link';
 import type { JSX } from 'react';
 import { ClientsPageView } from '@/components/crm/clients-page';
+import { loadAttentionQueue, toBotCaseRows } from '@/lib/crm/attention-queue-data';
 import { listClients, listInsurers, loadClientDetail } from '@/lib/crm/clients-data';
 import { loadAttention } from '@/lib/crm/attention';
 import { panelTab, parseListQuery } from '@/lib/crm/list-query';
@@ -19,7 +20,7 @@ export default async function ClientesPage({
   searchParams,
 }: PageProps<'/clientes'>): Promise<JSX.Element> {
   const agent = await requireAgent();
-  const access = await readAgendaSession();
+  const access = await readCrmSession();
   if (!access.ok) return <AgendaUnavailable issue={access.error} />;
   const params = await searchParams;
   const query = parseListQuery(params);
@@ -34,17 +35,22 @@ export default async function ClientesPage({
     loadAttention({
       db: supabase,
       agentId: agent.id,
-      session: { ok: true, value: access.value.session },
-      filter: query.attention,
-      canCreateProspects: true,
+      session: access.value.engineSession,
+      filter: access.value.hasBotEngine ? (query.attention ?? 'todas') : null,
+      hasBotEngine: access.value.hasBotEngine,
     }),
   ]);
+  const attentionQueue = await loadAttentionQueue(agent.id, {
+    hasBotEngine: access.value.hasBotEngine,
+    botCases: toBotCaseRows(attention),
+  });
   return (
     <ClientsPageView
       scope={agent.id}
       query={query}
       page={page}
       attention={attention}
+      attentionQueue={attentionQueue}
       open={open}
       tab={panelTab(query, params['tab'])}
       insurers={insurers}

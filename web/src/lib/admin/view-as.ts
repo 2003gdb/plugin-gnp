@@ -2,8 +2,14 @@ import 'server-only';
 
 // "Ver como": an allowed admin, signed in with MFA on their own account, sees another agent's clients
 // list and panels exactly as the agent does, read with the service client. Never the agent's password or
-// session. Views are logged. Owners can also edit commercial records through server actions that
-// record the owner as the author.
+// session. Every view is logged; edits of people, cars and policies go through portfolio-actions.ts,
+// which record the admin as their author.
+import type { AttentionQueue } from '@/lib/crm/attention-queue';
+import {
+  loadAttentionQueue,
+  loadCarrierPolicySnapshot,
+  toBotCaseRows,
+} from '@/lib/crm/attention-queue-data';
 import {
   contactLinks,
   queryClientRecord,
@@ -19,7 +25,7 @@ import { logger } from '@/platform/logger';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import { notFound } from 'next/navigation';
 import type { Database } from '@/types/database';
-import { isUuid, requireAdmin, type AdminRole } from './admins';
+import { isUuid, requireAdmin } from './admins';
 import { viewAsPortalSession } from './view-as-portal';
 
 export async function viewedAgent(
@@ -41,31 +47,41 @@ export async function viewedAgent(
 }
 
 /** One page of the agent's clients, with the same filters and search as the agent's own list. */
-export function viewedClients(
+export async function viewedClients(
   agentId: string,
   query: ListQuery,
   offset: number,
 ): Promise<ClientPage> {
-  return queryClients(createAdminClient(), agentId, { query, offset });
+  const carrierSnapshot = await loadCarrierPolicySnapshot(agentId);
+  return queryClients(createAdminClient(), agentId, { query, offset, carrierSnapshot });
 }
 
 export function viewedInsurers(agentId: string): Promise<string[]> {
   return queryInsurers(createAdminClient(), agentId);
 }
 
-/** The agent's "Por atender" counts and rows. Prospect creation requires the owner role. */
+/** The agent's "Por atender" counts and, with a filter, its rows (new people become prospects). */
 export async function viewedAttention(
   agentId: string,
   filter: AttentionFilter | null,
-  role: AdminRole,
 ): Promise<Attention> {
   return loadAttention({
     db: createAdminClient(),
     agentId,
     session: await viewAsPortalSession(agentId),
     filter,
-    canCreateProspects: role === 'owner',
   });
+}
+
+/** The agent's Momento 2 attention queue in admin "ver como" (read-only). */
+export async function viewedAttentionQueue(
+  agentId: string,
+  attention: Attention,
+): Promise<AttentionQueue> {
+  const botCases = toBotCaseRows(attention);
+  const hasBotEngine =
+    botCases.length > 0 || Object.values(attention.counts).some((count) => count > 0);
+  return loadAttentionQueue(agentId, { hasBotEngine, botCases });
 }
 
 /** The agent's client panel, with the agent's linked cases (read only). Commercial edits stay with the agent. */
@@ -88,10 +104,10 @@ export async function viewedClient(
 }
 
 /** The admin acting (an admin without the second factor goes to verify it), or a plain 404. */
-export async function requireViewAs(agentId: string): Promise<{ id: string; role: AdminRole }> {
+export async function requireViewAs(agentId: string): Promise<string> {
   const admin = await requireAdmin();
   if (!isUuid(agentId)) notFound();
-  return admin;
+  return admin.id;
 }
 
 type Tables = Database['public']['Tables'];
