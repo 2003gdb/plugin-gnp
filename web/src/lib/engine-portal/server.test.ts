@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadCaseWorkspace } from '@/app/actions/case-file';
 import { changeEngineAssistant, sendCaseControl } from '@/app/actions/case-controls';
-import { enginePortalSession } from './server';
+import { agendaPortalSession, enginePortalSession } from './server';
 import { ACTION, CONVERSATION, TENANT, fixtureCatalog, fixtureRows } from './test-support/fixture';
 
 const sdk = vi.hoisted(() => ({
@@ -44,6 +44,7 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'synthetic-publishable-key');
   vi.stubEnv('SUPABASE_SECRET_KEY', 'synthetic-server-secret');
   vi.stubEnv('APP_URL', 'http://127.0.0.1:4300');
+  vi.stubEnv('PORTAL_REQUIRE_MFA', 'true');
   vi.stubEnv('PORTAL_BACKEND_URL', 'http://127.0.0.1:4301');
   vi.stubEnv('PORTAL_BACKEND_BYPASS_SECRET', 'synthetic-backend-bypass');
   sdk.claims.mockReset().mockResolvedValue({ data: { claims: verified }, error: null });
@@ -75,6 +76,28 @@ describe('CRM-01 · verified session composes with the real portal and server ac
       expect(fetcher).not.toHaveBeenCalled();
     },
   );
+
+  it.each([undefined, 'false', 'true'])(
+    'requires MFA for engine files independently of the legacy agenda setting (%s)',
+    async (setting) => {
+      vi.stubEnv('PORTAL_REQUIRE_MFA', setting);
+      sdk.claims.mockResolvedValue({ data: { claims: { ...verified, aal: 'aal1' } }, error: null });
+      expect(await enginePortalSession()).toEqual({ ok: false, error: 'mfa' });
+      expect(await loadCaseWorkspace(CONVERSATION)).toEqual({ ok: false, error: 'mfa' });
+      expect(sdk.session).not.toHaveBeenCalled();
+      expect(fetcher).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps AUTO intake behind AAL2 when the legacy agenda accepts AAL1', async () => {
+    vi.stubEnv('PORTAL_REQUIRE_MFA', 'false');
+    sdk.claims.mockResolvedValue({ data: { claims: { ...verified, aal: 'aal1' } }, error: null });
+    const result = await agendaPortalSession();
+    if (!result.ok) throw new Error('missing agenda session');
+
+    expect(await result.value.client.autoIntake(CONVERSATION)).toEqual({ ok: false, error: 'mfa' });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 
   it('denies a failed verified-claims request before reading the cookie session', async () => {
     sdk.claims.mockResolvedValue({ data: null, error: { code: 'synthetic-error' } });

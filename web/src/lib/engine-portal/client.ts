@@ -40,7 +40,7 @@ const ORDER: Readonly<Record<CaseReadView, string>> = {
   portal_actions: 'created_at,action_id',
 };
 
-interface ReadRequest<T> {
+export interface ReadRequest<T> {
   readonly view: CaseReadView;
   readonly schema: z.ZodType<T>;
   readonly conversationId?: string;
@@ -115,7 +115,7 @@ async function catalog(options: PortalClientOptions): Promise<PortalResult<Captu
     if (!response.ok)
       return {
         ok: false,
-        error: response.status === 404 ? 'not_configured' : failure(response.status),
+        error: response.status === 404 ? 'not_configured' : failure(response.status, options.requireMfa),
       };
     const json: unknown = await response.json();
     const parsed = captureCatalogSchema.safeParse(json);
@@ -132,12 +132,13 @@ export interface PortalClientOptions {
   readonly tenantId: string;
   readonly backendUrl: string | undefined;
   readonly bypassSecret: string | undefined;
+  readonly requireMfa?: boolean;
   readonly fetcher?: typeof fetch;
 }
 
-function failure(status: number): PortalIssue {
+function failure(status: number, requireMfa = true): PortalIssue {
   if (status === 401) return 'session';
-  if (status === 403) return 'mfa';
+  if (status === 403) return requireMfa ? 'mfa' : 'forbidden';
   if (status === 404) return 'not_found';
   return 'unavailable';
 }
@@ -166,7 +167,7 @@ async function readPage<T>(
       'Accept-Profile': 'portal_api',
     },
   });
-  if (!response.ok) return { ok: false, error: failure(response.status) };
+  if (!response.ok) return { ok: false, error: failure(response.status, options.requireMfa) };
   const json: unknown = await response.json();
   const parsed = z.array(input.schema).safeParse(json);
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: 'invalid_data' };
@@ -219,20 +220,20 @@ const PROBLEM_ISSUES: Readonly<Partial<Record<ProblemReason, PortalIssue>>> = {
   conversation_not_found: 'not_found',
 };
 
-function rejectedProblem(json: unknown, status: number): PortalFailure {
+function rejectedProblem(json: unknown, status: number, requireMfa = true): PortalFailure {
   const problem = problemSchema.safeParse(json);
   if (
     !problem.success ||
     problem.data.status !== status ||
     problemStatuses[problem.data.reason] !== status
   )
-    return { ok: false, error: failure(status) };
+    return { ok: false, error: failure(status, requireMfa) };
   const { reason } = problem.data;
   const kind = problem.data.spec_error?.kind;
   const issue = kind === undefined ? undefined : SPEC_ISSUES[kind];
   return {
     ok: false,
-    error: issue ?? PROBLEM_ISSUES[reason] ?? failure(status),
+    error: issue ?? PROBLEM_ISSUES[reason] ?? failure(status, requireMfa),
     reason,
     // A server failure could follow a committed transaction; never unlock a new intent for it.
     ...(status < 500 ? { definitive: true as const } : {}),
@@ -266,7 +267,7 @@ async function capture(
       },
     );
     const json: unknown = await response.json();
-    if (!response.ok) return rejectedProblem(json, response.status);
+    if (!response.ok) return rejectedProblem(json, response.status, options.requireMfa);
     const result = actionAcceptedSchema.safeParse(json);
     return response.status === 202 && result.success && result.data.action_id === action.action_id
       ? { ok: true, value: result.data }

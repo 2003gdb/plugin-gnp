@@ -2,6 +2,8 @@ import 'server-only';
 
 // Who is an admin. Owners come from ADMIN_USER_IDS and can name or remove admins; named admins are rows
 // of public.portal_admins and can only look ("ver como"). Every check starts from the verified session.
+import { notFound, redirect } from 'next/navigation';
+import { getCurrentAgent } from '@/lib/auth';
 import { readAgendaSession } from '@/lib/crm/agenda-session';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { serverConfig } from '@/platform/config/server';
@@ -37,12 +39,25 @@ async function namedAdminIds(): Promise<string[]> {
   return data.map((r) => r.user_id);
 }
 
-/** The signed-in account (with MFA) and its admin role, or null. */
+/** The verified signed-in account and its admin role, or null. */
 export async function currentAdmin(): Promise<{ id: string; role: AdminRole } | null> {
   const access = await readAgendaSession();
   const id = access.ok ? access.value.agentId : null;
   const role = roleOf(id, serverConfig().adminUserIds, id === null ? [] : await namedAdminIds());
   return id !== null && role !== null ? { id, role } : null;
+}
+
+/** An admin without AAL2 is sent to verify it; anyone else gets a plain 404. */
+export async function requireAdmin(): Promise<{ id: string; role: AdminRole }> {
+  const admin = await currentAdmin();
+  if (admin !== null) return admin;
+  const agent = await getCurrentAgent();
+  if (
+    agent !== null &&
+    roleOf(agent.id, serverConfig().adminUserIds, await namedAdminIds()) !== null
+  )
+    redirect('/verificar');
+  notFound();
 }
 
 export async function listAccounts(): Promise<Account[]> {

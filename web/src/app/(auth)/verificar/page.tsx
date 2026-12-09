@@ -7,6 +7,7 @@ import { VerificationForm } from './verification-form';
 
 export default async function VerifyPage(): Promise<JSX.Element> {
   await requireAgent();
+  // Engine case files still need AAL2 when the legacy CRM does not require MFA.
   const client = await createClient();
   const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
   if (error === null && data.currentLevel === 'aal2') redirect('/clientes');

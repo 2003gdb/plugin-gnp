@@ -27,15 +27,15 @@ type Fields = Record<string, Json>;
 export type PortfolioPayload = {
   batch: string;
   contacts_batch: string;
-  /** Imported contacts to complete; `review` is their "⚠ Revisar" text under the current rules. */
-  people: { key: string; fields: Fields; review: string | null }[];
+  /** Imported contacts to complete. */
+  people: { key: string; fields: Fields }[];
   new_people: { ref: string; name: string }[];
   groups: { member: string; main: string }[];
   drop_contacts: string[];
   vehicles: { ref: string; owner: string | null; fields: Fields }[];
   policies: {
     ref: string;
-    vehicle: string;
+    vehicle: string | null;
     fields: Fields;
     people: { person: string; role: Role }[];
   }[];
@@ -96,6 +96,48 @@ class RowReader {
 
 const t = (max: number) => (raw: string) => text(raw, max);
 const upper = (max: number) => (raw: string) => text(raw.toUpperCase().replace(/\s+/gu, ''), max);
+
+const LINE_MAP: Readonly<Record<string, string>> = {
+  AUTO: 'autos',
+  AUTOS: 'autos',
+  AUTOMOVIL: 'autos',
+  AUTOMOVILES: 'autos',
+  VIDA: 'vida',
+  GMM: 'gastos_medicos',
+  'GASTOS MEDICOS': 'gastos_medicos',
+  'GASTOS MEDICOS MAYORES': 'gastos_medicos',
+  HOGAR: 'hogar',
+  CASA: 'hogar',
+  DANOS: 'danos',
+  OTRO: 'otro',
+};
+
+function policyLine(raw: string): Read<string> {
+  const key = raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/gu, '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/gu, ' ');
+  if (key === '') return { ok: true, value: null };
+  const mapped = LINE_MAP[key];
+  return mapped === undefined ? { ok: false } : { ok: true, value: mapped };
+}
+
+const VEHICLE_DATA_FIELDS = [
+  'vin',
+  'plates',
+  'engine_number',
+  'brand',
+  'description',
+  'model_year',
+  'use',
+  'circulation_state',
+] as const;
+
+function hasVehicleData(fields: Fields): boolean {
+  return VEHICLE_DATA_FIELDS.some((key) => fields[key] !== null && fields[key] !== undefined);
+}
 
 const orNull = (v: string): string | null => (v === '' ? null : v);
 
@@ -176,6 +218,7 @@ function policyFields(r: RowReader): Fields {
     ),
   );
   return {
+    line: r.take('RAMO', policyLine),
     insurer: insurerOf(r.row.sheet),
     policy_number: r.take(K.poliza, t(60)) ?? r.take(K.numeroPoliza, t(60)),
     previous_policy_number: r.take('POLIZA ANTERIOR', t(60)),
@@ -264,16 +307,21 @@ function carKeyOf(r: RowReader): string {
   return plates === '' ? where(r.row) : plates;
 }
 
-/** One policy per row, its car (once per serie) and the people the row names. */
+/** One policy per row, its car when vehicle data is present (once per serie), and the people the row names. */
 function addRow(ctx: RowContext, r: RowReader): void {
   const { payload, person, cars, mainOf } = ctx;
-  const carKey = carKeyOf(r);
   const fields = vehicleFields(r);
-  let car = cars.get(carKey);
-  if (car === undefined) {
-    car = `v:${where(r.row)}`;
-    cars.set(carKey, car);
-    payload.vehicles.push({ ref: car, owner: person, fields });
+  let car: string | null = null;
+  if (hasVehicleData(fields)) {
+    const carKey = carKeyOf(r);
+    const existing = cars.get(carKey);
+    if (existing === undefined) {
+      car = `v:${where(r.row)}`;
+      cars.set(carKey, car);
+      payload.vehicles.push({ ref: car, owner: person, fields });
+    } else {
+      car = existing;
+    }
   }
   const people: { person: string; role: Role }[] = [];
   if (person !== null) people.push({ person, role: 'contratante' });
@@ -349,7 +397,6 @@ export function buildPortfolio(
       payload.people.push({
         key: d.importKey,
         fields: { ...personFields(rs, d, input.today), rfc: d.rfc },
-        review: d.notes.length > 0 ? d.notes.join('\n') : null,
       });
     const ctx: RowContext = { payload, person, cars: new Map(), mainOf };
     for (const r of rs) addRow(ctx, r);

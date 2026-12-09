@@ -5,7 +5,6 @@ import { CaseWorkspace } from './case-workspace';
 import { FactVersion } from './case-file-values';
 import { normalizedValueText } from './normalized-value';
 import { CaseList } from './case-list';
-import { ContactDataForm } from './contact-data-form';
 import { loadCaseFile } from '@/lib/engine-portal/case-file';
 import {
   ACTION,
@@ -91,19 +90,6 @@ describe('CRM-01 · concrete case workspace', () => {
     );
     expect(shown).toContain(`href="/clientes/casos/${CONVERSATION}"`);
     expect(shown).toContain('sin teléfono compartido');
-  });
-
-  it('legacy contact data has no form or save button and is never the engine case fallback', () => {
-    const html = renderToStaticMarkup(
-      createElement(ContactDataForm, {
-        name: 'Cliente sintético',
-        data: { marca: 'Dato antiguo' },
-      }),
-    );
-    expect(html).toContain('Dato antiguo');
-    expect(html).not.toContain('<form');
-    expect(html).not.toContain('<input');
-    expect(html).not.toContain('Guardar');
   });
 
   it('shows the normalized field value separately from a multi-field source quote', async () => {

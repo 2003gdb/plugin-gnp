@@ -9,10 +9,16 @@ const DOT: Record<AssistantTone, string> = {
   gray: 'bg-neutral-400',
 };
 
-export function AssistantStatusCard({ status }: { status: AssistantStatus }): JSX.Element {
+export function AssistantStatusCard({
+  status,
+  href = '/ajustes',
+}: {
+  status: AssistantStatus;
+  href?: string;
+}): JSX.Element {
   return (
     <Link
-      href="/ajustes"
+      href={href}
       className="press flex items-start gap-2.5 rounded-lg px-2.5 py-2 hover:bg-neutral-900/[0.04]"
     >
       <span aria-hidden className="grid h-5 w-4 shrink-0 place-items-center">

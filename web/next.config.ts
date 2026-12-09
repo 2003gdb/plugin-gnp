@@ -1,6 +1,8 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Node loads ExcelJS for report parsing. Its unused S3 reader has an optional SDK.
+  serverExternalPackages: ['exceljs'],
   // cacheComponents is off: almost every page reads the session cookie, so pages render per request.
   turbopack: {
     rules: {
@@ -10,6 +12,14 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // The OCR files (~MBs) keep their names across tesseract.js updates, so a day, not "immutable".
+  headers: () =>
+    Promise.resolve([
+      {
+        source: '/ocr/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }],
+      },
+    ]),
 };
 
 export default nextConfig;

@@ -1,69 +1,179 @@
 'use client';
+// Every edit in the client panel goes through here: one queue and one updated_at stamp per row, so a
+// profile, commercial or quote field of the same person never overwrites another. Saved values patch the
+// cached client, so the panel opens again with them.
 import { createContext, use, useEffect, useRef, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
+import { editFieldAction } from '@/app/(app)/clientes/portfolio-actions';
 import { updateContactField } from '@/app/actions/crm';
 import type { ClientDetail } from '@/lib/crm/clients-data';
 import type { ClientField } from '@/lib/crm/field';
+import { fieldDef, parseFieldValue, type Entity } from '@/lib/crm/portfolio-fields';
+import { patchPortfolio } from '@/lib/crm/portfolio-types';
 import { createContactEditor } from './contact-editor';
+import { ReloadIcon } from './icons';
 
 type Result = { ok: true } | { ok: false; error: string };
+type Editor = ReturnType<typeof createContactEditor>;
+
+/** The row a field belongs to, with the updated_at it was read with. */
+export interface RowTarget {
+  readonly entity: Entity;
+  readonly id: string;
+  readonly updatedAt: string;
+}
+
 interface Editing {
+  /** Commercial fields (name and lines) are the agent's only. */
   readonly disabled: boolean;
+  /** A save failed in a way only a reload fixes. */
+  readonly blocked: boolean;
   save(field: ClientField, value: unknown, patch: Partial<ClientDetail>): Promise<Result>;
+  /** A profile or quote field: the agent, or an admin in "ver como". */
+  saveRow(target: RowTarget, field: string, raw: string): Promise<Result>;
 }
 const EditingContext = createContext<Editing | null>(null);
 
+const COMMERCIAL: ReadonlySet<string> = new Set(['name', 'lines']);
+const NAME_PARTS: ReadonlySet<string> = new Set(['first_names', 'last_name_1', 'last_name_2']);
+
+function rowCommit(target: Pick<RowTarget, 'entity' | 'id'>, viewAs: string | undefined) {
+  return (input: { field: string; value: unknown; expectedUpdatedAt: string }) =>
+    editFieldAction({
+      entity: target.entity,
+      id: target.id,
+      field: input.field,
+      raw: typeof input.value === 'string' ? input.value : '',
+      expectedUpdatedAt: input.expectedUpdatedAt,
+      ...(viewAs === undefined ? {} : { agentId: viewAs }),
+    });
+}
+
+/** One editor per row, made on its first edit. The contact's own row also takes the commercial fields. */
+function useRowEditors(detail: ClientDetail, viewAs: string | undefined): (t: RowTarget) => Editor {
+  const [editors] = useState(() => {
+    const own = rowCommit({ entity: 'contact', id: detail.id }, viewAs);
+    const editor = createContactEditor(detail.updated_at, (input) =>
+      COMMERCIAL.has(input.field) ? updateContactField(detail.id, input) : own(input),
+    );
+    return new Map<string, Editor>([[`contact:${detail.id}`, editor]]);
+  });
+  return (target) => {
+    const key = `${target.entity}:${target.id}`;
+    const found = editors.get(key);
+    if (found !== undefined) return found;
+    const editor = createContactEditor(target.updatedAt, rowCommit(target, viewAs));
+    editors.set(key, editor);
+    return editor;
+  };
+}
+
+/** What the cached client gains from one saved field: the portfolio row and, for the person, the stamp. */
+function savedPatch(
+  now: ClientDetail,
+  target: RowTarget,
+  saved: { field: string; raw: string; updatedAt: string },
+): Partial<ClientDetail> | null {
+  const { field, raw, updatedAt } = saved;
+  const def = fieldDef(target.entity, field);
+  const parsed = def === undefined ? null : parseFieldValue(def, raw);
+  if (parsed?.ok !== true || now.portfolio === null) return null;
+  const portfolio = patchPortfolio(now.portfolio, {
+    entity: target.entity,
+    id: target.id,
+    field,
+    value: parsed.value,
+    updatedAt,
+  });
+  const own = target.entity === 'contact' && target.id === now.id;
+  if (!own) return { portfolio };
+  const { person } = portfolio;
+  if (!NAME_PARTS.has(field) || person.person_type === 'moral') {
+    return field === 'phone'
+      ? { portfolio, phone: person.phone, updated_at: updatedAt }
+      : { portfolio, updated_at: updatedAt };
+  }
+  const name = [person.first_names, person.last_name_1, person.last_name_2]
+    .map((part) => part?.trim() ?? '')
+    .filter(Boolean)
+    .join(' ');
+  return { name, portfolio: { ...portfolio, person: { ...person, name } }, updated_at: updatedAt };
+}
+
+function Blocked({ onReload }: { onReload: () => void }): JSX.Element {
+  return (
+    <div
+      role="alert"
+      className="mb-4 flex items-center justify-between gap-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900"
+    >
+      No se guardó el último cambio.
+      <button
+        type="button"
+        onClick={onReload}
+        className="press inline-flex items-center gap-1.5 rounded-md px-2 py-1 font-medium hover:bg-amber-100"
+      >
+        <ReloadIcon />
+        Recargar
+      </button>
+    </div>
+  );
+}
+
 export function ContactEditing({
   detail,
+  viewAs,
   onChange,
   onReload,
   children,
 }: {
   detail: ClientDetail;
+  viewAs?: string | undefined;
   onChange: (patch: Partial<ClientDetail>) => void;
   onReload: () => void;
   children: ReactNode;
 }): JSX.Element {
   const [blocked, setBlocked] = useState(false);
-  const [pending, setPending] = useState(0);
-  const changed = useRef(onChange);
+  const latest = useRef({ detail, onChange });
   useEffect(() => {
-    changed.current = onChange;
-  }, [onChange]);
-  const [editor] = useState(() =>
-    createContactEditor(detail.updated_at, (input) => updateContactField(detail.id, input)),
-  );
+    latest.current = { detail, onChange };
+  }, [detail, onChange]);
+  const editorFor = useRowEditors(detail, viewAs);
   const disabled = !detail.canEditCommercial || blocked;
+  function publish(patch: Partial<ClientDetail>): void {
+    const current = latest.current;
+    current.detail = { ...current.detail, ...patch };
+    current.onChange(patch);
+  }
   async function save(
     field: ClientField,
     value: unknown,
     patch: Partial<ClientDetail>,
   ): Promise<Result> {
-    if (disabled)
-      return { ok: false, error: 'La edición no está disponible. Actualiza el contacto.' };
-    setPending((count) => count + 1);
+    if (disabled) return { ok: false, error: 'Recarga la ficha para seguir guardando.' };
+    const editor = editorFor({ entity: 'contact', id: detail.id, updatedAt: detail.updated_at });
     const result = await editor.save({ field, value });
-    setPending((count) => count - 1);
-    if (result.ok) changed.current({ ...patch, updated_at: result.updatedAt });
+    if (result.ok) publish({ ...patch, updated_at: result.updatedAt });
     else if (result.code !== 'invalid') setBlocked(true);
     return result;
   }
+  async function saveRow(target: RowTarget, field: string, raw: string): Promise<Result> {
+    if (blocked) return { ok: false, error: 'Recarga la ficha para seguir guardando.' };
+    const result = await editorFor(target).save({ field, value: raw });
+    if (!result.ok) {
+      if (result.code !== 'invalid') setBlocked(true);
+      return result;
+    }
+    const patch = savedPatch(latest.current.detail, target, {
+      field,
+      raw,
+      updatedAt: result.updatedAt,
+    });
+    if (patch !== null) publish(patch);
+    return { ok: true };
+  }
   return (
-    <EditingContext value={{ disabled, save }}>
-      {blocked ? (
-        <p role="alert" className="mb-3 text-sm text-amber-800">
-          No se confirmó el guardado. Conserva tu borrador; al actualizar se cargarán los valores
-          del servidor.
-        </p>
-      ) : null}
-      <button
-        type="button"
-        className="mb-4 text-sm underline"
-        disabled={pending > 0}
-        onClick={onReload}
-      >
-        Actualizar datos del contacto
-      </button>
+    <EditingContext value={{ disabled, blocked, save, saveRow }}>
+      {blocked ? <Blocked onReload={onReload} /> : null}
       {children}
     </EditingContext>
   );

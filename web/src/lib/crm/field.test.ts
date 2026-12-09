@@ -7,12 +7,9 @@ const input = (field: string, value: unknown) => ({
   expectedUpdatedAt: STAMP,
 });
 describe('directory metadata authority', () => {
-  it('keeps commercial relationship, interests and agenda alias apart from case facts', () => {
+  it('keeps interests and client name apart from case facts', () => {
     expect(fieldPatch(fieldSchema.parse(input('name', ' Agenda Ana ')))).toEqual({
       name: 'Agenda Ana',
-    });
-    expect(fieldPatch(fieldSchema.parse(input('clientType', 'cliente')))).toEqual({
-      client_type: 'cliente',
     });
     expect(fieldPatch(fieldSchema.parse(input('lines', ['autos', 'vida', 'autos'])))).toEqual({
       lines: ['autos', 'vida'],
@@ -44,27 +41,8 @@ describe('directory metadata authority', () => {
     ).toBe(false);
     expect(fieldSchema.parse(input('name', 'Ana')).expectedUpdatedAt).toBe(STAMP);
   });
-  it('preserves valid calendar days, leap days and explicit clearing', () => {
-    expect(fieldPatch(fieldSchema.parse(input('nextContactOn', '2028-02-29')))).toEqual({
-      next_contact_on: '2028-02-29',
-    });
-    expect(fieldPatch(fieldSchema.parse(input('nextContactOn', '')))).toEqual({
-      next_contact_on: null,
-    });
-  });
-  it.each([
-    '0000-01-01',
-    '2026-02-29',
-    '2026-02-30',
-    '2026-04-31',
-    '2026-13-01',
-    '2026-01-32',
-    '29/11/2026',
-  ])('does not normalize invalid day %s into a different date', (value) => {
-    expect(fieldSchema.safeParse(input('nextContactOn', value)).success).toBe(false);
-  });
-  it('refuses unknown commercial codes and oversized labels', () => {
-    expect(fieldSchema.safeParse(input('clientType', 'asegurado')).success).toBe(false);
+  it('refuses manual stage changes, unknown commercial codes and oversized labels', () => {
+    expect(fieldSchema.safeParse(input('clientType', 'cliente')).success).toBe(false);
     expect(fieldSchema.safeParse(input('lines', ['barcos'])).success).toBe(false);
     expect(fieldSchema.safeParse(input('name', 'a'.repeat(81))).success).toBe(false);
   });

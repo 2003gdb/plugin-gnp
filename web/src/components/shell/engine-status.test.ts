@@ -11,12 +11,21 @@ describe('CRM-01 · sidebar reports motor configuration without claiming deliver
     expect(engineSidebarStatus(false, live).title).toBe('Asistente deshabilitado');
     expect(engineSidebarStatus(true, live).title).toBe('Asistente habilitado');
   });
-  it('labels test connections explicitly and never claims a live answering assistant', () => {
+  it('labels test connections explicitly and shows neutral status when WhatsApp is not connected', () => {
     expect(engineSidebarStatus(true, { ...live, provider: 'test' })).toEqual({
       tone: 'gray',
       title: 'Modo prueba',
       detail: 'No envía mensajes a WhatsApp',
     });
-    expect(engineSidebarStatus(true, null).title).toBe('Revisar conexión');
+    expect(engineSidebarStatus(true, null)).toEqual({
+      tone: 'gray',
+      title: 'WhatsApp sin conectar',
+      detail: null,
+    });
+    expect(engineSidebarStatus(false, { ...live, status: 'pending' })).toEqual({
+      tone: 'gray',
+      title: 'WhatsApp sin conectar',
+      detail: null,
+    });
   });
 });

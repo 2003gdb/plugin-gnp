@@ -1,9 +1,9 @@
 'use server';
 
-// First onboarding screen: the agent's name and whether they are an agent or a broker.
+// Onboarding profile save: saves the agent's name and role and finishes onboarding straight into the CRM.
 import { revalidatePath } from 'next/cache';
 import { getCurrentAgent } from '@/lib/auth';
-import { profileSchema } from '@/lib/onboarding/profile';
+import { ONBOARDING_COMPLETE_STEP, profileSchema } from '@/lib/onboarding/profile';
 import { slugCandidate } from '@/lib/onboarding/slug';
 import { createClient } from '@/lib/supabase/server';
 import { logger } from '@/platform/logger';
@@ -20,14 +20,18 @@ function fail(error: string): { ok: false; error: string } {
   return { ok: false, error };
 }
 
-/** Saves the profile. An agent without a slug gets one; a slug already handed out never changes. */
+/** Saves the profile and marks onboarding complete. A slug already handed out never changes. */
 export async function saveAgentProfile(input: unknown): Promise<ActionResult> {
   const parsed = profileSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? INVALID_DATA);
   const agent = await getCurrentAgent();
   if (agent === null) return fail(SESSION_ERROR);
 
-  const profile = { name: parsed.data.name, agent_type: parsed.data.agentType };
+  const profile = {
+    name: parsed.data.name,
+    agent_type: parsed.data.agentType,
+    onboarding_step: Math.max(agent.onboarding_step, ONBOARDING_COMPLETE_STEP),
+  };
   const supabase = await createClient();
   const firstAttempt = agent.slug === null ? 0 : SLUG_ATTEMPTS - 1;
   for (let attempt = firstAttempt; attempt < SLUG_ATTEMPTS; attempt += 1) {
@@ -38,6 +42,7 @@ export async function saveAgentProfile(input: unknown): Promise<ActionResult> {
       .eq('id', agent.id);
     if (error === null) {
       revalidatePath('/bienvenida');
+      revalidatePath('/clientes');
       revalidatePath('/ajustes');
       return { ok: true };
     }

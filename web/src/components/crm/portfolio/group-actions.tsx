@@ -1,7 +1,7 @@
 'use client';
 
-// The person's group: who is the main person and who else is in it, with the three changes the owner and
-// admins can make. Each change asks to confirm first.
+// The person's group: who is in it, and the changes the owner and admins can make. Adding someone who is
+// already a client is one click; making main, taking out or creating a new person asks "¿Seguro?" first.
 import { useState, useTransition } from 'react';
 import type { JSX } from 'react';
 import {
@@ -9,96 +9,165 @@ import {
   groupAction,
   searchPeopleAction,
 } from '@/app/(app)/clientes/portfolio-actions';
-import type { Portfolio } from '@/lib/crm/portfolio-types';
+import { orText, type Portfolio } from '@/lib/crm/portfolio-types';
+import { CheckIcon, CloseIcon, IconButton, PlusIcon, StarIcon } from '../icons';
 
-const BTN = 'rounded-md border border-neutral-300 px-2.5 py-1 text-xs';
-
-/** A change waiting for "Sí, confirmar". */
+type Agent = { agentId: string } | Record<string, never>;
+type Run = () => Promise<{ ok: boolean; error?: string }>;
+/** A change waiting for "¿Seguro?". */
 interface Ask {
   text: string;
-  run: () => Promise<{ ok: boolean; error?: string }>;
-}
-type Agent = { agentId: string } | Record<string, never>;
-
-function GroupStatus({ group }: { group: Portfolio['group'] }): JSX.Element {
-  return (
-    <>
-      <p>
-        {group.main !== null
-          ? `Integrante del grupo de ${group.main.name}.`
-          : group.members.length > 0
-            ? 'Persona principal del grupo.'
-            : 'Sin grupo.'}
-      </p>
-      {group.members.length > 0 ? (
-        <ul className="list-disc pl-5 text-neutral-600">
-          {group.members.map((m) => (
-            <li key={m.id}>{m.name === '' ? 'Sin nombre' : m.name}</li>
-          ))}
-        </ul>
-      ) : null}
-    </>
-  );
+  run: Run;
 }
 
-function MemberButtons(props: {
-  personId: string;
-  agent: Agent;
-  onAsk: (ask: Ask) => void;
-}): JSX.Element {
-  const { personId, agent, onAsk } = props;
-  return (
-    <div className="flex flex-wrap gap-2">
-      <button
-        type="button"
-        className={BTN}
-        onClick={() => {
-          onAsk({
-            text: 'Hacer a esta persona la principal del grupo',
-            run: () => groupAction({ op: 'make_main', contactId: personId, ...agent }),
-          });
-        }}
-      >
-        Hacer principal
-      </button>
-      <button
-        type="button"
-        className={BTN}
-        onClick={() => {
-          onAsk({
-            text: 'Sacar a esta persona del grupo',
-            run: () => groupAction({ op: 'remove', contactId: personId, ...agent }),
-          });
-        }}
-      >
-        Sacar del grupo
-      </button>
-    </div>
-  );
-}
+const CHIP = 'rounded-full bg-neutral-100 px-2.5 py-0.5 text-[13px] text-neutral-700';
+const INPUT = 'w-full rounded-md border border-neutral-300 px-2.5 py-1.5 text-sm';
 
-function ConfirmBox(props: {
-  text: string;
+function Confirm(props: {
+  ask: Ask;
   pending: boolean;
   onNo: () => void;
   onYes: () => void;
 }): JSX.Element {
   return (
-    <div className="rounded-md border border-neutral-300 p-3">
-      <p className="mb-2">¿Confirmas? {props.text}.</p>
-      <div className="flex gap-2">
-        <button type="button" className={BTN} onClick={props.onNo}>
-          No
-        </button>
+    <div className="flex items-center gap-2 rounded-md bg-neutral-50 px-3 py-1.5 text-sm">
+      <span className="flex-1">{props.ask.text}</span>
+      <IconButton label="No" onClick={props.onNo}>
+        <CloseIcon />
+      </IconButton>
+      <IconButton label="Sí" disabled={props.pending} onClick={props.onYes}>
+        <CheckIcon />
+      </IconButton>
+    </div>
+  );
+}
+
+const CHIP_BUTTON = `${CHIP} press hover:bg-neutral-200`;
+
+interface MemberProps {
+  personId: string;
+  agent: Agent;
+  onRun: (run: Run) => void;
+  onAsk: (ask: Ask) => void;
+}
+
+/** Clients whose name matches (one click adds them) and, for a name not found, a new person. */
+function Matches(
+  props: MemberProps & { found: { id: string; name: string }[]; name: string },
+): JSX.Element {
+  const { personId, agent, name } = props;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {props.found
+        .filter((f) => f.id !== personId)
+        .map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            className={CHIP_BUTTON}
+            onClick={() => {
+              props.onRun(() =>
+                groupAction({ op: 'add', contactId: f.id, mainId: personId, ...agent }),
+              );
+            }}
+          >
+            + {f.name}
+          </button>
+        ))}
+      {name.length >= 3 ? (
         <button
           type="button"
-          disabled={props.pending}
-          className="rounded-md bg-neutral-900 px-2.5 py-1 text-xs text-white"
-          onClick={props.onYes}
+          className={CHIP_BUTTON}
+          onClick={() => {
+            props.onAsk({
+              text: `¿Crear a ${name}?`,
+              run: () =>
+                addRecordAction({
+                  kind: 'person',
+                  fields: { name },
+                  contactId: personId,
+                  ...agent,
+                }),
+            });
+          }}
         >
-          {props.pending ? 'Guardando…' : 'Sí, confirmar'}
+          + Nueva: {name}
         </button>
-      </div>
+      ) : null}
+    </div>
+  );
+}
+
+function AddMember(props: MemberProps): JSX.Element {
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState<{ id: string; name: string }[]>([]);
+  return (
+    <div className="space-y-2 pt-1">
+      <input
+        className={INPUT}
+        placeholder="Nombre"
+        aria-label="Buscar o crear integrante"
+        value={q}
+        maxLength={80}
+        onChange={(e) => {
+          setQ(e.target.value);
+          void searchPeopleAction({ q: e.target.value, ...props.agent }).then(setFound);
+        }}
+      />
+      <Matches {...props} found={found} name={q.trim()} />
+    </div>
+  );
+}
+
+function GroupRow(props: {
+  group: Portfolio['group'];
+  personId: string;
+  agent: Agent;
+  onAsk: (ask: Ask) => void;
+  onAdd: () => void;
+}): JSX.Element {
+  const { group, personId, agent, onAsk } = props;
+  const people = [
+    ...(group.main === null ? [] : [{ ...group.main, main: true }]),
+    ...group.members.map((m) => ({ ...m, main: false })),
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {people.map((m) => (
+        <span key={m.id} className={CHIP}>
+          {m.main ? '★ ' : ''}
+          {orText(m.name, 'Sin nombre')}
+        </span>
+      ))}
+      {group.main === null ? null : (
+        <>
+          <IconButton
+            label="Hacer principal"
+            onClick={() => {
+              onAsk({
+                text: '¿Hacer principal?',
+                run: () => groupAction({ op: 'make_main', contactId: personId, ...agent }),
+              });
+            }}
+          >
+            <StarIcon />
+          </IconButton>
+          <IconButton
+            label="Sacar del grupo"
+            onClick={() => {
+              onAsk({
+                text: '¿Sacar del grupo?',
+                run: () => groupAction({ op: 'remove', contactId: personId, ...agent }),
+              });
+            }}
+          >
+            <CloseIcon />
+          </IconButton>
+        </>
+      )}
+      <IconButton label="Agregar integrante" onClick={props.onAdd}>
+        <PlusIcon />
+      </IconButton>
     </div>
   );
 }
@@ -112,137 +181,41 @@ export function GroupActions(props: {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string>();
   const [ask, setAsk] = useState<Ask | null>(null);
+  const [adding, setAdding] = useState(false);
   const agent: Agent = props.agentId === undefined ? {} : { agentId: props.agentId };
-  const run = (): void => {
-    if (ask === null) return;
+  const run = (action: Run): void => {
     start(async () => {
-      const res = await ask.run();
+      const res = await action();
       setAsk(null);
       if (!res.ok) setError(res.error ?? 'No se pudo guardar.');
       else props.onDone();
     });
   };
   return (
-    <div className="space-y-2 text-sm">
-      <GroupStatus group={group} />
-      {group.main !== null ? (
-        <MemberButtons personId={person.id} agent={agent} onAsk={setAsk} />
-      ) : null}
-      <AddMember personId={person.id} agent={agent} onAsk={setAsk} />
+    <div className="space-y-2 pt-1 text-sm">
+      <GroupRow
+        group={group}
+        personId={person.id}
+        agent={agent}
+        onAsk={setAsk}
+        onAdd={() => {
+          setAdding(!adding);
+        }}
+      />
+      {adding ? <AddMember personId={person.id} agent={agent} onRun={run} onAsk={setAsk} /> : null}
       {ask === null ? null : (
-        <ConfirmBox
-          text={ask.text}
+        <Confirm
+          ask={ask}
           pending={pending}
           onNo={() => {
             setAsk(null);
           }}
-          onYes={run}
+          onYes={() => {
+            run(ask.run);
+          }}
         />
       )}
       {error === undefined ? null : <p className="text-red-700">{error}</p>}
     </div>
-  );
-}
-
-function FoundPeople(props: {
-  found: { id: string; name: string }[];
-  personId: string;
-  agent: Agent;
-  onAsk: (ask: Ask) => void;
-}): JSX.Element {
-  return (
-    <ul className="space-y-1">
-      {props.found
-        .filter((f) => f.id !== props.personId)
-        .map((f) => (
-          <li key={f.id}>
-            <button
-              type="button"
-              className="text-left text-sm underline"
-              onClick={() => {
-                props.onAsk({
-                  text: `Agregar a ${f.name} a este grupo`,
-                  run: () =>
-                    groupAction({
-                      op: 'add',
-                      contactId: f.id,
-                      mainId: props.personId,
-                      ...props.agent,
-                    }),
-                });
-              }}
-            >
-              {f.name}
-            </button>
-          </li>
-        ))}
-    </ul>
-  );
-}
-
-function NewPerson(props: {
-  personId: string;
-  agent: Agent;
-  onAsk: (ask: Ask) => void;
-}): JSX.Element {
-  const [name, setName] = useState('');
-  return (
-    <div className="flex gap-2">
-      <input
-        className="flex-1 rounded-md border border-neutral-300 px-2 py-1 text-sm"
-        placeholder="O persona nueva: nombre completo"
-        value={name}
-        maxLength={80}
-        onChange={(e) => {
-          setName(e.target.value);
-        }}
-      />
-      <button
-        type="button"
-        disabled={name.trim().length < 3}
-        className={BTN}
-        onClick={() => {
-          props.onAsk({
-            text: `Crear a ${name.trim()} y agregarla al grupo`,
-            run: () =>
-              addRecordAction({
-                kind: 'person',
-                fields: { name },
-                contactId: props.personId,
-                ...props.agent,
-              }),
-          });
-        }}
-      >
-        Crear
-      </button>
-    </div>
-  );
-}
-
-function AddMember(props: {
-  personId: string;
-  agent: Agent;
-  onAsk: (ask: Ask) => void;
-}): JSX.Element {
-  const [q, setQ] = useState('');
-  const [found, setFound] = useState<{ id: string; name: string }[]>([]);
-  return (
-    <details className="rounded-md border border-neutral-200 p-2">
-      <summary className="cursor-pointer text-xs">Agregar integrante</summary>
-      <div className="mt-2 space-y-2">
-        <input
-          className="w-full rounded-md border border-neutral-300 px-2 py-1 text-sm"
-          placeholder="Buscar cliente por nombre"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            void searchPeopleAction({ q: e.target.value, ...props.agent }).then(setFound);
-          }}
-        />
-        <FoundPeople found={found} {...props} />
-        <NewPerson {...props} />
-      </div>
-    </details>
   );
 }

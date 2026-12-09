@@ -1,5 +1,5 @@
-// Turns Excel rows into one CRM contact per person. Every cell of every row is kept: the main policy
-// fills the searchable columns and each row is written whole, as text, in the contact's history.
+// Turns Excel rows into one CRM contact per person: name, phone, RFC and kind of client. Cars and
+// policies come next from portfolio.ts, which keeps every cell of every row.
 import { K, cancelled, fullName, get, isDate, phone10, rowNotes, validRfc } from './checks.ts';
 import type { Database, Json } from '../../types/database.ts';
 import { normKey } from './sheet.ts';
@@ -21,19 +21,16 @@ export interface ContactDraft {
   readonly phone: string | null;
   readonly wa_id: string | null;
   readonly rfc: string | null;
-  readonly vin: string | null;
-  readonly plates: string | null;
-  readonly policy_number: string | null;
+  /** Start of the main policy: a shared phone stays with the newest one. */
   readonly policy_start_on: string | null;
-  readonly coverage: string | null;
   readonly client_type: 'prospecto' | 'cliente' | 'antiguo_cliente';
   readonly lines: readonly string[];
   /** Insurers of this person's rows, for the list filter. */
   readonly insurers: readonly string[];
+  /** Where the contact came from (`_import`), so the portfolio step and a rollback find it. */
   readonly data: Record<string, Json>;
+  /** For the private review list of the person importing; not stored. */
   readonly notes: readonly string[];
-  /** Cells written into `data`, to prove nothing was dropped. */
-  readonly cellCount: number;
 }
 
 const where = (r: SourceRow): string => `${r.sheet}!${String(r.row)}`;
@@ -77,18 +74,6 @@ function clientType(rows: readonly SourceRow[], today: string): ContactDraft['cl
 
 const fits = (v: string, max: number): string | null => (v !== '' && v.length <= max ? v : null);
 
-function rowText(r: SourceRow): string {
-  return [
-    `Origen: hoja ${r.sheet}, fila ${String(r.row)}`,
-    ...r.cells.map((c) => `${c.title}: ${c.value}`),
-  ].join('\n');
-}
-
-function blockTitle(r: SourceRow, i: number): string {
-  const pol = get(r, K.poliza);
-  return `Póliza ${String(i + 1)} · ${r.sheet}${pol === '' ? '' : ` ${pol}`} (fila ${String(r.row)})`;
-}
-
 export interface BuildInput {
   readonly batch: string;
   readonly fileSha256: string;
@@ -100,8 +85,6 @@ export function draftContact(rows: readonly SourceRow[], input: BuildInput): Con
   if (main === undefined) throw new Error('empty group');
   const sorted = [...rows].sort((a, b) => get(b, K.inicio).localeCompare(get(a, K.inicio)));
   const notes = sorted.flatMap((r) => rowNotes(r).map((n) => `${where(r)}: ${n}`));
-  const data: Record<string, Json> = {};
-  sorted.forEach((r, i) => (data[blockTitle(r, i)] = rowText(r)));
   const cells = sorted.map(where);
   // The RFC with homoclave wins (César, 2026-12-01): the main row's if it has one, else the newest
   // row's that does; only without any does the RFC stay as written (its rows are flagged).
@@ -109,14 +92,8 @@ export function draftContact(rows: readonly SourceRow[], input: BuildInput): Con
   const homoclaves = new Set(sorted.map(normRfc).filter(validRfc));
   if (homoclaves.size > 1)
     notes.push(`${String(homoclaves.size)} RFC con homoclave distinta: confirmar cuál es`);
-  const coverage = [get(main, K.paquete), main.sheet, get(main, K.producto)].filter(
-    (p) => p !== '',
-  );
-  data['_import'] = {
-    batch: input.batch,
-    file_sha256: input.fileSha256,
-    cells,
-    key: cells.join(','),
+  const data = {
+    _import: { batch: input.batch, file_sha256: input.fileSha256, cells, key: cells.join(',') },
   };
   return {
     importKey: cells.join(','),
@@ -124,17 +101,12 @@ export function draftContact(rows: readonly SourceRow[], input: BuildInput): Con
     phone: phone10(main) ?? sorted.map(phone10).find((p) => p !== null) ?? null,
     wa_id: null,
     rfc: fits(rfc, 13),
-    vin: fits(get(main, K.serie).toUpperCase(), 17),
-    plates: fits(get(main, K.placas).toUpperCase(), 10),
-    policy_number: fits(get(main, K.poliza), 60),
     policy_start_on: isDate(get(main, K.inicio)) ? get(main, K.inicio) : null,
-    coverage: fits(coverage.join(' · '), 500),
     client_type: clientType(rows, input.today),
     lines: ['autos'],
     insurers: [...new Set(rows.map((r) => insurerOf(r.sheet)))].sort(byCodePoint),
     data,
     notes,
-    cellCount: rows.reduce((n, r) => n + r.cells.length, 0),
   };
 }
 
@@ -169,22 +141,16 @@ export function assignPhones(
   });
 }
 
-/** The row for public.contacts, with the review notes on top of the history. */
+/** The row for public.contacts. */
 export function contactRow(d: ContactDraft, agentId: string): ContactInsert {
-  const data = d.notes.length > 0 ? { '⚠ Revisar': d.notes.join('\n'), ...d.data } : d.data;
   return {
     agent_id: agentId,
     name: d.name,
     wa_id: d.wa_id,
     rfc: d.rfc,
-    vin: d.vin,
-    plates: d.plates,
-    policy_number: d.policy_number,
-    policy_start_on: d.policy_start_on,
-    coverage: d.coverage,
     client_type: d.client_type,
     lines: [...d.lines],
     insurers: [...d.insurers],
-    data,
+    data: d.data,
   };
 }

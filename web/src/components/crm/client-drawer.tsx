@@ -1,19 +1,19 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { Tab } from '@/lib/crm/list-query';
 import { Avatar } from './avatar';
-import { ClientDetails, DetailsSkeleton } from './client-details';
+import { DetailsSkeleton } from './client-details';
+import { ClientProfile } from './client-profile';
 import { ContactEditing } from './contact-editing';
+import { ClientHistory } from './client-history';
+import { ClientFinances } from './finance/client-finances';
 import { ContactPanels } from './contact-panels';
-import { activateDrawer } from './drawer-focus';
+import { useModalDialog } from './drawer-focus';
 import { EmbeddedCases } from './embedded-case';
-import { formatPhone } from './format';
-import { HistoricalDetails } from './historical-details';
+import { contactPhone, formatPhone } from './format';
 import { PortfolioDetails } from './portfolio/portfolio-details';
-import { PortfolioSummary } from './portfolio/portfolio-summary';
-import { MessageThread } from './message-thread';
 import { SaveIndicator, SaveStatusProvider } from './save-status';
 
 export type { Tab } from '@/lib/crm/list-query';
@@ -23,34 +23,25 @@ interface Props {
   revision: number;
   error: string | undefined;
   initialTab: Tab;
+  hasBotEngine: boolean;
   onClose: () => void;
   onChange: (patch: Partial<ClientDetail>) => void;
   onReload: () => void;
-  /** The agent an admin is looking at ("ver como"): portfolio edits act for that agent. */
+  /** The agent an admin is looking at ("ver como"). */
   viewAs?: string | undefined;
 }
-const TABS = [
-  ['datos', 'Resumen'],
-  ['mas', 'Más información'],
-  ['conversacion', 'Conversación anterior'],
-  ['expedientes', 'Expedientes'],
+const CRM_TABS = [
+  ['datos', 'Perfil'],
+  ['cotizacion', 'Cotización'],
+  ['finanzas', 'Finanzas'],
 ] as const;
+const TABS = [...CRM_TABS, ['whatsapp', 'WhatsApp']] as const;
 
-function useDrawerDialog() {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const element = dialog.current;
-    if (element === null) return;
-    const previous = document.activeElement;
-    return activateDrawer(element, () => {
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-    });
-  }, []);
-  return dialog;
-}
 export function ClientDrawer(props: Props): JSX.Element {
-  const [tab, setTab] = useState<Tab>(props.initialTab);
-  const dialog = useDrawerDialog();
+  const [selectedTab, setTab] = useState<Tab>(props.initialTab);
+  const tabs = props.hasBotEngine ? TABS : CRM_TABS;
+  const [tab, label] = tabs.find(([id]) => id === selectedTab) ?? TABS[0];
+  const dialog = useModalDialog();
   function pick(next: Tab): void {
     setTab(next);
     const url = new URL(window.location.href);
@@ -73,12 +64,17 @@ export function ClientDrawer(props: Props): JSX.Element {
       className="panel-in fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none border-0 bg-white p-0 shadow-[-12px_0_40px_rgba(0,0,0,0.08)] backdrop:bg-neutral-900/15 sm:inset-y-2 sm:right-2 sm:h-[calc(100dvh-1rem)] sm:w-[min(720px,calc(100vw-2rem))] sm:rounded-xl sm:border sm:border-neutral-200/80"
     >
       <div className="flex h-full flex-col">
-        <Header summary={props.summary} onClose={props.onClose} />
-        <DrawerTabs tab={tab} onPick={pick} />
+        <Header
+          summary={props.summary}
+          onClose={props.onClose}
+          detail={props.detail}
+          error={props.error}
+        />
+        <DrawerTabs tabs={tabs} tab={tab} onPick={pick} />
         <div
           id="contact-panel"
           role="tabpanel"
-          aria-label={TABS.find(([id]) => id === tab)?.[1]}
+          aria-label={label}
           className="min-h-0 flex-1 overflow-y-auto px-5 py-5"
         >
           {props.error === undefined ? null : (
@@ -94,7 +90,6 @@ export function ClientDrawer(props: Props): JSX.Element {
               {...props}
               detail={props.detail}
               tab={tab}
-              onPick={pick}
             />
           )}
         </div>
@@ -102,21 +97,29 @@ export function ClientDrawer(props: Props): JSX.Element {
     </dialog>
   );
 }
-function DrawerTabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }): JSX.Element {
+function DrawerTabs({
+  tabs,
+  tab,
+  onPick,
+}: {
+  tabs: readonly (typeof TABS)[number][];
+  tab: Tab;
+  onPick: (tab: Tab) => void;
+}): JSX.Element {
   return (
     <div
       role="tablist"
       aria-label="Ficha del contacto"
-      className="flex gap-4 border-b border-neutral-200 px-5"
+      className="flex gap-4 overflow-x-auto border-b border-neutral-200 px-5"
     >
-      {TABS.map(([id, label]) => (
+      {tabs.map(([id, label]) => (
         <button
           key={id}
           type="button"
           role="tab"
           aria-selected={tab === id}
           aria-controls="contact-panel"
-          className={`border-b-2 py-3 text-[13px] ${tab === id ? 'border-neutral-900 font-medium' : 'border-transparent text-neutral-500'}`}
+          className={`shrink-0 border-b-2 py-3 text-[13px] ${tab === id ? 'border-neutral-900 font-medium' : 'border-transparent text-neutral-500'}`}
           onClick={() => {
             onPick(id);
           }}
@@ -127,87 +130,72 @@ function DrawerTabs({ tab, onPick }: { tab: Tab; onPick: (tab: Tab) => void }): 
     </div>
   );
 }
-function DrawerContent(
-  props: Props & { detail: ClientDetail; tab: Tab; onPick: (tab: Tab) => void },
-): JSX.Element {
+function DrawerContent(props: Props & { detail: ClientDetail; tab: Tab }): JSX.Element {
   return (
-    <ContactPanels
-      active={props.tab}
-      data={
-        <SaveStatusProvider>
-          <ContactEditing detail={props.detail} onChange={props.onChange} onReload={props.onReload}>
-            <div className="mb-3">
-              <SaveIndicator />
-            </div>
-            {props.detail.portfolio === null ? null : (
-              <div className="mb-6">
-                <PortfolioSummary portfolio={props.detail.portfolio} />
-              </div>
-            )}
-            <ClientDetails detail={props.detail} />
-          </ContactEditing>
-        </SaveStatusProvider>
-      }
-      more={
-        <div className="space-y-6">
-          {props.detail.portfolio === null ? null : (
-            <PortfolioDetails
-              portfolio={props.detail.portfolio}
-              agentId={props.viewAs}
-              onDone={props.onReload}
-            />
-          )}
-          <HistoricalDetails detail={props.detail} />
-        </div>
-      }
-      conversation={<PreviousConversation detail={props.detail} onPick={props.onPick} />}
-      cases={<EmbeddedCases links={props.detail.links} />}
-    />
-  );
-}
-function PreviousConversation({
-  detail,
-  onPick,
-}: {
-  detail: ClientDetail;
-  onPick: (tab: Tab) => void;
-}): JSX.Element {
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-neutral-500">
-        Historial del portal anterior · solo lectura. Las respuestas y controles actuales se
-        gestionan en el expediente elegido.
-      </p>
-      <button
-        type="button"
-        className="text-sm underline"
-        onClick={() => {
-          onPick('expedientes');
-        }}
+    <SaveStatusProvider>
+      {/* One indicator for every tab: a hidden copy would replay «Guardado» on each tab switch. */}
+      <div className="mb-3 h-4">
+        <SaveIndicator />
+      </div>
+      <ContactEditing
+        detail={props.detail}
+        viewAs={props.viewAs}
+        onChange={props.onChange}
+        onReload={props.onReload}
       >
-        Elegir expediente para responder
-      </button>
-      <MessageThread messages={detail.messages} />
-    </div>
+        <ContactPanels
+          active={props.tab}
+          data={
+            <ClientProfile detail={props.detail} viewAs={props.viewAs} onReload={props.onReload} />
+          }
+          quote={
+            props.detail.portfolio === null ? null : (
+              <PortfolioDetails
+                portfolio={props.detail.portfolio}
+                agentId={props.viewAs}
+                onDone={props.onReload}
+              />
+            )
+          }
+          finance={
+            <ClientFinances
+              active={props.tab === 'finanzas'}
+              policies={props.detail.portfolio?.policies ?? []}
+              viewAs={props.viewAs}
+            />
+          }
+          whatsapp={<EmbeddedCases links={props.detail.links} viewAs={props.viewAs} />}
+        />
+      </ContactEditing>
+    </SaveStatusProvider>
   );
 }
-
-function Header({ summary, onClose }: Pick<Props, 'summary' | 'onClose'>): JSX.Element {
+function Header({
+  summary,
+  onClose,
+  detail,
+  error,
+}: Pick<Props, 'summary' | 'onClose' | 'detail' | 'error'>): JSX.Element {
+  const rawPhone = contactPhone(summary);
+  const phone = formatPhone(rawPhone);
   return (
     <header className="flex items-start gap-3 px-5 pt-5 pb-3">
-      <Avatar name={summary.name} fallback={summary.wa_id ?? ''} size="lg" />
+      <Avatar name={summary.name} fallback={rawPhone ?? ''} size="lg" />
       <div className="min-w-0 flex-1">
         <h2 id="contact-title" className="break-words text-[19px] font-semibold">
-          {summary.name === '' ? formatPhone(summary.wa_id) : summary.name}
+          {summary.name === '' ? phone : summary.name}
         </h2>
-        <p className="text-[13px] text-neutral-500">
-          {formatPhone(summary.wa_id)} · Agenda comercial
-        </p>
+        <p className="text-[13px] text-neutral-500">{phone} · Agenda comercial</p>
       </div>
+      <ClientHistory
+        changes={detail?.portfolio?.changes ?? []}
+        loading={detail === undefined && error === undefined}
+        error={error !== undefined}
+      />
       <button
         type="button"
         aria-label="Cerrar ficha"
-        className="press h-8 w-8 shrink-0 rounded-lg hover:bg-neutral-100"
+        className="press h-10 w-10 shrink-0 rounded-lg hover:bg-neutral-100"
         onClick={onClose}
       >
         ✕

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { PortalResult } from './result';
 
 /** Applied only to getClaims' verified result, not to JWT JSON decoded by the browser. */
-export function portalIdentity(claims: unknown): PortalResult<{
+export function portalIdentity(claims: unknown, requireMfa = true): PortalResult<{
   readonly tenantId: string;
   readonly role: AppRole;
 }> {
@@ -16,6 +16,9 @@ export function portalIdentity(claims: unknown): PortalResult<{
     })
     .safeParse(claims);
   if (!parsed.success) return { ok: false, error: 'forbidden' };
-  if (parsed.data.aal !== 'aal2') return { ok: false, error: 'mfa' };
+  if (parsed.data.aal !== 'aal2') {
+    if (requireMfa) return { ok: false, error: 'mfa' };
+    if (parsed.data.aal !== 'aal1') return { ok: false, error: 'forbidden' };
+  }
   return { ok: true, value: { tenantId: parsed.data.tenant_id, role: parsed.data.app_role } };
 }

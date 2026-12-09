@@ -1,0 +1,231 @@
+import { createClient } from '@supabase/supabase-js';
+import { expect, it, vi } from 'vitest';
+import type { Database } from '@/types/database';
+import {
+  ACTION,
+  AT,
+  CONVERSATION,
+  TENANT,
+  fakePortal,
+} from '@/lib/engine-portal/test-support/fixture';
+import { contactLinks } from './clients-data';
+
+vi.mock('server-only', () => ({}));
+const { PAGE_SIZE, queryClients } = await import('./clients-data');
+
+it.each([
+  { status: 403, mfa: true },
+  { status: 502, mfa: false },
+  { status: 401, mfa: false },
+])(
+  'keeps explicit links but exposes a failed case read and correct MFA recovery ($status)',
+  async ({ status, mfa }) => {
+    const client = fakePortal({
+      rows: {
+        legacy_contact_cases: [
+          {
+            tenant_id: TENANT,
+            conversation_id: CONVERSATION,
+            legacy_contact_id: TENANT,
+            customer_id: null,
+            linked_by_user_id: TENANT,
+            linked_at: AT,
+            action_id: ACTION,
+          },
+        ],
+      },
+      response: (url) =>
+        url.pathname.endsWith('/conversation_status') ? Response.json({}, { status }) : undefined,
+    }).client;
+    const links = await contactLinks(
+      { id: TENANT, wa_id: null },
+      {
+        tenantId: TENANT,
+        role: 'agent_owner',
+        actionsConfigured: true,
+        client,
+      },
+    );
+    expect(links.ids).toEqual([CONVERSATION]);
+    expect(links.message).not.toBeNull();
+    expect(links.mfa).toBe(mfa);
+  },
+);
+
+it('gets one filtered page and its policy and quote summaries in a single round trip', async () => {
+  const requests: URL[] = [];
+  const contact = {
+    id: 'client',
+    name: 'Ana',
+    wa_id: null,
+    phone: '+525599001122',
+    client_type: 'cliente',
+    insurers: ['GNP'],
+  };
+  const policy = {
+    id: 'policy',
+    insurer: 'GNP',
+    cancelled: false,
+    start_on: '2025-01-01',
+    end_on: '2100-01-01',
+    policy_number: '23',
+    payment_frequency: 'ANUAL',
+    cancel_ot: '123',
+    cancel_date: null,
+  };
+  const fetcher: typeof fetch = (input) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    requests.push(url);
+    const data = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => ({
+      ...contact,
+      id: String(i),
+      policy_people: i === 0 ? [{ policies: policy }] : [],
+      quotes: i === 0 ? [{ status: 'cotizada' }] : [],
+    }));
+    return Promise.resolve(Response.json(data));
+  };
+  const db = createClient<Database>('https://crm.test', 'test-key', {
+    global: { fetch: fetcher },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const page = await queryClients(db, 'agent', {
+    query: { type: 'cliente', insurer: 'GNP', q: '', attention: null },
+    offset: PAGE_SIZE,
+  });
+  expect(requests.map((url) => url.pathname)).toEqual(['/rest/v1/contacts']);
+  const [request] = requests;
+  if (request === undefined) throw new Error('Missing contacts request');
+  const params = request.searchParams;
+  expect(params.get('agent_id')).toBe('eq.agent');
+  expect(params.get('direct_contact')).toBe('eq.true');
+  expect(params.get('client_type')).toBe('eq.cliente');
+  expect(params.get('insurers')).toBe('cs.{GNP}');
+  expect(params.get('offset')).toBe(String(PAGE_SIZE));
+  expect(params.get('policy_people.role')).toBe('eq.contratante');
+  expect(params.get('quotes.status')).toBe('in.(cotizando,cotizada)');
+  expect(params.get('quotes.order')).toBe('created_at.desc,id.desc');
+  expect(params.get('quotes.limit')).toBe('1');
+  expect(params.get('select')).toContain('phone');
+  expect(page.more).toBe(true);
+  expect(page.rows).toHaveLength(PAGE_SIZE);
+  expect(page.rows[0]).toMatchObject({
+    phone: '+525599001122',
+    quoteStatus: 'cotizada',
+    policy: { number: '23', possibleCancellation: true, more: 0 },
+  });
+  expect(page.rows[1]).toMatchObject({ quoteStatus: null, policy: null });
+});
+
+function searchFixture(matches: string[]) {
+  const requests: { url: URL; method: string }[] = [];
+  const db = createClient<Database>('https://crm.test', 'test-key', {
+    global: {
+      fetch: (input, init) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        requests.push({ url, method: init?.method ?? 'GET' });
+        if (url.pathname.endsWith('/agent_portfolio_matches'))
+          return Promise.resolve(Response.json(matches));
+        if (url.search.includes('crm_search_text'))
+          return Promise.resolve(
+            Response.json(
+              { code: '42703', message: 'column contacts.crm_search_text does not exist' },
+              { status: 400 },
+            ),
+          );
+        return Promise.resolve(Response.json([]));
+      },
+    },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  return { db, requests };
+}
+
+it.each([{ matches: [] }, { matches: ['matched-client'] }])(
+  'preserves tenant, filters, related rows and pagination when the deployed search needs its old column ($matches)',
+  async ({ matches }) => {
+    const { db, requests } = searchFixture(matches);
+    const page = await queryClients(db, 'owner-agent', {
+      query: { type: 'cliente', insurer: 'GNP', q: 'María', attention: null },
+      offset: PAGE_SIZE,
+    });
+    expect(page).toEqual({ rows: [], more: false });
+    expect(requests.map(({ url }) => url.pathname)).toEqual([
+      '/rest/v1/rpc/agent_portfolio_matches',
+      '/rest/v1/contacts',
+      '/rest/v1/contacts',
+    ]);
+    const reads = requests.slice(1);
+    expect(reads.map(({ method }) => method)).toEqual(['GET', 'GET']);
+    for (const { url } of reads) {
+      expect(url.searchParams.get('agent_id')).toBe('eq.owner-agent');
+      expect(url.searchParams.get('client_type')).toBe('eq.cliente');
+      expect(url.searchParams.get('insurers')).toBe('cs.{GNP}');
+      expect(url.searchParams.get('offset')).toBe(String(PAGE_SIZE));
+      expect(url.searchParams.get('limit')).toBe(String(PAGE_SIZE + 1));
+    }
+    const normalized = reads.map(({ url }) =>
+      [...url.searchParams].map(([key, value]) => [
+        key.replace('crm_search_text', 'search_text'),
+        value.replace('crm_search_text', 'search_text'),
+      ]),
+    );
+    expect(normalized[0]).toEqual(normalized[1]);
+    const fallback = reads[1]?.url.searchParams;
+    expect(fallback?.get(matches.length === 0 ? 'search_text' : 'or')).toBe(
+      matches.length === 0 ? 'ilike.%maria%' : '(search_text.ilike.%maria%,id.in.(matched-client))',
+    );
+  },
+);
+
+it('filters by estado across all contacts and sorts por_renovar by global urgency', async () => {
+  const today = new Date();
+  const inDays = (days: number): string => {
+    const d = new Date(today);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  const makeRow = (id: string, name: string, endOn: string | null) => ({
+    id,
+    name,
+    wa_id: null,
+    client_type: 'cliente',
+    insurers: ['GNP'],
+    policy_people:
+      endOn === null
+        ? []
+        : [
+            {
+              policies: {
+                insurer: 'GNP',
+                cancelled: false,
+                start_on: '2025-01-01',
+                end_on: endOn,
+                policy_number: `000010000000${id}`,
+                previous_policy_number: null,
+                renewal_policy_number: null,
+                payment_frequency: 'ANUAL',
+                cancel_ot: null,
+                cancel_date: null,
+              },
+            },
+          ],
+    quotes: [],
+  });
+  const rows = [
+    makeRow('01', 'Cliente Bien', inDays(120)),
+    makeRow('02', 'Cliente Sin Datos', null),
+    makeRow('03', 'Renueva En 20d', inDays(20)),
+    makeRow('04', 'Renueva En 3d', inDays(3)),
+  ];
+  const db = createClient<Database>('https://crm.test', 'test-key', {
+    global: { fetch: () => Promise.resolve(Response.json(rows)) },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const page = await queryClients(db, 'agent', {
+    query: { type: null, insurer: null, q: '', attention: null, estado: 'por_renovar' },
+    offset: 0,
+  });
+  expect(page.more).toBe(false);
+  expect(page.rows.map((r) => r.name)).toEqual(['Renueva En 3d', 'Renueva En 20d']);
+  expect(page.rows.every((r) => r.portfolioState === 'por_renovar')).toBe(true);
+});

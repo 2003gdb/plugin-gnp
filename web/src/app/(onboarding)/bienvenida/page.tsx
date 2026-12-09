@@ -1,28 +1,43 @@
 import { redirect } from 'next/navigation';
 import type { JSX } from 'react';
-import { requireAgent } from '@/lib/auth';
 import { ProfileStep } from '@/components/onboarding/profile-step';
-import { ConnectStep, GuideStep, TryStep } from '@/components/onboarding/steps';
-import { syncKapsoConnection } from '@/lib/whatsapp/kapso-onboarding';
+import { ConnectStep, TryStep } from '@/components/onboarding/steps';
+import { requireAgent } from '@/lib/auth';
+import { nextOnboardingAction, ONBOARDING_COMPLETE_STEP } from '@/lib/onboarding/profile';
+import { createClient } from '@/lib/supabase/server';
+import { logger } from '@/platform/logger';
 import { readTrialConnection } from '@/lib/whatsapp/trial-connection';
 
-// Step 1 is the profile (name, agent or broker); 2 to 4 are in components/onboarding/steps.tsx.
+// The profile opens the CRM. WhatsApp setup and review are available when the agent chooses them.
 export default async function BienvenidaPage({
   searchParams,
 }: PageProps<'/bienvenida'>): Promise<JSX.Element> {
   const agent = await requireAgent();
-  if (agent.onboarding_step >= 3) redirect('/clientes');
+  const action = nextOnboardingAction(agent);
 
-  if (agent.onboarding_step === 1) {
-    if (agent.agent_type === null) return <ProfileStep name={agent.name} />;
-    // Before the Facebook guide and the connect button: the agent may have finished Kapso's page without
-    // coming back here (closed tab, session expired), or we connected a number for them.
-    if (await syncKapsoConnection(agent)) redirect('/bienvenida');
-    const { paso } = await searchParams;
-    if (paso === 'guia') return <GuideStep agent={agent} />;
-    return <ConnectStep />;
+  if (action === 'show_profile') return <ProfileStep name={agent.name} />;
+  if (action === 'complete_and_redirect_crm') await markOnboarded(agent.id);
+
+  const { paso } = await searchParams;
+  if (paso === 'whatsapp') {
+    const connection = await readTrialConnection(agent.id);
+    return connection?.status === 'connected' ? (
+      <TryStep connection={connection} />
+    ) : (
+      <ConnectStep />
+    );
   }
-  // Agents who were already past the connect step before the profile question still answer it once.
-  if (agent.agent_type === null) return <ProfileStep name={agent.name} />;
-  return <TryStep connection={await readTrialConnection(agent.id)} />;
+  redirect('/clientes');
+}
+
+async function markOnboarded(agentId: string): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from('agents')
+    .update({ onboarding_step: ONBOARDING_COMPLETE_STEP })
+    .eq('id', agentId);
+  if (error !== null) {
+    logger.error('finish_onboarding_failed', { error });
+    throw new Error('No pudimos guardar. Intenta de nuevo.');
+  }
 }

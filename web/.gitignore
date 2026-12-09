@@ -42,3 +42,6 @@ next-env.d.ts
 
 # keep the env template
 !.env.example
+
+# OCR runtime assets copied from installed packages.
+/public/ocr/

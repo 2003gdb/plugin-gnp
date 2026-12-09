@@ -2,7 +2,9 @@
 // /api/clientes. Anyone who is not an admin gets a plain 404, so the route is not revealed.
 import type { NextRequest } from 'next/server';
 import { currentAdmin, isUuid } from '@/lib/admin/admins';
-import { viewedClients } from '@/lib/admin/view-as';
+import { viewedAttention, viewedClients, viewedInsurers } from '@/lib/admin/view-as';
+import { queryMatchingClientIds } from '@/lib/crm/clients-data';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { parseListQuery } from '@/lib/crm/list-query';
 
 const MAX_OFFSET = 100_000;
@@ -21,7 +23,23 @@ export async function GET(
   if (!Number.isInteger(offset) || offset < 0 || offset > MAX_OFFSET)
     return Response.json({ error: 'Datos no válidos.' }, { status: 400, headers: NO_STORE });
   try {
-    return Response.json(await viewedClients(agentId, parseListQuery(query), offset), {
+    const filters = parseListQuery(query);
+    if (query['metadatos'] === '1') {
+      const [insurers, { counts }] = await Promise.all([
+        viewedInsurers(agentId),
+        viewedAttention(agentId, null),
+      ]);
+      return Response.json({ insurers, counts }, { headers: NO_STORE });
+    }
+    if (query['coincidencias'] === '1') {
+      const ids = await queryMatchingClientIds(createAdminClient(), agentId, filters);
+      return Response.json({ ids }, { headers: NO_STORE });
+    }
+    if (filters.attention !== null) {
+      const { rows, ...attention } = await viewedAttention(agentId, filters.attention);
+      return Response.json({ rows, more: false, attention }, { headers: NO_STORE });
+    }
+    return Response.json(await viewedClients(agentId, filters, offset), {
       headers: NO_STORE,
     });
   } catch {

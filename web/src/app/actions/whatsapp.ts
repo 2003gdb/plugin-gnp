@@ -63,25 +63,3 @@ export async function connectWhatsapp(): Promise<void> {
   revalidatePath(done ? '/ajustes' : '/bienvenida');
   redirect(done ? '/ajustes' : '/bienvenida');
 }
-
-/** Ends onboarding and opens the CRM. */
-export async function finishOnboarding(): Promise<void> {
-  const agent = await requireAgent();
-  // Cannot skip connecting WhatsApp.
-  if (agent.onboarding_step < 2) redirect('/bienvenida');
-
-  if (agent.onboarding_step < 3) {
-    const supabase = await createClient();
-    const { error } = await supabase
-      .from('agents')
-      .update({ onboarding_step: 3 })
-      .eq('id', agent.id);
-    if (error !== null) {
-      logger.error('finish_onboarding_failed', { error });
-      throw new Error('No pudimos guardar. Intenta de nuevo.');
-    }
-  }
-
-  revalidatePath('/clientes');
-  redirect('/clientes');
-}

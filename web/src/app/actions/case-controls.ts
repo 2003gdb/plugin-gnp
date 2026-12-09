@@ -11,6 +11,7 @@ import {
 } from '@/lib/engine-portal/controls';
 import type { PortalResult } from '@/lib/engine-portal/result';
 import { enginePortalSession } from '@/lib/engine-portal/server';
+import { viewAsPortalSession } from '@/lib/admin/view-as-portal';
 
 export async function sendCaseControl(input: unknown): Promise<PortalResult<ActionAccepted>> {
   const session = await enginePortalSession();
@@ -24,6 +25,14 @@ export async function changeEngineAssistant(input: unknown): Promise<PortalResul
 }
 export async function refreshEngineAssistant(): Promise<PortalResult<AgentSettingsRow>> {
   const session = await enginePortalSession();
+  if (!session.ok) return session;
+  return readAssistantSettings(session.value.client, session.value.tenantId);
+}
+/** An admin's "ver como" of agentId's assistant setting, read only. */
+export async function refreshViewedEngineAssistant(
+  agentId: string,
+): Promise<PortalResult<AgentSettingsRow>> {
+  const session = await viewAsPortalSession(agentId);
   if (!session.ok) return session;
   return readAssistantSettings(session.value.client, session.value.tenantId);
 }

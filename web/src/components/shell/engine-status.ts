@@ -1,11 +1,11 @@
 import type { AssistantStatus } from '@/lib/whatsapp/assistant-status';
-import type { WhatsappConnection } from '@/types';
+import { whatsappCrmStatus } from '@/lib/whatsapp/crm-status';
+import type { WhatsappCrmConnection } from '@/lib/whatsapp/crm-status';
 
-type Connection = Pick<WhatsappConnection, 'provider' | 'status' | 'display_phone'> | null;
 /** Configuration is not a health check or a claim that a customer received an answer. */
 export function engineSidebarStatus(
   enabled: boolean | null,
-  connection: Connection,
+  connection: WhatsappCrmConnection,
 ): AssistantStatus {
   if (enabled === null)
     return {
@@ -13,15 +13,16 @@ export function engineSidebarStatus(
       title: 'Estado no disponible',
       detail: 'Consulta los ajustes del motor',
     };
-  if (connection?.provider === 'test')
+  const whatsapp = whatsappCrmStatus(connection);
+  if (whatsapp.kind === 'test')
     return { tone: 'gray', title: 'Modo prueba', detail: 'No envía mensajes a WhatsApp' };
+  if (whatsapp.kind === 'not_connected')
+    return { tone: 'gray', title: 'WhatsApp sin conectar', detail: null };
   if (!enabled)
     return {
       tone: 'gray',
       title: 'Asistente deshabilitado',
-      detail: connection?.display_phone ?? null,
+      detail: whatsapp.detail,
     };
-  if (connection?.status !== 'connected')
-    return { tone: 'red', title: 'Revisar conexión', detail: 'Asistente habilitado en el motor' };
-  return { tone: 'green', title: 'Asistente habilitado', detail: connection.display_phone };
+  return { tone: 'green', title: 'Asistente habilitado', detail: whatsapp.detail };
 }

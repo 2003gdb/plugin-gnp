@@ -3,15 +3,34 @@ import type { Database } from '@/types/database';
 
 type Tables = Database['public']['Tables'];
 export type PersonView = Tables['contacts']['Row'];
+export type QuoteView = Tables['quotes']['Row'];
 export type VehicleView = Tables['vehicles']['Row'];
 export type PolicyView = Tables['policies']['Row'] & {
   people: { contact_id: string; role: string; name: string }[];
 };
+/** A person of the group as Perfil → Familia shows and edits them. */
+export type FamilyMember = Pick<
+  PersonView,
+  | 'id'
+  | 'name'
+  | 'updated_at'
+  | 'relationship'
+  | 'age'
+  | 'gender'
+  | 'phone'
+  | 'drives'
+  | 'other_insurance'
+  | 'other_insurer'
+  | 'direct_contact'
+> & {
+  /** Insurer of a current policy they are on, or null when they have none with César. */
+  readonly policy: string | null;
+};
 export interface GroupView {
   /** The group's main person (null when this person is the main one or has no group). */
-  readonly main: { id: string; name: string } | null;
+  readonly main: FamilyMember | null;
   /** Everyone else in the group. */
-  readonly members: { id: string; name: string }[];
+  readonly members: FamilyMember[];
 }
 export interface ChangeView {
   readonly entity: string;
@@ -27,11 +46,33 @@ export interface Portfolio {
   readonly group: GroupView;
   readonly vehicles: VehicleView[];
   readonly policies: PolicyView[];
+  readonly quotes: QuoteView[];
   readonly changes: ChangeView[];
 }
 
 /** The text, or the fallback when it is empty. */
 export const orText = (text: string, fallback: string): string => (text === '' ? fallback : text);
+
+const LINE_LABELS: Readonly<Record<string, string>> = {
+  autos: 'Autos',
+  vida: 'Vida',
+  gastos_medicos: 'Gastos médicos',
+  hogar: 'Hogar',
+  danos: 'Daños',
+  otro: 'Otro',
+};
+
+/** What a policy card shows as its insured subject: the car when present, or the line for non-auto policies. */
+export function policySubjectLabel(
+  policy: Pick<PolicyView, 'line'>,
+  carName: string | undefined,
+): string {
+  const car = carName?.trim() ?? '';
+  const line = policy.line === null ? undefined : (LINE_LABELS[policy.line] ?? policy.line);
+  if (car !== '') return line !== undefined && policy.line !== 'autos' ? `${line} · ${car}` : car;
+  if (policy.line === 'autos') return 'Autos · sin carro';
+  return line ?? 'sin carro';
+}
 
 /** What a receipt of the Excel says, as stored by the import ({ number, value }). */
 export function receiptText(r: unknown): string {
@@ -51,23 +92,116 @@ export function policyStatus(
   return p.end_on >= today ? 'vigente' : 'vencida';
 }
 
-const RFC_BASE = /^[A-ZÑ&]{3,4}\d{6}$/u;
+export function stageFromPolicies(
+  policies: Pick<PolicyView, 'cancelled' | 'end_on' | 'cancel_ot' | 'cancel_date'>[],
+  today: string,
+): Tables['contacts']['Row']['client_type'] {
+  const active = policies.some(
+    (policy) =>
+      policy.cancel_ot === null &&
+      policy.cancel_date === null &&
+      policyStatus(policy, today) === 'vigente',
+  );
+  if (active) return 'cliente';
+  return policies.length === 0 ? 'prospecto' : 'antiguo_cliente';
+}
 
-/** What GNP needs to quote that this person and their cars are missing, in plain words. */
-export function missingToQuote(p: {
-  person: Pick<PersonView, 'id' | 'rfc' | 'birth_date' | 'gender' | 'person_type' | 'postal_code'>;
-  vehicles: Pick<VehicleView, 'contact_id' | 'insured' | 'vehicle_type' | 'vin'>[];
-}): string[] {
-  const missing: string[] = [];
-  const person = p.person;
-  if (person.rfc !== null && RFC_BASE.test(person.rfc)) missing.push('homoclave del RFC');
-  if (person.rfc === null) missing.push('RFC');
-  if (person.birth_date === null) missing.push('fecha de nacimiento');
-  if (person.gender === null) missing.push('género');
-  if (person.person_type === null) missing.push('tipo de persona');
-  if (person.postal_code === null) missing.push('código postal');
-  const own = p.vehicles.filter((v) => v.contact_id === person.id && v.insured);
-  if (own.some((v) => v.vehicle_type === null)) missing.push('tipo de vehículo');
-  if (own.some((v) => v.vin === null || v.vin.length < 17)) missing.push('serie completa (17)');
-  return missing;
+/** What the clients table shows of a client's policies: the newest active one and how many more. */
+export interface RowPolicy {
+  readonly insurer: string;
+  readonly end_on: string | null;
+  readonly number: string | null;
+  /** Forma de pago as the Excel writes it (ANUAL, MENSUAL…). */
+  readonly payment: string | null;
+  readonly more: number;
+  readonly possibleCancellation: boolean;
+}
+
+function isRowPolicyCandidate(
+  policy: Pick<PolicyView, 'cancelled' | 'end_on' | 'cancel_date'>,
+  today: string,
+): boolean {
+  if (policy.cancel_date !== null) return false;
+  const status = policyStatus(policy, today);
+  return status === 'vigente' || status === 'sin fecha';
+}
+
+export function rowPolicy(
+  policies: Pick<
+    PolicyView,
+    | 'insurer'
+    | 'cancelled'
+    | 'start_on'
+    | 'end_on'
+    | 'policy_number'
+    | 'payment_frequency'
+    | 'cancel_date'
+    | 'cancel_ot'
+  >[],
+  today: string,
+): RowPolicy | null {
+  const current = policies
+    .filter((p) => isRowPolicyCandidate(p, today))
+    .sort((a, b) => {
+      const aDated = a.end_on !== null ? 0 : 1;
+      const bDated = b.end_on !== null ? 0 : 1;
+      if (aDated !== bDated) return aDated - bDated;
+      return (b.start_on ?? '').localeCompare(a.start_on ?? '');
+    });
+  const newest = current[0];
+  if (newest === undefined) return null;
+  return {
+    insurer: newest.insurer,
+    end_on: newest.end_on,
+    number: newest.policy_number,
+    payment: newest.payment_frequency,
+    more: current.length - 1,
+    possibleCancellation: newest.cancel_ot !== null,
+  };
+}
+
+/** Insurer of the first current policy (not cancelled, not ended), or null. */
+export function currentInsurer(
+  policies: Pick<PolicyView, 'insurer' | 'cancelled' | 'end_on'>[],
+  today: string,
+): string | null {
+  return policies.find((p) => policyStatus(p, today) === 'vigente')?.insurer ?? null;
+}
+
+/** The portfolio with one saved field: the new value and the row's new updated_at. */
+type Rows = { id: string }[];
+export function patchPortfolio<
+  P extends {
+    person: { id: string };
+    group: { main: { id: string } | null; members: Rows };
+    vehicles: Rows;
+    policies: Rows;
+    quotes: Rows;
+  } = Portfolio,
+>(
+  p: P,
+  change: {
+    entity: 'contact' | 'vehicle' | 'policy' | 'quote';
+    id: string;
+    field: string;
+    value: unknown;
+    updatedAt: string;
+  },
+): P {
+  const set = <T extends { id: string }>(row: T): T =>
+    row.id === change.id
+      ? { ...row, [change.field]: change.value, updated_at: change.updatedAt }
+      : row;
+  if (change.entity === 'contact')
+    return {
+      ...p,
+      person: set(p.person),
+      group: {
+        main: p.group.main === null ? null : set(p.group.main),
+        members: p.group.members.map(set),
+      },
+    };
+  if (change.entity === 'vehicle') return { ...p, vehicles: p.vehicles.map(set) };
+  if (change.entity === 'quote') return { ...p, quotes: p.quotes.map(set) };
+  return { ...p, policies: p.policies.map(set) };
 }

@@ -3,18 +3,11 @@
 // Client details kept in memory while the clients page is open: a hover starts the request, a click
 // uses its result. One request per client at a time; edits patch the cached copy.
 import { z } from 'zod';
+import { PORTFOLIO_STATES } from '@/lib/crm/carrier-status';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
-import type { Json } from '@/types/database';
+import type { FilterPage } from './filter-cache';
+import { REASONS } from '@/lib/crm/attention-reasons';
 import type { Portfolio } from '@/lib/crm/portfolio-types';
-
-const Message = z.object({
-  id: z.string(),
-  sender: z.enum(['customer', 'bot', 'agent']),
-  body: z.string(),
-  created_at: z.string(),
-  status: z.string(),
-  error: z.string().nullable(),
-});
 
 const Detail = z.object({
   id: z.string(),
@@ -22,36 +15,64 @@ const Detail = z.object({
   canEditCommercial: z.boolean(),
   name: z.string(),
   wa_id: z.string().nullable(),
-  stage: z.enum(['nuevo', 'en_proceso', 'listo', 'cotizado', 'cerrado']),
-  // contact.data is free-form JSON (never null in the database); the panel reads it with toContactData.
-  data: z.custom<NonNullable<Json>>((v) => v !== null && v !== undefined),
-  bot_paused: z.boolean(),
+  phone: z.string().nullable().optional(),
   client_type: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
   lines: z.array(z.string()),
-  next_contact_on: z.string().nullable(),
-  policy_number: z.string().nullable(),
-  policy_start_on: z.string().nullable(),
-  coverage: z.string().nullable(),
-  rfc: z.string().nullable(),
-  vin: z.string().nullable(),
-  plates: z.string().nullable(),
-  messages: z.array(Message),
-  lastContact: z.string().nullable(),
   links: z.object({ ids: z.array(z.uuid()), message: z.string().nullable(), mfa: z.boolean() }),
   portfolio: z.custom<Portfolio | null>((v) => v === null || typeof v === 'object'),
 }) satisfies z.ZodType<ClientDetail>;
 
 const Row = z.object({
+  insurers: z.array(z.string()),
   id: z.string(),
   name: z.string(),
   wa_id: z.string().nullable(),
-  stage: z.enum(['nuevo', 'en_proceso', 'listo', 'cotizado', 'cerrado']),
+  phone: z.string().nullable().optional(),
   client_type: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
-  lines: z.array(z.string()),
-  last_contact_at: z.string().nullable(),
+  quoteStatus: z.enum(['cotizando', 'cotizada']).nullable(),
+  policy: z
+    .object({
+      insurer: z.string(),
+      end_on: z.string().nullable(),
+      number: z.string().nullable(),
+      payment: z.string().nullable(),
+      more: z.number(),
+      possibleCancellation: z.boolean(),
+    })
+    .nullable(),
+  portfolioState: z.enum(PORTFOLIO_STATES).optional(),
+  urgencyDays: z.number().nullable().optional(),
+  urgencyReason: z.string().nullable().optional(),
 }) satisfies z.ZodType<ClientRow>;
 
-const Page = z.object({ rows: z.array(Row), more: z.boolean() });
+const Counts = z.record(z.enum(REASONS), z.number());
+const Metadata = z.object({ counts: Counts, insurers: z.array(z.string()) });
+export async function loadListMetadata(api: string): Promise<z.infer<typeof Metadata>> {
+  const response = await fetch(api + '?metadatos=1', { cache: 'no-store' });
+  if (!response.ok) throw new Error('No se pudieron actualizar los filtros.');
+  return Metadata.parse(await response.json());
+}
+
+const Page = z.object({
+  rows: z.array(Row),
+  more: z.boolean(),
+  attention: z
+    .object({
+      counts: Counts,
+      byReason: z
+        .partialRecord(
+          z.enum(REASONS),
+          z.array(z.object({ id: z.string(), since: z.string().nullable() })),
+        )
+        .optional(),
+      addedProspects: z.boolean().optional(),
+      info: z.record(
+        z.string(),
+        z.object({ reason: z.enum(REASONS), since: z.string().nullable() }),
+      ),
+    })
+    .optional(),
+});
 
 export interface ClientCache {
   readonly scope: string;
@@ -138,7 +159,7 @@ export async function loadPage(
   params: URLSearchParams,
   offset: number,
   api = '/api/clientes',
-): Promise<{ rows: ClientRow[]; more: boolean }> {
+): Promise<FilterPage> {
   const query = new URLSearchParams(params);
   query.delete('cliente');
   query.delete('tab');
@@ -146,6 +167,7 @@ export async function loadPage(
   const res = await fetch(`${api}?${query.toString()}`, { cache: 'no-store' });
   const json: unknown = await res.json().catch(() => ({}));
   const parsed = Page.safeParse(json);
-  if (!res.ok || !parsed.success) throw new Error('No se pudieron cargar más contactos.');
+  if (!res.ok || !parsed.success || (query.has('atender') && parsed.data.attention === undefined))
+    throw new Error('No se pudieron cargar los contactos.');
   return parsed.data;
 }
