@@ -305,6 +305,26 @@ isOneToOne: false
       referencedColumns: ["agent_id","id"]
     }
                   ]
+                },"policy_case_links": {
+                  Row: {
+                    "agent_id": string,"confirmation_id": string,"conversation_id": string,"legacy_contact_id": string,"linked_at": string,"linked_by": string,"policy_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"confirmation_id": string,"conversation_id": string,"legacy_contact_id": string,"linked_at"?: string,"linked_by": string,"policy_id": string
+                  }
+                  Update: {
+                    "agent_id"?: string,"confirmation_id"?: string,"conversation_id"?: string,"legacy_contact_id"?: string,"linked_at"?: string,"linked_by"?: string,"policy_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "policy_case_links_confirmation_id_fkey"
+      columns: ["confirmation_id"]
+isOneToOne: false
+      referencedRelation: "policy_term_confirmations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"policy_commission_deposits": {
                   Row: {
                     "agent_id": string,"amount": number,"deposited_on": string,"id": string,"policy_id": string
@@ -512,6 +532,9 @@ isOneToOne: true
                            },
 "confirm_policy_term":
 { Args: { "p_actor": string,"p_agent": string,"p_evidence_ref": string,"p_expected_updated_at": string,"p_policy": string }; Returns: string
+                           },
+"confirm_policy_term_for_case":
+{ Args: { "p_actor": string,"p_agent": string,"p_conversation": string,"p_evidence_ref": string,"p_expected_updated_at": string,"p_policy": string }; Returns: string
                            },
 "edit_portfolio_field":
 { Args: { "p_actor": string,"p_agent": string,"p_entity": string,"p_expected": string,"p_field": string,"p_id": string,"p_value": Json }; Returns: string

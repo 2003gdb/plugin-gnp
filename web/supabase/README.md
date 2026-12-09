@@ -39,6 +39,14 @@ La consulta desde un expediente requiere la migración
 aplican y verifican por separado, después del SQL comercial. Usar el JWT de un agente propio con
 AAL2 para comprobar la consulta y su invalidación después de cambiar la vigencia.
 
+## Expediente de origen de una póliza
+
+La migración [`20261209190000_portal_policy_case_links.sql`](migrations/20261209190000_portal_policy_case_links.sql)
+registra el expediente de origen al confirmar la vigencia desde un expediente vinculado. La selección
+es explícita y exige ser propietario con AAL2. La base comprueba que el contacto vinculado sea el
+único contratante de la póliza. Una corrección o cancelación invalida la vigencia y conserva la
+procedencia original. La revisión en Cotización sigue disponible sin expediente.
+
 ## Prefijo de reconciliación
 
 Este paquete conserva diez migraciones web y su [manifiesto SHA-256](history-manifest.json), tomados de

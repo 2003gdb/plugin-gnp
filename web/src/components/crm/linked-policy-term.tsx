@@ -6,12 +6,20 @@ import type { PortalSession } from '@/lib/engine-portal/server';
 import type { PortalResult } from '@/lib/engine-portal/result';
 import { createClient } from '@/lib/supabase/server';
 import { formatDay } from './format';
+import { PolicyTermReviewForm } from './portfolio/policy-term-review';
+import type { PolicyView } from '@/lib/crm/portfolio-types';
 
-interface PolicyChoice {
-  readonly id: string;
-  readonly insurer: string;
-  readonly policy_number: string;
-}
+type PolicyChoice = Pick<
+  PolicyView,
+  | 'insurer'
+  | 'issued_on'
+  | 'start_on'
+  | 'end_on'
+  | 'cancelled'
+  | 'cancel_ot'
+  | 'cancel_date'
+  | 'updated_at'
+> & { readonly id: string; readonly policy_number: string };
 const POLICY_PAGE_SIZE = 100;
 
 async function linkedPolicies(
@@ -25,7 +33,7 @@ async function linkedPolicies(
     const page = db
       .from('policy_people')
       .select(
-        'policy_id, policy:policies!policy_people_agent_id_policy_id_fkey!inner(insurer, policy_number)',
+        'policy_id, policy:policies!policy_people_agent_id_policy_id_fkey!inner(insurer, policy_number, issued_on, start_on, end_on, cancelled, cancel_ot, cancel_date, updated_at)',
       )
       .eq('agent_id', tenantId)
       .eq('contact_id', contactId)
@@ -37,14 +45,14 @@ async function linkedPolicies(
     for (const { policy_id, policy } of rows.data) {
       const policyNumber = policy.policy_number?.trim() ?? '';
       if (policyNumber !== '')
-        choices.push({ id: policy_id, insurer: policy.insurer, policy_number: policyNumber });
+        choices.push({ ...policy, id: policy_id, policy_number: policyNumber });
     }
     after = rows.data.length === POLICY_PAGE_SIZE ? rows.data.at(-1)?.policy_id : undefined;
   } while (after !== undefined);
   return { ok: true, value: choices };
 }
 
-/** The owner chooses an exact policy for the linked holder. This selection is read-only. */
+/** The selected policy is read-only until the owner explicitly confirms its document. */
 export async function LinkedPolicyTerm({
   conversationId,
   session,
@@ -62,19 +70,57 @@ export async function LinkedPolicyTerm({
   const choices = policies.value;
   if (choices.length === 0) return null;
   const requested = uuidSchema.safeParse(requestedPolicyId);
-  const selected =
-    requested.success && choices.some(({ id }) => id === requested.data)
-      ? requested.data
-      : undefined;
+  const selected = requested.success
+    ? choices.find(({ id }) => id === requested.data.toLowerCase())
+    : undefined;
   const result =
     selected === undefined
       ? undefined
-      : await session.client.confirmedPolicyTerm(conversationId, selected);
+      : await session.client.confirmedPolicyTerm(conversationId, selected.id);
+  return (
+    <>
+      <Card className="space-y-3">
+        <h2 className="text-lg font-semibold">Vigencia confirmada</h2>
+        <PolicyTermForm choices={choices} selected={selected?.id} />
+        {result === undefined ? null : <PolicyTermResult result={result} />}
+      </Card>
+      {selected === undefined ? null : (
+        <CasePolicyReview
+          key={`${selected.id}:${selected.updated_at}`}
+          policy={selected}
+          conversationId={conversationId}
+        />
+      )}
+    </>
+  );
+}
+
+function CasePolicyReview({
+  policy,
+  conversationId,
+}: {
+  readonly policy: PolicyChoice;
+  readonly conversationId: string;
+}): JSX.Element | null {
+  const { issued_on, start_on, end_on } = policy;
+  if (
+    issued_on === null ||
+    start_on === null ||
+    end_on === null ||
+    end_on < start_on ||
+    policy.cancelled ||
+    policy.cancel_date !== null ||
+    (policy.cancel_ot?.trim() ?? '') !== ''
+  )
+    return null;
   return (
     <Card className="space-y-3">
-      <h2 className="text-lg font-semibold">Vigencia confirmada</h2>
-      <PolicyTermForm choices={choices} selected={selected} />
-      {result === undefined ? null : <PolicyTermResult result={result} />}
+      <h2 className="text-lg font-semibold">Revisar emisión y vigencia</h2>
+      <p className="text-sm">
+        {policy.insurer} · {policy.policy_number}
+      </p>
+      <PolicyDates issued={issued_on} start={start_on} end={end_on} />
+      <PolicyTermReviewForm policy={policy} conversationId={conversationId} />
     </Card>
   );
 }
@@ -127,19 +173,31 @@ function PolicyTermResult({
       <ErrorText>No fue posible consultar la vigencia. Vuelve a intentarlo.</ErrorText>
     );
   const { issued_on, start_on, end_on } = result.value;
+  return <PolicyDates issued={issued_on} start={start_on} end={end_on} />;
+}
+
+function PolicyDates({
+  issued,
+  start,
+  end,
+}: {
+  readonly issued: string;
+  readonly start: string;
+  readonly end: string;
+}): JSX.Element {
   return (
     <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
       <div>
         <dt>Emisión</dt>
-        <dd>{formatDay(issued_on)}</dd>
+        <dd>{formatDay(issued)}</dd>
       </div>
       <div>
         <dt>Inicio</dt>
-        <dd>{formatDay(start_on)}</dd>
+        <dd>{formatDay(start)}</dd>
       </div>
       <div>
         <dt>Fin</dt>
-        <dd>{formatDay(end_on)}</dd>
+        <dd>{formatDay(end)}</dd>
       </div>
     </dl>
   );
