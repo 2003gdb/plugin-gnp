@@ -80,9 +80,21 @@ select k.agent_id, k.id as keep_id, d.id as drop_id,
       where kd.agent_id = k.agent_id and kd.policy_id = k.id and dd.policy_id = d.id
     ) then 'abonos con la misma fecha y monto'
     when exists (select 1 from public.client_followups f
-      where f.agent_id = k.agent_id and (f.policy_id = d.id or (d.has_report and not k.has_report and f.policy_id = k.id)))
-      then 'seguimiento vinculado'
+      where f.agent_id = k.agent_id and (
+        f.policy_id = d.id or (
+          d.has_report and not k.has_report and f.policy_id = k.id
+          and (f.reason <> 'renovacion'
+            or split_part(f.item_key, ':', 1) <> 'renovacion'
+            or split_part(f.item_key, ':', 2) <> k.policy_number
+            or exists (
+              select 1 from public.client_followups other
+              where other.agent_id = k.agent_id
+                and other.item_key = regexp_replace(f.item_key, '^renovacion:[0-9]+:', 'renovacion:' || d.policy_number || ':')
+            ))
+        )
+      )) then 'seguimiento vinculado'
   end as reason,
+  k.policy_number as old_policy_number,
   fields.patch || case when d.has_report and not k.has_report
     then jsonb_build_object('policy_number', d.policy_number) else '{}'::jsonb end as patch,
   jsonb_build_object(
@@ -93,6 +105,8 @@ select k.agent_id, k.id as keep_id, d.id as drop_id,
       where r.agent_id = d.agent_id and r.policy_id = d.id),
     'deposit_ids', (select jsonb_agg(c.id) from public.policy_commission_deposits c
       where c.agent_id = d.agent_id and c.policy_id = d.id),
+    'followups_before', (select jsonb_agg(to_jsonb(f)) from public.client_followups f
+      where d.has_report and not k.has_report and f.agent_id = k.agent_id and f.policy_id = k.id),
     'history_ids', (select jsonb_agg(f.id) from public.field_changes f
       where f.agent_id = d.agent_id and f.entity = 'policy' and f.entity_id = d.id)
   ) as removed_policy
@@ -141,6 +155,13 @@ begin
       where agent_id = pair.agent_id and policy_id = pair.drop_id;
     update public.policy_commission_deposits set policy_id = pair.keep_id
       where agent_id = pair.agent_id and policy_id = pair.drop_id;
+    if pair.patch ? 'policy_number' then
+      update public.client_followups
+        set item_key = regexp_replace(item_key, '^renovacion:[0-9]+:',
+          'renovacion:' || (pair.patch ->> 'policy_number') || ':')
+        where agent_id = pair.agent_id and policy_id = pair.keep_id
+          and reason = 'renovacion' and split_part(item_key, ':', 2) = pair.old_policy_number;
+    end if;
     update public.field_changes set entity_id = pair.keep_id
       where agent_id = pair.agent_id and entity = 'policy' and entity_id = pair.drop_id;
 
