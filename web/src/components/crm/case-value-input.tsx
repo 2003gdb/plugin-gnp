@@ -1,10 +1,10 @@
-import type { JSX } from 'react';
-import type { FieldCaptureField } from '@insurance-agent-platform/contracts';
+import type { ComponentProps, JSX } from 'react';
+import type { CaptureCatalogField } from '@insurance-agent-platform/contracts';
 import { Field } from '@/components/ui';
 import { currentList, scalarCurrent } from '@/lib/engine-portal/catalog-values';
 
 interface InputProps {
-  readonly metadata: FieldCaptureField | undefined;
+  readonly metadata: CaptureCatalogField | undefined;
   readonly current: unknown;
   readonly disabled: boolean;
 }
@@ -36,7 +36,7 @@ function ListChoices(props: {
   );
 }
 
-function ListInput(props: InputProps & { readonly metadata: FieldCaptureField }): JSX.Element {
+function ListInput(props: InputProps & { readonly metadata: CaptureCatalogField }): JSX.Element {
   const metadata = props.metadata;
   if (metadata.type.kind !== 'multi_enum') return <p>Tipo de lista no disponible.</p>;
   const current = currentList(metadata, props.current);
@@ -100,18 +100,25 @@ function SelectInput(props: InputProps & { readonly values: readonly string[] })
   );
 }
 
+function scalarAttributes(
+  kind: CaptureCatalogField['type']['kind'] | undefined,
+): Pick<ComponentProps<'input'>, 'type' | 'inputMode' | 'maxLength'> {
+  if (kind === 'year') return { type: 'text', inputMode: 'numeric', maxLength: 4 };
+  if (kind === 'postal_code') return { type: 'text', inputMode: 'numeric', maxLength: 5 };
+  if (kind === 'date') return { type: 'date', inputMode: 'text', maxLength: 2000 };
+  if (kind === 'email') return { type: 'email', inputMode: 'email', maxLength: 2000 };
+  return { type: 'text', inputMode: 'text', maxLength: 2000 };
+}
 function TextInput(props: InputProps): JSX.Element {
   const metadata = props.metadata;
-  const year = metadata?.type.kind === 'year';
   return (
     <Field
       label={metadata?.prompt ?? 'Nuevo valor'}
       name="value"
+      {...scalarAttributes(metadata?.type.kind)}
       autoComplete="off"
       defaultValue={scalarCurrent(props.current)}
       disabled={props.disabled}
-      maxLength={year ? 4 : 2000}
-      inputMode={year ? 'numeric' : 'text'}
     />
   );
 }
@@ -119,16 +126,10 @@ function TextInput(props: InputProps): JSX.Element {
 export function CaseValueInput(props: InputProps): JSX.Element {
   const metadata = props.metadata;
   if (metadata === undefined) return <TextInput {...props} />;
-  switch (metadata.type.kind) {
-    case 'multi_enum':
-      return <ListInput {...props} metadata={metadata} />;
-    case 'enum':
-      return <SelectInput {...props} values={metadata.type.values} />;
-    case 'boolean':
-      return <SelectInput {...props} values={['true', 'false']} />;
-    case 'text':
-    case 'year':
-    case 'postal_location':
-      return <TextInput {...props} />;
-  }
+  if (metadata.type.kind === 'multi_enum') return <ListInput {...props} metadata={metadata} />;
+  if (metadata.type.kind === 'enum')
+    return <SelectInput {...props} values={metadata.type.values} />;
+  if (metadata.type.kind === 'boolean')
+    return <SelectInput {...props} values={['true', 'false']} />;
+  return <TextInput {...props} />;
 }

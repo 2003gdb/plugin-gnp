@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import type { JSX, SubmitEvent } from 'react';
-import type { ActionAccepted, FieldCaptureField } from '@insurance-agent-platform/contracts';
+import type { ActionAccepted, CaptureCatalogField } from '@insurance-agent-platform/contracts';
 import { Button, ErrorText } from '@/components/ui';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import type { PortalResult } from '@/lib/engine-portal/result';
@@ -46,7 +46,7 @@ interface CorrectionProps {
   readonly target: CorrectionTarget;
   readonly operations: CorrectionOperations;
   readonly disabled: boolean;
-  readonly metadata: FieldCaptureField | undefined;
+  readonly metadata: CaptureCatalogField | undefined;
   readonly current: unknown;
 }
 
@@ -116,7 +116,7 @@ function CorrectionForm(props: {
   readonly disabled: boolean;
   readonly pending: boolean;
   readonly submit: (event: SubmitEvent<HTMLFormElement>) => void;
-  readonly metadata: FieldCaptureField | undefined;
+  readonly metadata: CaptureCatalogField | undefined;
   readonly current: unknown;
 }): JSX.Element {
   return (

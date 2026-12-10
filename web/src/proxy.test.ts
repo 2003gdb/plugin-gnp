@@ -90,6 +90,19 @@ describe('portal authentication redirects', () => {
     expect(response.headers.get('location')).toBe('https://portal.example/entrar');
   });
 
+  it('opens password recovery without a session', async () => {
+    client.claims.mockResolvedValue({ data: null });
+    const response = await proxy(new NextRequest('https://portal.example/recuperar'));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('location')).toBeNull();
+  });
+
+  it('keeps /nueva-contrasena open for a signed-in recovery session', async () => {
+    const response = await proxy(new NextRequest('https://portal.example/nueva-contrasena'));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('location')).toBeNull();
+  });
+
   it('preserves refreshed session cookies and cache protection on a redirect', async () => {
     client.refresh = true;
     const response = await proxy(new NextRequest('https://portal.example/entrar'));

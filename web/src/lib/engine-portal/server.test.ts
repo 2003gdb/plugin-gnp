@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadCaseWorkspace } from '@/app/actions/case-file';
 import { changeEngineAssistant, sendCaseControl } from '@/app/actions/case-controls';
-import { enginePortalSession } from './server';
+import { agendaPortalSession, enginePortalSession } from './server';
 import { ACTION, CONVERSATION, TENANT, fixtureCatalog, fixtureRows } from './test-support/fixture';
 
 const sdk = vi.hoisted(() => ({
@@ -89,6 +89,16 @@ describe('CRM-01 · verified session composes with the real portal and server ac
     },
   );
 
+  it('keeps AUTO intake behind AAL2 when the legacy agenda accepts AAL1', async () => {
+    vi.stubEnv('PORTAL_REQUIRE_MFA', 'false');
+    sdk.claims.mockResolvedValue({ data: { claims: { ...verified, aal: 'aal1' } }, error: null });
+    const result = await agendaPortalSession();
+    if (!result.ok) throw new Error('missing agenda session');
+
+    expect(await result.value.client.autoIntake(CONVERSATION)).toEqual({ ok: false, error: 'mfa' });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
   it('denies a failed verified-claims request before reading the cookie session', async () => {
     sdk.claims.mockResolvedValue({ data: null, error: { code: 'synthetic-error' } });
     expect(await enginePortalSession()).toEqual({ ok: false, error: 'session' });
@@ -136,16 +146,32 @@ describe('CRM-01 · verified session composes with the real portal and server ac
     ).toBe(true);
   });
 
-  it('keeps authenticated case reads available when the configured action origin is invalid', async () => {
-    vi.stubEnv('PORTAL_BACKEND_URL', 'https://engine.example/portal/v1');
-    const result = await loadCaseWorkspace(CONVERSATION);
-    expect(result.ok && result.value.file.status.conversation_id).toBe(CONVERSATION);
-    expect(result.ok && result.value.canControl).toBe(false);
-    expect(result.ok && result.value.file.catalog).toEqual({ ok: false, error: 'not_configured' });
-    expect(
-      fetcher.mock.calls.every(([url]) => requestUrl(url).pathname.startsWith('/rest/v1/')),
-    ).toBe(true);
-  });
+  it.each(['not-a-backend-origin', 'https://engine.example/portal/v1', 'http://engine.example'])(
+    'keeps authenticated case reads isolated from an invalid backend origin %s',
+    async (backendUrl) => {
+      vi.stubEnv('PORTAL_BACKEND_URL', backendUrl);
+      const result = await loadCaseWorkspace(CONVERSATION);
+      expect(result.ok && result.value.file.status.conversation_id).toBe(CONVERSATION);
+      expect(result.ok && result.value.canEdit).toBe(false);
+      expect(result.ok && result.value.canControl).toBe(false);
+      expect(result.ok && result.value.file.catalog).toEqual({
+        ok: false,
+        error: 'not_configured',
+      });
+      expect(
+        await sendCaseControl({
+          kind: 'pause_assistant',
+          action_id: ACTION,
+          conversation_id: CONVERSATION,
+        }),
+      ).toEqual({ ok: false, error: 'not_configured', definitive: true });
+      expect(fetcher.mock.calls.length).toBeGreaterThan(0);
+      expect(
+        fetcher.mock.calls.every(([url]) => requestUrl(url).pathname.startsWith('/rest/v1/')),
+      ).toBe(true);
+      expect(JSON.stringify(result)).not.toContain('synthetic-backend-bypass');
+    },
+  );
 
   it('rejects an operator changing global settings before any legacy/provider side effect', async () => {
     sdk.claims.mockResolvedValue({

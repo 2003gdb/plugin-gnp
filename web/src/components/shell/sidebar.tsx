@@ -9,23 +9,34 @@ import { Avatar } from '@/components/crm/avatar';
 import { listPaths } from '@/lib/crm/list-query';
 import type { AssistantStatus } from '@/lib/whatsapp/assistant-status';
 import { AssistantStatusCard } from './assistant-status';
-import { FinanceIcon, GearIcon, LogoutIcon, PeopleIcon } from './nav-icons';
+import { ChatIcon, FinanceIcon, GearIcon, LogoutIcon, PeopleIcon } from './nav-icons';
+
+const TRIAL_ITEM = { href: '/probar', also: null, label: 'Revisar asistente', Icon: ChatIcon };
 
 /** `base`: '' for the agent, /admin/ver/<agent> in an admin's "ver como" (lib/crm/list-query.ts). */
-function items(base: string) {
+function items(base: string, showTrial: boolean) {
   return [
     // In "ver como" the case pages live next to the list (/casos) instead of under it.
     { href: `${base}/clientes`, also: `${base}/casos/`, label: 'Clientes', Icon: PeopleIcon },
     { href: `${base}/finanzas`, also: null, label: 'Finanzas', Icon: FinanceIcon },
+    ...(showTrial ? [TRIAL_ITEM] : []),
     { href: `${base}/ajustes`, also: null, label: 'Ajustes', Icon: GearIcon },
   ];
 }
 
-function NavLinks({ compact, base }: { compact: boolean; base: string }): JSX.Element {
+function NavLinks({
+  compact,
+  base,
+  showTrial,
+}: {
+  compact: boolean;
+  base: string;
+  showTrial: boolean;
+}): JSX.Element {
   const path = usePathname();
   return (
     <>
-      {items(base).map(({ href, also, label, Icon }) => {
+      {items(base, showTrial).map(({ href, also, label, Icon }) => {
         const active =
           path === href || path.startsWith(`${href}/`) || (also !== null && path.startsWith(also));
         return (
@@ -83,11 +94,13 @@ export function Sidebar({
   email,
   status,
   viewAs,
+  showTrial,
 }: {
   name: string;
   email: string;
   /** null when the status could not be loaded: show nothing rather than a wrong state. */
   status: AssistantStatus | null;
+  showTrial: boolean;
   /** The agent an admin is looking at ("ver como"): links stay inside that view. */
   viewAs?: string | undefined;
 }): JSX.Element {
@@ -103,7 +116,7 @@ export function Sidebar({
           </span>
         </div>
         <nav aria-label="Menú" className="flex flex-col gap-0.5">
-          <NavLinks compact={false} base={base} />
+          <NavLinks compact={false} base={base} showTrial={showTrial} />
         </nav>
         <div className="mt-auto flex items-center gap-1">
           <div className="min-w-0 flex-1">
@@ -117,7 +130,7 @@ export function Sidebar({
 
       <header className="material sticky top-0 z-20 flex items-center gap-1 overflow-x-auto border-b border-neutral-200/70 bg-neutral-100/80 px-3 py-2 backdrop-blur-xl md:hidden">
         {viewAs === undefined ? null : <BackToAdmin compact />}
-        <NavLinks compact base={base} />
+        <NavLinks compact base={base} showTrial={showTrial} />
         <div className="ml-auto">
           <LogoutButton />
         </div>

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { JSX, ReactNode } from 'react';
 import { portalSessionFor } from '@/lib/admin/view-as-portal';
 import { readAssistantSettings } from '@/lib/engine-portal/controls';
@@ -49,7 +50,13 @@ function ConnectionDetail({ text }: { text: string | null }): JSX.Element | null
   return <p className="text-[13px] text-neutral-500">{text}</p>;
 }
 
-function WhatsAppSettings({ connection }: { connection: WhatsappCrmConnection }): JSX.Element {
+function WhatsAppSettings({
+  connection,
+  own,
+}: {
+  connection: WhatsappCrmConnection;
+  own: boolean;
+}): JSX.Element {
   const status = whatsappCrmStatus(connection);
   const dotClass = status.tone === 'green' ? 'bg-emerald-500' : 'bg-neutral-400';
   return (
@@ -60,6 +67,11 @@ function WhatsAppSettings({ connection }: { connection: WhatsappCrmConnection })
           <p className="font-medium">{status.label}</p>
           <ConnectionDetail text={status.detail} />
         </div>
+        {own ? (
+          <Link href="/bienvenida?paso=whatsapp" className="text-sm font-medium underline">
+            {status.kind === 'not_connected' ? 'Conectar WhatsApp' : 'Revisar asistente'}
+          </Link>
+        ) : null}
       </div>
     </Section>
   );
@@ -75,7 +87,7 @@ export function SettingsView(props: {
     <div className="mx-auto max-w-xl space-y-8 px-5 py-8">
       <h1 className="text-[22px] font-semibold">Ajustes</h1>
 
-      <WhatsAppSettings connection={props.connection} />
+      <WhatsAppSettings connection={props.connection} own={own} />
 
       {hasConfiguredWhatsapp(props.connection) ? (
         <Section title="Asistente">

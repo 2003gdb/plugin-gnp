@@ -198,7 +198,7 @@ export const sendAgentMessageSchema = z
     template: agentTemplateSchema.optional(),
   })
   .refine((action) => (action.text === undefined) !== (action.template === undefined), {
-    message: 'send exactly one of text or template',
+    error: 'send exactly one of text or template',
     path: ['text'],
   });
 
@@ -275,7 +275,7 @@ export const captureFieldSchema = z
     expected_version: z.int().min(0).max(FACT_VERSION_MAX),
   })
   .refine((action) => (action.value === undefined) !== (action.delete === undefined), {
-    message: 'send exactly one of value or delete',
+    error: 'send exactly one of value or delete',
     path: ['value'],
   });
 
@@ -403,7 +403,7 @@ export const policyTermsSchema = z.strictObject({
     .array(policyPartySchema)
     .max(20)
     .refine((parties) => uniqueBy(parties, (party) => `${party.role}:${party.subject_id}`), {
-      message: 'a role is given once per person',
+      error: 'a role is given once per person',
     })
     .optional(),
   /** The vehicles of this version (PR 4), whole. How many a policy covers waits for César (P-55). */
@@ -411,7 +411,7 @@ export const policyTermsSchema = z.strictObject({
     .array(policyVehicleSchema)
     .max(20)
     .refine((vehicles) => uniqueBy(vehicles, (vehicle) => vehicle.subject_id), {
-      message: 'a vehicle is given once',
+      error: 'a vehicle is given once',
     })
     .optional(),
 });
@@ -472,7 +472,7 @@ export const linkRenewalSchema = z
     renews_policy_id: uuidSchema,
   })
   .refine((action) => action.policy_id !== action.renews_policy_id, {
-    message: 'a policy does not renew itself',
+    error: 'a policy does not renew itself',
     path: ['renews_policy_id'],
   });
 
@@ -517,7 +517,7 @@ export const receiptTermsSchema = z
       terms.sequence === undefined ||
       terms.sequence_total === undefined ||
       terms.sequence <= terms.sequence_total,
-    { message: 'sequence_after_total', path: ['sequence'] },
+    { error: 'sequence_after_total', path: ['sequence'] },
   );
 export type ReceiptTerms = z.infer<typeof receiptTermsSchema>;
 
@@ -584,7 +584,7 @@ export const registerPaymentSchema = z
     review_reason: z.string().trim().min(1).max(REVIEW_REASON_MAX).optional(),
   })
   .refine((action) => action.state === 'reportado' || action.reported_by !== 'customer', {
-    message: 'a payment the customer reports stays reportado until César or the carrier confirm it',
+    error: 'a payment the customer reports stays reportado until César or the carrier confirm it',
     path: ['state'],
   });
 
@@ -616,7 +616,7 @@ export const commissionTermsSchema = z
     review_reason: z.string().trim().min(1).max(REVIEW_REASON_MAX).optional(),
   })
   .refine((terms) => terms.settled_on === undefined || terms.settlement_status === 'liquidada', {
-    message: 'only a settled commission has a settlement date',
+    error: 'only a settled commission has a settlement date',
     path: ['settled_on'],
   });
 export type CommissionTerms = z.infer<typeof commissionTermsSchema>;

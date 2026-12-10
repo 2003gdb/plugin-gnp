@@ -1,5 +1,6 @@
 // Shared UI primitives: quiet, precise, comfortable touch targets. Feedback on press (.press).
 import Link from 'next/link';
+import { useId } from 'react';
 import type { ComponentProps, JSX, ReactNode } from 'react';
 
 const base =
@@ -29,20 +30,32 @@ export function LinkButton({
 
 export function Field({
   label,
+  labelRight,
   error,
+  id,
   ...props
-}: ComponentProps<'input'> & { label: string; error?: string }): JSX.Element {
+}: ComponentProps<'input'> & {
+  label: string;
+  labelRight?: ReactNode;
+  error?: string;
+}): JSX.Element {
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
   return (
-    <label className="block space-y-1">
-      <span className="text-[13px] font-medium text-neutral-700">{label}</span>
+    <div className="space-y-1.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <label htmlFor={inputId} className="text-[13px] font-medium text-neutral-700">
+          {label}
+        </label>
+        {labelRight}
+      </div>
       <input
+        id={inputId}
         className="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-[15px] shadow-xs outline-none transition-shadow placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-4 focus:ring-neutral-900/5"
         {...props}
       />
-      {error !== undefined && error !== '' ? (
-        <span className="text-sm text-red-600">{error}</span>
-      ) : null}
-    </label>
+      {error !== undefined && error !== '' ? <p className="text-sm text-red-600">{error}</p> : null}
+    </div>
   );
 }
 

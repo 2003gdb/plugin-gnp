@@ -4,10 +4,12 @@ import { useState, type JSX } from 'react';
 import { confirmContactNameAction } from '@/app/(app)/clientes/portfolio-actions';
 import type { ClientDetail } from '@/lib/crm/clients-data';
 import { suggestNameParts } from '@/lib/crm/name-suggestion';
+import { useContactEditing } from './contact-editing';
 
 const labels = ['Nombre(s)', 'Apellido paterno', 'Apellido materno'] as const;
 
 export function NameReview({ detail }: { detail: ClientDetail }): JSX.Element {
+  const { reload } = useContactEditing();
   const [parts, setParts] = useState(() => suggestNameParts(detail.name));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -21,7 +23,7 @@ export function NameReview({ detail }: { detail: ClientDetail }): JSX.Element {
         expectedUpdatedAt: detail.updated_at,
         parts,
       });
-      if (result.ok) window.location.reload();
+      if (result.ok) reload();
       else setError(result.error);
     } catch {
       setError('No se pudo guardar. Intenta de nuevo.');

@@ -31,7 +31,7 @@ describe('CRM-01 · user JWT reads the canonical case file and sends versioned c
     const { client, calls } = fakePortal();
     const result = await loadCaseFile(client, { tenantId: TENANT, conversationId: CONVERSATION });
     expect(result.ok).toBe(true);
-    expect(calls).toHaveLength(16);
+    expect(calls).toHaveLength(17);
     for (const { url, init } of calls.filter(({ url }) => url.pathname.startsWith('/rest/'))) {
       const headers = new Headers(init?.headers);
       expect(url.pathname).toMatch(/^\/rest\/v1\//);
@@ -45,11 +45,13 @@ describe('CRM-01 · user JWT reads the canonical case file and sends versioned c
       expect(init?.cache).toBe('no-store');
       expect(init?.redirect).toBe('error');
     }
-    const metadata = calls.find(({ url }) => url.pathname === '/portal/v1/capture-fields');
-    expect(new Headers(metadata?.init?.headers).get('Authorization')).toBe(
-      'Bearer synthetic-user-token',
+    const metadata = expectBackendRead(calls, '/portal/v1/capture-fields');
+    expect(metadata.searchParams.get('catalog')).toBe('auto-common-v1');
+    const assessment = expectBackendRead(
+      calls,
+      `/portal/v1/conversations/${CONVERSATION}/auto-intake`,
     );
-    expect(metadata?.init?.cache).toBe('no-store');
+    expect(assessment.searchParams.has('tenant_id')).toBe(false);
   });
 
   it('looks up only the explicitly chosen policy in the confirmed-term endpoint', async () => {

@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import type {
   CaseFileFactVersionRow,
   CaseSubjectRow,
-  FieldCaptureField,
+  CaptureCatalogField,
 } from '@insurance-agent-platform/contracts';
 import type { CaseFile } from '@/lib/engine-portal/case-file';
 import { normalizedValueText } from './normalized-value';
@@ -43,7 +43,7 @@ function sourceLabel(row: CaseFileFactVersionRow): string {
         : 'Regla del motor';
 }
 
-function factValue(row: CaseFileFactVersionRow, metadata: FieldCaptureField | undefined): string {
+function factValue(row: CaseFileFactVersionRow, metadata: CaptureCatalogField | undefined): string {
   if (row.is_retraction) return 'Retirado';
   if (metadata?.type.kind === 'multi_enum' && row.value_normalized !== null) {
     const selected = currentList(metadata, row.value_normalized);
@@ -65,7 +65,7 @@ export function FactVersion({
 }: {
   readonly row: CaseFileFactVersionRow;
   readonly references?: boolean;
-  readonly metadata?: FieldCaptureField | undefined;
+  readonly metadata?: CaptureCatalogField | undefined;
 }): JSX.Element {
   return (
     <div className="space-y-1 text-sm">

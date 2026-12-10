@@ -32,6 +32,7 @@ const client: PortalClient = {
   read: vi.fn(),
   capture: vi.fn(),
   catalog: vi.fn(),
+  autoIntake: vi.fn(),
   confirmedPolicyTerm,
 };
 

@@ -36,6 +36,7 @@ export type Condition =
   | { readonly kind: 'equals'; readonly subject: EqualsSubject }
   | { readonly kind: 'handler'; readonly handler: HandlerId }
   | { readonly kind: 'carrier_requires' }
+  | { readonly kind: 'auto_intake_requires' }
   | { readonly kind: 'and'; readonly nodes: readonly Condition[] }
   | { readonly kind: 'or'; readonly nodes: readonly Condition[] };
 
@@ -70,6 +71,7 @@ export const conditionSchema: z.ZodType<Condition> = z.lazy(() =>
       .tuple([z.literal('manejador'), handlerIdSchema])
       .transform(([, handler]): Condition => ({ kind: 'handler', handler })),
     z.tuple([z.literal('aseguradora')]).transform((): Condition => ({ kind: 'carrier_requires' })),
+    z.tuple([z.literal('auto')]).transform((): Condition => ({ kind: 'auto_intake_requires' })),
     z
       .tuple([z.literal('y'), z.array(conditionSchema).min(2)])
       .transform(([, nodes]): Condition => ({ kind: 'and', nodes })),
