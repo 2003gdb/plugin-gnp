@@ -29,6 +29,7 @@ interface Editing {
   readonly disabled: boolean;
   /** A save failed in a way only a reload fixes. */
   readonly blocked: boolean;
+  readonly reload: () => void;
   save(field: ClientField, value: unknown, patch: Partial<ClientDetail>): Promise<Result>;
   /** A profile or quote field: the agent, or an admin in "ver como". */
   saveRow(target: RowTarget, field: string, raw: string): Promise<Result>;
@@ -174,7 +175,7 @@ export function ContactEditing({
     return { ok: true };
   }
   return (
-    <EditingContext value={{ readOnly, disabled, blocked, save, saveRow }}>
+    <EditingContext value={{ readOnly, disabled, blocked, reload: onReload, save, saveRow }}>
       {blocked ? <Blocked onReload={onReload} /> : null}
       {children}
     </EditingContext>
