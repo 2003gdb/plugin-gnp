@@ -14,7 +14,7 @@
 > (`insurance-agent-platform`, rama `feat/web-portal`) y volvió a este repositorio el 2026-11-19. Estos
 > documentos se escribieron allá; las menciones a ADR, `P-xx`, `spec/`, `apps/server` y `packages/` son de
 > ese repositorio. El objetivo de producto del portal, con las palabras de su dueño, está en
-> [`.claude/skills/product-goal/SKILL.md`](../../.claude/skills/product-goal/SKILL.md).
+> `../.claude/skills/product-goal/SKILL.md` (raíz del workspace, fuera de este repo).
 
 | Archivo | Contiene |
 |---|---|
