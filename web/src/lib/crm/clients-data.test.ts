@@ -9,6 +9,8 @@ import {
   fakePortal,
 } from '@/lib/engine-portal/test-support/fixture';
 import { contactLinks } from './clients-data';
+import { mexicoToday } from './carrier-status';
+import { clientAge } from './client-age';
 
 vi.mock('server-only', () => ({}));
 const { PAGE_SIZE, queryClients } = await import('./clients-data');
@@ -52,7 +54,7 @@ it.each([
   },
 );
 
-it('gets one filtered page and its policy and quote summaries in a single round trip', async () => {
+it('gets one filtered page with its policy summaries, then its dependents', async () => {
   const requests: URL[] = [];
   const contact = {
     id: 'client',
@@ -61,6 +63,9 @@ it('gets one filtered page and its policy and quote summaries in a single round 
     phone: '+525599001122',
     client_type: 'cliente',
     insurers: ['GNP'],
+    lines: ['autos'],
+    birth_date: '1990-01-01',
+    age: null,
   };
   const policy = {
     id: 'policy',
@@ -76,11 +81,15 @@ it('gets one filtered page and its policy and quote summaries in a single round 
   const fetcher: typeof fetch = (input) => {
     const url = new URL(input instanceof Request ? input.url : input);
     requests.push(url);
+    // The second read: relatives marked as economic dependents of the page's clients.
+    if (url.searchParams.has('group_main_id'))
+      return Promise.resolve(
+        Response.json([{ group_main_id: '0' }, { group_main_id: '0' }, { group_main_id: '7' }]),
+      );
     const data = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => ({
       ...contact,
       id: String(i),
       policy_people: i === 0 ? [{ policies: policy }] : [],
-      quotes: i === 0 ? [{ status: 'cotizada' }] : [],
     }));
     return Promise.resolve(Response.json(data));
   };
@@ -89,31 +98,37 @@ it('gets one filtered page and its policy and quote summaries in a single round 
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const page = await queryClients(db, 'agent', {
-    query: { type: 'cliente', insurer: 'GNP', q: '', attention: null },
+    query: { type: 'cliente', insurer: 'GNP', q: '', attention: null, line: 'vida' },
     offset: PAGE_SIZE,
   });
-  expect(requests.map((url) => url.pathname)).toEqual(['/rest/v1/contacts']);
-  const [request] = requests;
+  expect(requests.map((url) => url.pathname)).toEqual(['/rest/v1/contacts', '/rest/v1/contacts']);
+  const [request, dependents] = requests;
+  expect(dependents?.searchParams.get('economic_dependent')).toBe('eq.true');
+  expect(dependents?.searchParams.get('agent_id')).toBe('eq.agent');
   if (request === undefined) throw new Error('Missing contacts request');
   const params = request.searchParams;
   expect(params.get('agent_id')).toBe('eq.agent');
   expect(params.get('direct_contact')).toBe('eq.true');
   expect(params.get('client_type')).toBe('eq.cliente');
   expect(params.get('insurers')).toBe('cs.{GNP}');
+  expect(params.get('lines')).toBe('cs.{vida}');
   expect(params.get('offset')).toBe(String(PAGE_SIZE));
   expect(params.get('policy_people.role')).toBe('eq.contratante');
-  expect(params.get('quotes.status')).toBe('in.(cotizando,cotizada)');
-  expect(params.get('quotes.order')).toBe('created_at.desc,id.desc');
-  expect(params.get('quotes.limit')).toBe('1');
+  expect(params.get('select')).not.toContain('quotes');
   expect(params.get('select')).toContain('phone');
+  expect(params.get('select')).toContain('birth_date');
+  expect(params.get('select')).toContain('income_range');
+  expect(page.rows.map((r) => r.dependents).slice(0, 2)).toEqual([2, 0]);
+  expect(page.rows[7]?.dependents).toBe(1);
+  expect(page.rows[0]?.age).toBe(clientAge({ birth_date: '1990-01-01', age: null }, mexicoToday()));
+  expect(page.rows[0]).not.toHaveProperty('birth_date');
   expect(page.more).toBe(true);
   expect(page.rows).toHaveLength(PAGE_SIZE);
   expect(page.rows[0]).toMatchObject({
     phone: '+525599001122',
-    quoteStatus: 'cotizada',
     policy: { number: '23', possibleCancellation: true, more: 0 },
   });
-  expect(page.rows[1]).toMatchObject({ quoteStatus: null, policy: null });
+  expect(page.rows[1]).toMatchObject({ policy: null });
 });
 
 function searchFixture(matches: string[]) {
@@ -209,7 +224,6 @@ it('filters by estado across all contacts and sorts por_renovar by global urgenc
               },
             },
           ],
-    quotes: [],
   });
   const rows = [
     makeRow('01', 'Cliente Bien', inDays(120)),

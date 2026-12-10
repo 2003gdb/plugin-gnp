@@ -33,6 +33,7 @@ const MFA_REQUIRED_CLIENT: PortalClient = {
   capture: () => Promise.resolve({ ok: false, error: 'mfa', definitive: true }),
   catalog: () => Promise.resolve({ ok: false, error: 'mfa' }),
   autoIntake: () => Promise.resolve({ ok: false, error: 'mfa' }),
+  confirmedPolicyTerm: () => Promise.resolve({ ok: false, error: 'mfa' }),
 };
 
 async function authenticatedPortalSession(

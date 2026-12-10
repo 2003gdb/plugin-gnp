@@ -17,6 +17,8 @@ import type { ActionAccepted } from '@insurance-agent-platform/contracts';
 import type { PortalResult } from './result';
 import { ACTION, AT, CONVERSATION, TENANT, fakePortal, fixtureRows } from './test-support/fixture';
 
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+
 const CONTACT = '00000000-0000-4000-8000-000000000031';
 const SECOND = '00000000-0000-4000-8000-000000000032';
 const OTHER = '00000000-0000-4000-8000-000000000033';

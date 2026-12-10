@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { mexicoToday } from '@/lib/crm/carrier-status';
 import { FIELDS, isMore, type Entity } from '@/lib/crm/portfolio-fields';
+import { formatPolicyNumber } from '@/lib/crm/policy-number';
 import {
   orText,
   policyStatus,
@@ -27,7 +28,7 @@ import {
 import { AddForms } from './add-forms';
 import { FieldRow } from './edit-field';
 import { GroupActions } from './group-actions';
-import { QuotesSection } from './quotes-section';
+import { PolicyTermReview } from './policy-term-review';
 
 const STATUS_STYLE: Record<string, string> = {
   vigente: 'text-emerald-700',
@@ -133,7 +134,11 @@ function KeyValues({ title, value }: { title: string; value: unknown }): JSX.Ele
   );
 }
 
-function PolicySection(props: { policy: PolicyView; carName: string | undefined }): JSX.Element {
+function PolicySection(props: {
+  policy: PolicyView;
+  carName: string | undefined;
+  agentId: string | undefined;
+}): JSX.Element {
   const p = props.policy;
   const status = policyStatus(p, mexicoToday());
   const maybeCancelled = !p.cancelled && (p.cancel_ot !== null || p.cancel_date !== null);
@@ -146,7 +151,11 @@ function PolicySection(props: { policy: PolicyView; carName: string | undefined 
     </>
   );
   return (
-    <Section icon={<PolicyIcon />} title={`${p.insurer} ${p.policy_number ?? ''}`} meta={meta}>
+    <Section
+      icon={<PolicyIcon />}
+      title={`${p.insurer} ${p.policy_number === null ? '' : formatPolicyNumber(p.policy_number)}`}
+      meta={meta}
+    >
       {p.people.length === 0 ? null : (
         <p className="pb-1 text-xs text-neutral-500">
           {p.people
@@ -178,6 +187,7 @@ function PolicySection(props: { policy: PolicyView; carName: string | undefined 
           </>
         }
       />
+      <PolicyTermReview key={p.updated_at} policy={p} agentId={props.agentId} />
     </Section>
   );
 }
@@ -219,7 +229,6 @@ export function PortfolioDetails(props: {
     .join(' ');
   return (
     <div className="space-y-2">
-      <QuotesSection portfolio={props.portfolio} carNames={carName} {...common} />
       <Section icon={<UserIcon />} title="Persona" meta={fullName}>
         <Fields
           entity="contact"
@@ -250,6 +259,7 @@ export function PortfolioDetails(props: {
           key={p.id}
           policy={p}
           carName={p.vehicle_id === null ? undefined : carName.get(p.vehicle_id)}
+          agentId={props.agentId}
         />
       ))}
       <AddForms portfolio={props.portfolio} {...common} />

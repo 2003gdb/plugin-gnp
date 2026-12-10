@@ -3,8 +3,6 @@ import { useCallback, useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
-import { classifyClient, mexicoToday } from '@/lib/crm/carrier-status';
-import { rowPolicy, stageFromPolicies } from '@/lib/crm/portfolio-types';
 import { listPaths, listHref, type ListQuery } from '@/lib/crm/list-query';
 import { AttentionQueueView } from './attention-v2/attention-queue-view';
 import { summaryRowFromTask } from './attention-v2/helpers';
@@ -13,11 +11,18 @@ import { createClientCache, createDetailLoader } from './client-cache';
 import { ClientDrawer } from './client-drawer';
 import type { Tab } from './client-drawer';
 import { ClientsTable } from './clients-table';
+import { toRow } from './client-row';
+
+export { toRow } from './client-row';
+import { PoliciesTable, policySummary } from './policies-table';
+import type { PolicyListRow } from '@/lib/crm/policies-list';
 
 interface Props {
   scope: string;
   initialRows: ClientRow[];
   initialMore: boolean;
+  /** The Pólizas tab's rows (query.view === 'polizas'). */
+  policies?: readonly PolicyListRow[] | undefined;
   initialOpen: ClientDetail | null;
   initialId: string | null;
   query: ListQuery;
@@ -194,6 +199,20 @@ export function ClientsView(props: Props): JSX.Element {
           onOpenUpload={props.onOpenUpload}
           onUrgentCountChange={props.onUrgentCountChange}
         />
+      ) : props.query.view === 'polizas' ? (
+        (props.policies ?? []).length === 0 ? (
+          <p className="px-5 py-16 text-center text-[14px] text-neutral-400">{props.emptyText}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <PoliciesTable
+              policies={props.policies ?? []}
+              hrefFor={(id) => listHref(props.query, { path, cliente: id })}
+              openId={panel.id}
+              onOpen={panel.open}
+              onPrefetch={details.prefetch}
+            />
+          </div>
+        )
       ) : list.rows.length === 0 ? (
         <p className="px-5 py-16 text-center text-[14px] text-neutral-400">{props.emptyText}</p>
       ) : (
@@ -226,6 +245,26 @@ function summaryFromQueue(queue: AttentionQueue, contactId: string): ClientRow |
   }
   return undefined;
 }
+/** The open client's header: from the list, the loaded details, the Pólizas tab or the queue. */
+function panelSummary(
+  id: string,
+  {
+    props,
+    details,
+    list,
+  }: {
+    props: Props;
+    details: ReturnType<typeof useContactDetails>;
+    list: Omit<ReturnType<typeof useClientRows>, 'sentinel'>;
+  },
+): ClientRow | undefined {
+  return (
+    list.rows.find((row) => row.id === id) ??
+    (details.detail?.id === id ? toRow(details.detail) : undefined) ??
+    policySummary(props.policies, id) ??
+    summaryFromQueue(props.attentionQueue, id)
+  );
+}
 function SelectedClient({
   props,
   details,
@@ -239,12 +278,7 @@ function SelectedClient({
   list: Omit<ReturnType<typeof useClientRows>, 'sentinel'>;
   onChange: (patch: Partial<ClientDetail>) => void;
 }): JSX.Element | null {
-  const summary =
-    panel.id === null
-      ? undefined
-      : (list.rows.find((row) => row.id === panel.id) ??
-        (details.detail?.id === panel.id ? toRow(details.detail) : undefined) ??
-        summaryFromQueue(props.attentionQueue, panel.id));
+  const summary = panel.id === null ? undefined : panelSummary(panel.id, { props, details, list });
   return (
     <>
       {panel.id === null || summary === undefined ? null : (
@@ -290,41 +324,4 @@ function PaginationStatus({
       )}
     </>
   );
-}
-function detailPhone(detail: ClientDetail): string | null {
-  return detail.portfolio !== null ? detail.portfolio.person.phone : (detail.phone ?? null);
-}
-
-function ownPolicies(detail: ClientDetail) {
-  return (
-    detail.portfolio?.policies.filter((policy) =>
-      policy.people.some(
-        ({ contact_id, role }) => contact_id === detail.id && role === 'contratante',
-      ),
-    ) ?? []
-  );
-}
-
-export function toRow(detail: ClientDetail): ClientRow {
-  const quotes = detail.portfolio?.quotes ?? [];
-  const openStatus = quotes
-    .map(({ status }) => status)
-    .find((status) => status === 'cotizando' || status === 'cotizada');
-  const policies = ownPolicies(detail);
-  const today = mexicoToday();
-  const classification = classifyClient({ policies, today });
-  return {
-    id: detail.id,
-    name: detail.name,
-    insurers: detail.portfolio?.person.insurers ?? [],
-    wa_id: detail.wa_id,
-    phone: detailPhone(detail),
-    client_type:
-      detail.portfolio === null ? detail.client_type : stageFromPolicies(policies, today),
-    quoteStatus: openStatus ?? null,
-    policy: rowPolicy(policies, today),
-    portfolioState: classification.state,
-    urgencyDays: classification.urgencyDays,
-    urgencyReason: classification.urgencyReason,
-  };
 }

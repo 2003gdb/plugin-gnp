@@ -2,6 +2,7 @@ import {
   actionAcceptedSchema,
   autoIntakeAssessmentSchema,
   captureCatalogSchema,
+  confirmedPolicyTermSchema,
   problemSchema,
   problemStatuses,
 } from '@insurance-agent-platform/contracts';
@@ -12,6 +13,7 @@ import type {
   ProblemReason,
   SpecError,
   CaptureCatalog,
+  ConfirmedPolicyTerm,
 } from '@insurance-agent-platform/contracts';
 import { z } from 'zod';
 import type { PortalFailure, PortalIssue, PortalResult } from './result';
@@ -52,6 +54,43 @@ export interface PortalClient {
   capture(action: PortalAction): Promise<PortalResult<ActionAccepted>>;
   catalog(): Promise<PortalResult<CaptureCatalog>>;
   autoIntake(conversationId: string): Promise<PortalResult<AutoIntakeAssessment>>;
+  confirmedPolicyTerm(
+    conversationId: string,
+    policyId: string,
+  ): Promise<PortalResult<ConfirmedPolicyTerm>>;
+}
+
+async function confirmedPolicyTerm(
+  options: PortalClientOptions,
+  conversationId: string,
+  policyId: string,
+): Promise<PortalResult<ConfirmedPolicyTerm>> {
+  if (options.backendUrl === undefined) return { ok: false, error: 'not_configured' };
+  try {
+    const url = new URL(
+      `/portal/v1/conversations/${encodeURIComponent(conversationId)}/confirmed-policy-term`,
+      options.backendUrl,
+    );
+    url.searchParams.set('policy_id', policyId);
+    const response = await (options.fetcher ?? fetch)(url, {
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+      headers: {
+        Authorization: `Bearer ${options.accessToken}`,
+        ...(options.bypassSecret === undefined
+          ? {}
+          : { 'x-vercel-protection-bypass': options.bypassSecret }),
+      },
+    });
+    if (!response.ok) return { ok: false, error: failure(response.status, options.requireMfa) };
+    const parsed = confirmedPolicyTermSchema.safeParse(await response.json());
+    return parsed.success && parsed.data.policy_id === policyId
+      ? { ok: true, value: parsed.data }
+      : { ok: false, error: 'invalid_data' };
+  } catch {
+    return { ok: false, error: 'unavailable' };
+  }
 }
 
 async function autoIntake(
@@ -115,7 +154,8 @@ async function catalog(options: PortalClientOptions): Promise<PortalResult<Captu
     if (!response.ok)
       return {
         ok: false,
-        error: response.status === 404 ? 'not_configured' : failure(response.status, options.requireMfa),
+        error:
+          response.status === 404 ? 'not_configured' : failure(response.status, options.requireMfa),
       };
     const json: unknown = await response.json();
     const parsed = captureCatalogSchema.safeParse(json);
@@ -284,5 +324,7 @@ export function portalClient(options: PortalClientOptions): PortalClient {
     capture: (action) => capture(options, action),
     catalog: () => catalog(options),
     autoIntake: (conversationId) => autoIntake(options, conversationId),
+    confirmedPolicyTerm: (conversationId, policyId) =>
+      confirmedPolicyTerm(options, conversationId, policyId),
   };
 }

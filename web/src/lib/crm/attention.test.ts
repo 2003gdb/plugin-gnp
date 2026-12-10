@@ -160,6 +160,24 @@ describe('attention is a read; canonical cases do not become contacts', () => {
     expect(requests).toEqual([]);
   });
 
+  it('treats a session without the second factor as a state, not an error (2FA paused)', async () => {
+    const { db } = database();
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const noMfa: PortalSession = {
+      ...session(),
+      client: { ...session().client, read: () => Promise.resolve({ ok: false, error: 'mfa' }) },
+    };
+    const result = await loadAttention({
+      db,
+      agentId: TENANT,
+      session: { ok: true, value: noMfa },
+      filter: 'todas',
+    });
+    expect(result).toMatchObject({ issue: 'mfa', rows: [] });
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
   it('degrades cleanly without issue or engine/database calls for CRM-only agents (hasBotEngine: false)', async () => {
     const { db, requests } = database();
     const result = await loadAttention({

@@ -15,7 +15,7 @@ import type { ClientRow } from './clients-data';
 import type { AttentionFilter } from './list-query';
 
 type Db = SupabaseClient<Database>;
-type Contact = Omit<ClientRow, 'policy' | 'quoteStatus'>;
+type Contact = Omit<ClientRow, 'policy'>;
 const ROW_COLUMNS = 'id, name, wa_id, phone, client_type, insurers';
 
 export interface Attention {
@@ -45,7 +45,8 @@ async function waitingCases(
   if (!session.ok) return session;
   const cases = await listCases(session.value.client, session.value.tenantId);
   if (!cases.ok) {
-    logger.error('attention_cases_failed', { error: cases.error });
+    // 'mfa' is expected while 2FA is paused: the bot cases need AAL2 and the banner already says so.
+    if (cases.error !== 'mfa') logger.error('attention_cases_failed', { error: cases.error });
     return cases;
   }
   return {
@@ -102,7 +103,6 @@ function virtualCase(row: ConversationStatusRow): ClientRow {
     client_type: 'prospecto',
     insurers: [],
     policy: null,
-    quoteStatus: null,
   };
 }
 
@@ -119,8 +119,7 @@ async function rowsFor(
   const seen = new Set<string>();
   for (const w of shown) {
     const contact = clients.get(phoneKey(w.row.customer_whatsapp) ?? '');
-    const client =
-      contact === undefined ? virtualCase(w.row) : { ...contact, policy: null, quoteStatus: null };
+    const client = contact === undefined ? virtualCase(w.row) : { ...contact, policy: null };
     const key = w.reason + client.id;
     if (!seen.has(key)) {
       (byReason[w.reason] ??= []).push({ id: client.id, since: w.row.last_customer_message_at });

@@ -1,24 +1,18 @@
 'use client';
 
-// Above the clients table: tabs by client type, the insurer filter and a search that updates
+// Above the clients table: tabs by client type, the insurer and ramo filters and a search that updates
 // as you type.
 import { FilterLink, useFilterNavigation } from './filter-navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { ATTENTION_QUERY, listHref } from '@/lib/crm/list-query';
 import type { ListQuery } from '@/lib/crm/list-query';
-import type { PortfolioState } from '@/lib/crm/carrier-status';
-import { CLIENT_TYPES } from '@/types';
+import { CLIENT_TYPES, LINES } from '@/types';
+import { FiltersMenu, PORTFOLIO_FILTERS } from './filters-menu';
+import { PolicyIcon } from './icons';
 import type { ClientType } from '@/types';
 
 const SEARCH_DELAY = 200;
-
-const PORTFOLIO_FILTERS: readonly { readonly value: PortfolioState; readonly label: string }[] = [
-  { value: 'por_renovar', label: 'Por renovar' },
-  { value: 'cancelada', label: 'Canceladas' },
-  { value: 'bien', label: 'Bien' },
-  { value: 'sin_datos', label: 'Sin datos' },
-];
 
 const typeLabel = (t: ClientType): string => CLIENT_TYPES.find((x) => x.value === t)?.label ?? t;
 
@@ -43,10 +37,14 @@ export function TypeTabs({
   waiting: number;
 }): JSX.Element {
   const attention = query.attention !== null;
+  const policies = !attention && query.view === 'polizas';
   return (
     <nav aria-label="Vistas de clientes" className="flex gap-5 overflow-x-auto">
       <FilterLink
-        href={listHref({ ...query, attention: ATTENTION_QUERY.attention }, { path })}
+        href={listHref(
+          { ...query, attention: ATTENTION_QUERY.attention, view: null, estado: null },
+          { path },
+        )}
         aria-current={attention ? 'page' : undefined}
         className={tabClass(attention)}
       >
@@ -59,12 +57,20 @@ export function TypeTabs({
         ) : null}
       </FilterLink>
       <FilterLink
-        href={listHref({ ...query, attention: null }, { path })}
-        aria-current={attention ? undefined : 'page'}
-        className={tabClass(!attention)}
+        href={listHref({ ...query, attention: null, view: null, estado: null }, { path })}
+        aria-current={attention || policies ? undefined : 'page'}
+        className={tabClass(!attention && !policies)}
       >
         <ViewIcon />
-        Todos
+        Clientes
+      </FilterLink>
+      <FilterLink
+        href={listHref({ ...query, attention: null, view: 'polizas' }, { path })}
+        aria-current={policies ? 'page' : undefined}
+        className={tabClass(policies)}
+      >
+        <PolicyIcon />
+        Pólizas
       </FilterLink>
     </nav>
   );
@@ -110,6 +116,11 @@ export function FilterBar({
           Aseguradora: {query.insurer}
         </Chip>
       ) : null}
+      {query.line != null ? (
+        <Chip href={listHref({ ...query, line: null }, { path })}>
+          Ramo: {LINES.find(({ value }) => value === query.line)?.label}
+        </Chip>
+      ) : null}
       {query.type !== null ? (
         <Chip href={listHref({ ...query, type: null }, { path })}>
           Etapa: {typeLabel(query.type)}
@@ -134,130 +145,6 @@ function Chip({ href, children }: { href: string; children: ReactNode }): JSX.El
       {children}
       <span aria-label="Quitar filtro">✕</span>
     </FilterLink>
-  );
-}
-
-function MenuItem({
-  href,
-  active,
-  onPick,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  onPick: () => void;
-  children: ReactNode;
-}): JSX.Element {
-  return (
-    <FilterLink
-      href={href}
-      onClick={onPick}
-      className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] text-neutral-700 hover:bg-neutral-100"
-    >
-      {children}
-      {active ? <span aria-hidden>✓</span> : null}
-    </FilterLink>
-  );
-}
-
-function FilterIcon(): JSX.Element {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      aria-hidden
-    >
-      <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function PortfolioFilters({
-  query,
-  path,
-  onPick,
-}: {
-  query: ListQuery;
-  path: string | undefined;
-  onPick: () => void;
-}): JSX.Element {
-  return (
-    <>
-      <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-500">
-        Estado de cartera
-      </p>
-      {PORTFOLIO_FILTERS.map(({ value, label }) => (
-        <MenuItem
-          key={value}
-          href={listHref({ ...query, estado: query.estado === value ? null : value }, { path })}
-          active={query.estado === value}
-          onPick={onPick}
-        >
-          {label}
-        </MenuItem>
-      ))}
-    </>
-  );
-}
-
-function FiltersMenu({
-  query,
-  insurers,
-  path,
-}: {
-  query: ListQuery;
-  insurers: readonly string[];
-  path: string | undefined;
-}): JSX.Element {
-  const ref = useRef<HTMLDetailsElement>(null);
-  const close = (): void => {
-    ref.current?.removeAttribute('open');
-  };
-  return (
-    <details ref={ref} className="group relative">
-      <summary className="press flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium text-neutral-700 hover:bg-neutral-100 [&::-webkit-details-marker]:hidden">
-        <FilterIcon />
-        Filtros
-      </summary>
-      <div className="absolute left-0 z-30 mt-1 w-52 rounded-xl border border-neutral-200/80 bg-white/95 p-1 shadow-lg shadow-neutral-900/5 backdrop-blur-xl">
-        <PortfolioFilters query={query} path={path} onPick={close} />
-        {insurers.length > 0 ? (
-          <>
-            <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-400">
-              Aseguradora
-            </p>
-            {insurers.map((name) => (
-              <MenuItem
-                key={name}
-                href={listHref(
-                  { ...query, insurer: query.insurer === name ? null : name },
-                  { path },
-                )}
-                active={query.insurer === name}
-                onPick={close}
-              >
-                {name}
-              </MenuItem>
-            ))}
-          </>
-        ) : null}
-        <p className="label-caps px-2.5 pt-2 pb-1 font-medium text-neutral-400">Etapa</p>
-        {CLIENT_TYPES.map((t) => (
-          <MenuItem
-            key={t.value}
-            href={listHref({ ...query, type: query.type === t.value ? null : t.value }, { path })}
-            active={query.type === t.value}
-            onPick={close}
-          >
-            {t.label}
-          </MenuItem>
-        ))}
-      </div>
-    </details>
   );
 }
 

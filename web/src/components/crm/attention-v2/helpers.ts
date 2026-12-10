@@ -184,7 +184,6 @@ export function summaryRowFromTask(item: AttentionTaskItem): ClientRow | null {
     phone: item.phone,
     client_type: 'cliente',
     insurers: [],
-    quoteStatus: null,
     policy: null,
   };
 }

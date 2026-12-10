@@ -17,6 +17,8 @@ export {
 export type { CaptureCatalog, CaptureCatalogField } from './capture-catalog.ts';
 export { autoIntakeAssessmentSchema } from './auto-intake.ts';
 export type { AutoIntakeAssessment } from './auto-intake.ts';
+export { confirmedPolicyTermSchema } from './confirmed-policy-term.ts';
+export type { ConfirmedPolicyTerm } from './confirmed-policy-term.ts';
 
 export {
   AGENT_TEXT_MAX,

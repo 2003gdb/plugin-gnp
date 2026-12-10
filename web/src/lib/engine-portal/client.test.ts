@@ -54,6 +54,39 @@ describe('CRM-01 · user JWT reads the canonical case file and sends versioned c
     expect(assessment.searchParams.has('tenant_id')).toBe(false);
   });
 
+  it('looks up only the explicitly chosen policy in the confirmed-term endpoint', async () => {
+    const term = {
+      policy_id: SUBJECT,
+      issued_on: '2026-12-01',
+      start_on: '2026-12-01',
+      end_on: '2027-12-01',
+      confirmation_id: ACTION,
+    };
+    const { client, calls } = fakePortal({ response: () => Response.json(term) });
+    expect(await client.confirmedPolicyTerm(CONVERSATION, SUBJECT)).toEqual({
+      ok: true,
+      value: term,
+    });
+    const url = expectBackendRead(
+      calls,
+      `/portal/v1/conversations/${CONVERSATION}/confirmed-policy-term`,
+    );
+    expect([...url.searchParams]).toEqual([['policy_id', SUBJECT]]);
+    expect(calls[0]?.init?.redirect).toBe('error');
+    expect(await client.confirmedPolicyTerm(CONVERSATION, ACTION)).toEqual({
+      ok: false,
+      error: 'invalid_data',
+    });
+  });
+
+  it('keeps an absent confirmed term separate from a transport failure', async () => {
+    const { client } = fakePortal({ response: () => new Response(null, { status: 404 }) });
+    expect(await client.confirmedPolicyTerm(CONVERSATION, SUBJECT)).toEqual({
+      ok: false,
+      error: 'not_found',
+    });
+  });
+
   it('pending is not applied; the exact subject, expected version and idempotency id go to the backend', async () => {
     const { client, calls } = fakePortal();
     expect(await correctCaseField(client, TENANT, correction)).toEqual({
