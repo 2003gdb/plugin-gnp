@@ -1,7 +1,7 @@
-// Landing for the link in Supabase's "Confirm signup" email. Signs the agent in and opens onboarding.
+// Landing for the link in Supabase's "Confirm signup" and "Reset password" emails.
 // Accepts both link styles:
-//  - ?token_hash=...&type=email  (custom email template; works when the email is opened on another device)
-//  - ?code=...                   (default template, PKCE; only works in the browser that signed up)
+//  - ?token_hash=...&type=email|recovery  (custom email template; works on another device)
+//  - ?code=...                            (default template, PKCE; same browser)
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
@@ -12,6 +12,11 @@ const OtpType = z.enum(['signup', 'email', 'invite', 'magiclink', 'recovery', 'e
 
 /** Signs the agent in from the link's params. Returns the error, or null when it worked. */
 async function signInFromLink(searchParams: URLSearchParams): Promise<Error | null> {
+  const authError = searchParams.get('error_code') ?? searchParams.get('error');
+  if (authError !== null && authError !== '') {
+    return new Error(searchParams.get('error_description') ?? authError);
+  }
+
   const tokenHash = searchParams.get('token_hash');
   const type = OtpType.safeParse(searchParams.get('type'));
   const code = searchParams.get('code');
@@ -30,9 +35,12 @@ async function signInFromLink(searchParams: URLSearchParams): Promise<Error | nu
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const { searchParams } = request.nextUrl;
+  const type = searchParams.get('type');
+  const defaultNext = type === 'recovery' ? '/nueva-contrasena' : '/bienvenida';
   // Only same-site paths, so the link cannot bounce agents to another website.
-  const nextParam = searchParams.get('next') ?? '/bienvenida';
-  const next = nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/bienvenida';
+  const nextParam = searchParams.get('next') ?? defaultNext;
+  const next = nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : defaultNext;
+  const isRecovery = type === 'recovery' || next === '/nueva-contrasena';
 
   const error = await signInFromLink(searchParams);
 
@@ -40,7 +48,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   url.search = '';
   if (error !== null) {
     logger.error('auth_confirm_failed', { error });
-    url.pathname = '/entrar';
+    url.pathname = isRecovery ? '/recuperar' : '/entrar';
     url.searchParams.set('aviso', 'link');
   } else {
     url.pathname = next;

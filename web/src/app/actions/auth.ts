@@ -10,6 +10,11 @@ import type { ActionResult } from '@/types';
 const MIN_PASSWORD = 6;
 const GENERIC_ERROR = 'Algo salió mal. Intenta de nuevo.';
 const PASSWORD_ERROR = `La contraseña debe tener al menos ${String(MIN_PASSWORD)} caracteres.`;
+const EXISTING_ACCOUNT_ERROR = 'Ese correo ya tiene cuenta.';
+const EMAIL_FORMAT_ERROR = 'Revisa que tu correo esté bien escrito.';
+const RATE_LIMIT_ERROR = 'Demasiados intentos. Espera un momento.';
+
+export type SignUpResult = ActionResult | { ok: false; error: string; code: 'email_exists' };
 
 // A missing field or a file counts as empty text.
 const FormString = z.string().catch('');
@@ -22,29 +27,85 @@ function text(formData: FormData, key: string): string {
   return field(formData, key).trim();
 }
 
-function signUpError(code: string | undefined): string {
-  if (code === undefined) return GENERIC_ERROR;
+function signUpError(code: string | undefined): SignUpResult {
+  if (code === undefined) return { ok: false, error: GENERIC_ERROR };
   switch (code) {
     case 'user_already_exists':
     case 'email_exists':
-      return 'Ese correo ya tiene cuenta. Entra con tu contraseña.';
+      return { ok: false, error: EXISTING_ACCOUNT_ERROR, code: 'email_exists' };
     case 'weak_password':
-      return PASSWORD_ERROR;
+      return { ok: false, error: PASSWORD_ERROR };
     case 'email_address_invalid':
     case 'validation_failed':
-      return 'Revisa que tu correo esté bien escrito.';
+      return { ok: false, error: EMAIL_FORMAT_ERROR };
     case 'over_request_rate_limit':
     case 'over_email_send_rate_limit':
-      return 'Demasiados intentos. Espera un momento.';
+      return { ok: false, error: RATE_LIMIT_ERROR };
+    default:
+      return { ok: false, error: GENERIC_ERROR };
+  }
+}
+
+function signInError(code: string | undefined): string {
+  if (code === undefined) return GENERIC_ERROR;
+  switch (code) {
+    case 'invalid_credentials':
+      return 'Correo o contraseña incorrectos.';
+    case 'email_not_confirmed':
+      return 'Primero confirma tu correo con el link que te enviamos.';
+    case 'email_address_invalid':
+    case 'validation_failed':
+      return EMAIL_FORMAT_ERROR;
+    case 'over_request_rate_limit':
+    case 'over_email_send_rate_limit':
+      return RATE_LIMIT_ERROR;
+    case 'user_banned':
+      return 'Esta cuenta está desactivada. Avisa al administrador.';
     default:
       return GENERIC_ERROR;
   }
 }
 
+function resetPasswordError(code: string | undefined): string {
+  if (code === undefined) return GENERIC_ERROR;
+  switch (code) {
+    case 'email_address_invalid':
+    case 'validation_failed':
+      return EMAIL_FORMAT_ERROR;
+    case 'over_request_rate_limit':
+    case 'over_email_send_rate_limit':
+      return RATE_LIMIT_ERROR;
+    default:
+      return GENERIC_ERROR;
+  }
+}
+
+function updatePasswordError(code: string | undefined): string {
+  if (code === undefined) return GENERIC_ERROR;
+  switch (code) {
+    case 'same_password':
+      return 'Usa una contraseña diferente a la anterior.';
+    case 'weak_password':
+      return PASSWORD_ERROR;
+    case 'over_request_rate_limit':
+      return RATE_LIMIT_ERROR;
+    case 'session_not_found':
+    case 'user_not_found':
+    case 'reauthentication_needed':
+      return 'Tu link expiró. Pide uno nuevo para cambiar tu contraseña.';
+    default:
+      return GENERIC_ERROR;
+  }
+}
+
+function isDuplicateSignUp(user: { identities?: unknown[] | null } | null): boolean {
+  return user !== null && Array.isArray(user.identities) && user.identities.length === 0;
+}
+
 export async function signUp(
-  _prev: ActionResult | null,
+  _prev: SignUpResult | null,
   formData: FormData,
-): Promise<ActionResult> {
+): Promise<SignUpResult> {
   const name = text(formData, 'name');
   const email = text(formData, 'email').toLowerCase();
   const password = field(formData, 'password');
@@ -60,7 +121,16 @@ export async function signUp(
   });
   if (error !== null) {
     logger.error('sign_up_failed', { error });
-    return { ok: false, error: signUpError(error.code) };
+    return signUpError(error.code);
+  }
+  // When email confirmation is on, Supabase hides duplicate emails behind a fake user with
+  // identities: [] and sends no email. Surface the duplicate so the agent knows to sign in.
+  if (isDuplicateSignUp(data.user)) {
+    return { ok: false, error: EXISTING_ACCOUNT_ERROR, code: 'email_exists' };
+  }
+  if (data.user === null && data.session === null) {
+    logger.error('sign_up_empty_response', {});
+    return { ok: false, error: GENERIC_ERROR };
   }
   // Email confirmation is on: the agent finishes from the link (/auth/confirm).
   if (data.session === null) redirect('/confirma-correo');
@@ -82,11 +152,54 @@ export async function signIn(
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error !== null) {
     logger.error('sign_in_failed', { error });
-    if (error.code === 'email_not_confirmed') {
-      return { ok: false, error: 'Primero confirma tu correo con el link que te enviamos.' };
-    }
-    const wrong = error.code === 'invalid_credentials';
-    return { ok: false, error: wrong ? 'Correo o contraseña incorrectos' : GENERIC_ERROR };
+    return { ok: false, error: signInError(error.code) };
+  }
+
+  redirect('/clientes');
+}
+
+export async function requestPasswordReset(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const email = text(formData, 'email').toLowerCase();
+  if (email === '') return { ok: false, error: 'Escribe tu correo.' };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${appUrl()}/auth/confirm?next=/nueva-contrasena`,
+  });
+  if (error !== null) {
+    logger.error('password_reset_request_failed', { error });
+    return { ok: false, error: resetPasswordError(error.code) };
+  }
+
+  return { ok: true };
+}
+
+export async function updatePassword(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const password = field(formData, 'password');
+  const confirmPassword = field(formData, 'confirmPassword');
+
+  if (password.length < MIN_PASSWORD) return { ok: false, error: PASSWORD_ERROR };
+  if (password !== confirmPassword) {
+    return { ok: false, error: 'Las contraseñas no coinciden.' };
+  }
+
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims.sub;
+  if (userId === undefined || userId === '') {
+    return { ok: false, error: 'Tu link expiró. Pide uno nuevo para cambiar tu contraseña.' };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error !== null) {
+    logger.error('password_update_failed', { error });
+    return { ok: false, error: updatePasswordError(error.code) };
   }
 
   redirect('/clientes');

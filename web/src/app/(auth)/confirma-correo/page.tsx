@@ -1,18 +1,22 @@
 import type { JSX } from 'react';
-import { LinkButton, Narrow } from '@/components/ui';
+import { AuthCard } from '@/components/auth/auth-card';
+import { AttentionInfo } from '@/components/crm/attention-v2/attention-info';
+import { LinkButton } from '@/components/ui';
 
 // Shown after sign up when Supabase asks the agent to confirm their email.
 export default function ConfirmaCorreoPage(): JSX.Element {
   return (
-    <Narrow>
-      <div className="space-y-3">
-        <h1 className="text-2xl font-semibold">Revisa tu correo</h1>
-        <p className="text-neutral-600">Te enviamos un link. Ábrelo para entrar.</p>
-        <p className="text-sm text-neutral-500">Si no lo ves, busca en spam.</p>
+    <AuthCard
+      title="Revisa tu correo"
+      subtitle="Te enviamos un link. Ábrelo para entrar."
+      headerRight={<AttentionInfo label="Ayuda" text="Si no lo ves, busca en spam." />}
+    >
+      <div className="space-y-2">
+        <LinkButton href="/entrar">Ya lo confirmé</LinkButton>
+        <LinkButton href="/registro" variant="ghost">
+          Regresar
+        </LinkButton>
       </div>
-      <LinkButton href="/entrar" variant="secondary">
-        Ya lo confirmé
-      </LinkButton>
-    </Narrow>
+    </AuthCard>
   );
 }
