@@ -13,13 +13,15 @@ const PUBLIC_PATHS = [
   '/entrar',
   '/registro',
   '/confirma-correo',
+  '/recuperar',
+  '/nueva-contrasena',
   '/auth/confirm',
   '/robots.txt',
   // The WhatsApp and CRM demo animations, shared publicly.
   '/demo',
   '/demo/crm',
 ];
-const AUTH_PAGES = ['/entrar', '/registro', '/confirma-correo'];
+const AUTH_PAGES = ['/entrar', '/registro', '/confirma-correo', '/recuperar'];
 function isPublicPath(path: string): boolean {
   return PUBLIC_PATHS.includes(path);
 }
