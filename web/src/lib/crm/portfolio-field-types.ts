@@ -1,4 +1,4 @@
-export type Entity = 'contact' | 'vehicle' | 'policy' | 'quote';
+export type Entity = 'contact' | 'vehicle' | 'policy';
 export type FieldKind = 'text' | 'date' | 'number' | 'bool' | 'select';
 
 export interface FieldDef {

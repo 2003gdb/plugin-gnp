@@ -28,6 +28,10 @@ import {
 } from './carrier-status';
 import { loadCarrierPolicySnapshot } from './attention-queue-data';
 import type { ListQuery } from './list-query';
+import { queryPolicies } from './policies-data';
+import { clientAge } from './client-age';
+import { withDependents } from './client-dependents';
+import type { PolicyListRow } from './policies-list';
 import { compatibleContactSearch, type ContactSearchColumn } from './contact-search';
 
 export const PAGE_SIZE = 50;
@@ -35,13 +39,17 @@ const STATE_SCAN_BATCH = 500;
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
-export type OpenQuoteStatus = 'cotizando' | 'cotizada';
-
 export type ClientRow = Pick<Contact, 'id' | 'name' | 'wa_id' | 'client_type'> & {
   phone?: string | null | undefined;
   insurers: string[];
-  /** Status of the client's newest open quote. */
-  quoteStatus: OpenQuoteStatus | null;
+  /** Insurance lines (contacts.lines): the Ramos column and filter. */
+  lines?: string[] | undefined;
+  /** From the birth date, else the age written in Perfil. */
+  age?: number | null | undefined;
+  /** Income range from Perfil (`10_20`, `20_40`, `mas_40`). */
+  income_range?: string | null | undefined;
+  /** Relatives in Familia marked "¿Depende económicamente?". */
+  dependents?: number | undefined;
   /** The newest current policy, for the "Póliza" column; null when there is none. */
   policy: RowPolicy | null;
   /** Honest 4-state portfolio classification across all policies + latest carrier observations. */
@@ -107,16 +115,18 @@ export async function contactLinks(
   };
 }
 
-const ROW_COLUMNS = `id, name, wa_id, phone, client_type, insurers,
+const ROW_COLUMNS = `id, name, wa_id, phone, client_type, insurers, lines, birth_date, age, income_range,
   policy_people!policy_people_agent_id_contact_id_fkey(
     policies!policy_people_agent_id_policy_id_fkey(insurer, cancelled, start_on, end_on, policy_number, previous_policy_number, renewal_policy_number, payment_frequency, cancel_ot, cancel_date)
-  ), quotes!quotes_agent_id_contact_id_fkey(status)`;
+  )`;
 const DETAIL_COLUMNS = 'id, updated_at, name, wa_id, phone, client_type, lines';
 
 type Db = SupabaseClient<Database>;
 export interface ClientPage {
   rows: ClientRow[];
   more: boolean;
+  /** Set on the Pólizas tab instead of `rows`: every matching policy, one row each. */
+  policies?: PolicyListRow[] | undefined;
 }
 /** The panel's data that does not depend on who is looking (no case links, no edit rights). */
 export type ClientRecord = Omit<ClientDetail, 'links' | 'canEditCommercial'>;
@@ -143,15 +153,12 @@ function clientsQuery(
     // A relative César does not contact himself lives only in the family of the card.
     .eq('direct_contact', true)
     .eq('policy_people.role', 'contratante')
-    .in('quotes.status', ['cotizando', 'cotizada'])
-    .order('created_at', { referencedTable: 'quotes', ascending: false })
-    .order('id', { referencedTable: 'quotes', ascending: false })
-    .limit(1, { referencedTable: 'quotes' })
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .range(from, to);
   if (query.type !== null) q = q.eq('client_type', query.type);
   if (query.insurer !== null) q = q.contains('insurers', [query.insurer]);
+  if (query.line != null) q = q.contains('lines', [query.line]);
   if (search !== undefined) {
     const { column, pattern, matches } = search;
     q =
@@ -175,16 +182,15 @@ function classifyContactRow(
   snapshot: CarrierPolicySnapshot,
   today: string,
 ): ClassifiedRow {
-  const { policy_people, quotes, ...contact } = raw;
+  const { policy_people, birth_date, age, ...contact } = raw;
   const policies = policy_people.map(({ policies: p }) => p);
-  const status = quotes[0]?.status;
   const classification = classifyClient({ policies, snapshot, today });
   return {
     urgencyRank: classification.urgencyRank,
     urgencyDays: classification.urgencyDays,
     row: {
       ...contact,
-      quoteStatus: status === 'cotizando' || status === 'cotizada' ? status : null,
+      age: clientAge({ birth_date, age }, today),
       policy: rowPolicy(policies, today),
       portfolioState: classification.state,
       urgencyDays: classification.urgencyDays,
@@ -267,10 +273,14 @@ export async function queryClients(
     carrierSnapshot?: CarrierPolicySnapshot | undefined;
   },
 ): Promise<ClientPage> {
-  const pattern = searchPattern(query.q);
-  const matches = pattern === null ? [] : await portfolioMatches(db, agentId, pattern);
   const snapshot = carrierSnapshot ?? EMPTY_CARRIER_SNAPSHOT;
   const today = mexicoToday();
+  if (query.view === 'polizas') {
+    const policies = await queryPolicies(db, agentId, { query, snapshot, today });
+    return { rows: [], more: false, policies };
+  }
+  const pattern = searchPattern(query.q);
+  const matches = pattern === null ? [] : await portfolioMatches(db, agentId, pattern);
   const targetEstado = query.estado ?? null;
 
   if (targetEstado !== null) {
@@ -288,7 +298,11 @@ export async function queryClients(
     }
     const slice = matched.slice(offset, offset + PAGE_SIZE);
     return {
-      rows: slice.map((entry) => entry.row),
+      rows: await withDependents(
+        db,
+        agentId,
+        slice.map((entry) => entry.row),
+      ),
       more: matched.length > offset + PAGE_SIZE,
     };
   }
@@ -301,10 +315,8 @@ export async function queryClients(
     pattern,
     matches,
   });
-  return {
-    rows: data.slice(0, PAGE_SIZE).map((raw) => classifyContactRow(raw, snapshot, today).row),
-    more: data.length > PAGE_SIZE,
-  };
+  const rows = data.slice(0, PAGE_SIZE).map((raw) => classifyContactRow(raw, snapshot, today).row);
+  return { rows: await withDependents(db, agentId, rows), more: data.length > PAGE_SIZE };
 }
 
 /** Applies the same contact filters as Todos to the full set of eligible queue contacts. */

@@ -1,0 +1,174 @@
+'use client';
+
+// The "Filtros" menu above the clients and policies tables: estado (Pólizas only), insurer, ramo and
+// stage. Each choice is a link, so the filter lives in the URL.
+import { useRef } from 'react';
+import type { JSX, ReactNode } from 'react';
+import { listHref } from '@/lib/crm/list-query';
+import type { ListQuery } from '@/lib/crm/list-query';
+import type { PortfolioState } from '@/lib/crm/carrier-status';
+import { CLIENT_TYPES, LINES } from '@/types';
+import { FilterLink } from './filter-navigation';
+
+export const PORTFOLIO_FILTERS: readonly {
+  readonly value: PortfolioState;
+  readonly label: string;
+}[] = [
+  { value: 'por_renovar', label: 'Por renovar' },
+  { value: 'cancelada', label: 'Canceladas' },
+  { value: 'bien', label: 'Bien' },
+  { value: 'sin_datos', label: 'Sin datos' },
+];
+
+function MenuItem({
+  href,
+  active,
+  onPick,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  onPick: () => void;
+  children: ReactNode;
+}): JSX.Element {
+  return (
+    <FilterLink
+      href={href}
+      onClick={onPick}
+      className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13px] text-neutral-700 hover:bg-neutral-100"
+    >
+      {children}
+      {active ? <span aria-hidden>✓</span> : null}
+    </FilterLink>
+  );
+}
+
+function FilterIcon(): JSX.Element {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden
+    >
+      <path d="M4 6h16M7 12h10M10 18h4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function PortfolioFilters({
+  query,
+  path,
+  onPick,
+}: {
+  query: ListQuery;
+  path: string | undefined;
+  onPick: () => void;
+}): JSX.Element {
+  return (
+    <>
+      <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-500">
+        Estado de cartera
+      </p>
+      {PORTFOLIO_FILTERS.map(({ value, label }) => (
+        <MenuItem
+          key={value}
+          href={listHref({ ...query, estado: query.estado === value ? null : value }, { path })}
+          active={query.estado === value}
+          onPick={onPick}
+        >
+          {label}
+        </MenuItem>
+      ))}
+    </>
+  );
+}
+
+function LineFilters({
+  query,
+  path,
+  onPick,
+}: {
+  query: ListQuery;
+  path: string | undefined;
+  onPick: () => void;
+}): JSX.Element {
+  return (
+    <>
+      <p className="label-caps px-2.5 pt-2 pb-1 font-medium text-neutral-400">Ramo</p>
+      {LINES.map(({ value, label }) => (
+        <MenuItem
+          key={value}
+          href={listHref({ ...query, line: query.line === value ? null : value }, { path })}
+          active={query.line === value}
+          onPick={onPick}
+        >
+          {label}
+        </MenuItem>
+      ))}
+    </>
+  );
+}
+
+export function FiltersMenu({
+  query,
+  insurers,
+  path,
+}: {
+  query: ListQuery;
+  insurers: readonly string[];
+  path: string | undefined;
+}): JSX.Element {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const close = (): void => {
+    ref.current?.removeAttribute('open');
+  };
+  return (
+    <details ref={ref} className="group relative">
+      <summary className="press flex cursor-pointer list-none items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium text-neutral-700 hover:bg-neutral-100 [&::-webkit-details-marker]:hidden">
+        <FilterIcon />
+        Filtros
+      </summary>
+      <div className="absolute left-0 z-30 mt-1 w-52 rounded-xl border border-neutral-200/80 bg-white/95 p-1 shadow-lg shadow-neutral-900/5 backdrop-blur-xl">
+        {query.view === 'polizas' ? (
+          <PortfolioFilters query={query} path={path} onPick={close} />
+        ) : null}
+        {insurers.length > 0 ? (
+          <>
+            <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-400">
+              Aseguradora
+            </p>
+            {insurers.map((name) => (
+              <MenuItem
+                key={name}
+                href={listHref(
+                  { ...query, insurer: query.insurer === name ? null : name },
+                  { path },
+                )}
+                active={query.insurer === name}
+                onPick={close}
+              >
+                {name}
+              </MenuItem>
+            ))}
+          </>
+        ) : null}
+        <LineFilters query={query} path={path} onPick={close} />
+        <p className="label-caps px-2.5 pt-2 pb-1 font-medium text-neutral-400">Etapa</p>
+        {CLIENT_TYPES.map((t) => (
+          <MenuItem
+            key={t.value}
+            href={listHref({ ...query, type: query.type === t.value ? null : t.value }, { path })}
+            active={query.type === t.value}
+            onPick={close}
+          >
+            {t.label}
+          </MenuItem>
+        ))}
+      </div>
+    </details>
+  );
+}

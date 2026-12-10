@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { mexicoToday } from '@/lib/crm/carrier-status';
 import { FIELDS, isMore, type Entity } from '@/lib/crm/portfolio-fields';
+import { formatPolicyNumber } from '@/lib/crm/policy-number';
 import {
   orText,
   policyStatus,
@@ -28,7 +29,6 @@ import { AddForms } from './add-forms';
 import { FieldRow } from './edit-field';
 import { GroupActions } from './group-actions';
 import { PolicyTermReview } from './policy-term-review';
-import { QuotesSection } from './quotes-section';
 
 const STATUS_STYLE: Record<string, string> = {
   vigente: 'text-emerald-700',
@@ -151,7 +151,11 @@ function PolicySection(props: {
     </>
   );
   return (
-    <Section icon={<PolicyIcon />} title={`${p.insurer} ${p.policy_number ?? ''}`} meta={meta}>
+    <Section
+      icon={<PolicyIcon />}
+      title={`${p.insurer} ${p.policy_number === null ? '' : formatPolicyNumber(p.policy_number)}`}
+      meta={meta}
+    >
       {p.people.length === 0 ? null : (
         <p className="pb-1 text-xs text-neutral-500">
           {p.people
@@ -225,7 +229,6 @@ export function PortfolioDetails(props: {
     .join(' ');
   return (
     <div className="space-y-2">
-      <QuotesSection portfolio={props.portfolio} carNames={carName} {...common} />
       <Section icon={<UserIcon />} title="Persona" meta={fullName}>
         <Fields
           entity="contact"

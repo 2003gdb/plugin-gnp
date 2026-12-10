@@ -3,7 +3,6 @@
 // Edits of people, cars, policies and groups from the client panel. The agent edits their own clients;
 // an admin edits an agent's clients from "ver como" (agentId given). Both go through the database
 // functions of migration 20261202140000, which record who made each change.
-import { uuidSchema } from '@insurance-agent-platform/contracts';
 import { z } from 'zod';
 import { isUuid } from '@/lib/admin/admins';
 import { actorFor } from '@/lib/crm/portfolio-actor';
@@ -25,20 +24,6 @@ const FAILED: ActionResult = { ok: false, error: FAILED_TEXT };
 export type EditResult =
   | { ok: true; updatedAt: string }
   | { ok: false; error: string; code: 'invalid' | 'conflict' | 'denied' | 'failed' };
-
-function quoteFieldIssue(field: string, value: Json): string | null {
-  if (field === 'vehicle_id' && !uuidSchema.nullable().safeParse(value).success)
-    return 'Elige un auto de la ficha.';
-  if (field === 'status' && (value === null || value === 'ganada'))
-    return 'Elige un estado válido.';
-  if (
-    field === 'total_premium' &&
-    typeof value === 'number' &&
-    (value < 0 || value > 9_999_999_999.99)
-  )
-    return 'Escribe una prima válida.';
-  return null;
-}
 
 async function contactNameIssue(
   agent: string,
@@ -97,10 +82,6 @@ export async function editFieldAction(input: {
     return { ok: false, error: 'Campo no válido.', code: 'invalid' };
   const parsed = parseFieldValue(def, input.raw);
   if (!parsed.ok) return { ...parsed, code: 'invalid' };
-  if (input.entity === 'quote') {
-    const issue = quoteFieldIssue(input.field, parsed.value);
-    if (issue !== null) return { ok: false, error: issue, code: 'invalid' };
-  }
   const nameIssue = await contactNameIssue(who.agent, { ...input, value: parsed.value });
   if (nameIssue !== undefined) return nameIssue;
   const { data, error } = await createAdminClient().rpc('edit_portfolio_field', {
@@ -230,48 +211,6 @@ export async function searchPeopleAction(input: {
     .limit(10);
   if (error !== null) return [];
   return data;
-}
-
-export async function addQuoteAction(input: {
-  contactId: string;
-  agentId?: string;
-}): Promise<ActionResult> {
-  const who = await actorFor(input.agentId, 'write');
-  if (who === null) return DENIED;
-  if (!isUuid(input.contactId)) return { ok: false, error: 'Persona no válida.' };
-  const { data, error } = await nullableRpc(createAdminClient(), 'quote_add', {
-    p_agent: who.agent,
-    p_actor: who.actor,
-    p_contact: input.contactId,
-    p_vehicle: null,
-  });
-  if (error !== null) {
-    logger.error('quote_add_failed', { code: error.code });
-    return FAILED;
-  }
-  return { ok: true, id: data };
-}
-
-export async function winQuoteAction(input: {
-  quoteId: string;
-  agentId?: string;
-}): Promise<ActionResult> {
-  const who = await actorFor(input.agentId, 'write');
-  if (who === null) return DENIED;
-  if (!isUuid(input.quoteId)) return { ok: false, error: 'Cotización no válida.' };
-  const { data, error } = await createAdminClient().rpc('quote_win', {
-    p_agent: who.agent,
-    p_actor: who.actor,
-    p_quote: input.quoteId,
-  });
-  if (error !== null) {
-    logger.error('quote_win_failed', { code: error.code });
-    if (error.message === 'quote needs vehicle and start date') {
-      return { ok: false, error: 'Selecciona un auto y la fecha de inicio.' };
-    }
-    return FAILED;
-  }
-  return { ok: true, id: data };
 }
 
 const namePartsSchema = z.tuple([

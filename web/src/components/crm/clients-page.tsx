@@ -15,8 +15,13 @@ import { CarrierUploadModal } from './carrier-import/upload-modal';
 import { NewClientButton } from './new-client/new-client-button';
 import type { PortalIssue } from '@/lib/engine-portal/result';
 
-function emptyText(query: ListQuery): string {
-  if (query.attention !== null) return 'Nada por atender.';
+function emptyText(query: ListQuery, issue?: PortalIssue): string {
+  if (query.attention !== null)
+    return issue === undefined
+      ? 'Nada por atender.'
+      : 'No se pudieron consultar las conversaciones.';
+  if (query.view === 'polizas')
+    return isFiltered(query) ? 'Ninguna póliza coincide.' : 'No hay pólizas.';
   return isFiltered(query) ? 'Ningún cliente coincide.' : 'No hay contactos.';
 }
 
@@ -93,6 +98,11 @@ function initialFilterPage(props: PageProps) {
     : { rows: props.attention.rows, more: false, attention: props.attention };
 }
 
+/** The clients list never asks for the second factor; only the bot's own screens do (owner, 2026-12-10). */
+export function listIssue(issue: PortalIssue | undefined): PortalIssue | undefined {
+  return issue === 'mfa' ? undefined : issue;
+}
+
 function AttentionBanner({
   issue,
 }: {
@@ -123,7 +133,7 @@ function FilterableClients(props: PageProps): JSX.Element {
     api,
   });
   const { query, page } = filters.selection;
-  const attentionIssue = page?.attention?.issue ?? props.attention.issue;
+  const attentionIssue = listIssue(page?.attention?.issue ?? props.attention.issue);
   const openUpload =
     props.viewAs === undefined
       ? (): void => {
@@ -189,6 +199,7 @@ function ClientListContent({
       viewAs={props.viewAs}
       initialRows={page?.rows ?? []}
       initialMore={page?.more ?? false}
+      policies={page?.policies}
       attentionQueue={props.attentionQueue}
       onOpenUpload={onOpenUpload}
       onUrgentCountChange={onUrgentCountChange}
@@ -198,11 +209,7 @@ function ClientListContent({
       cache={filters.cache}
       onListChange={filters.invalidate}
       query={query}
-      emptyText={
-        query.attention !== null && issue !== undefined
-          ? 'No se pudieron consultar las conversaciones.'
-          : emptyText(query)
-      }
+      emptyText={emptyText(query, issue)}
     />
   );
 }

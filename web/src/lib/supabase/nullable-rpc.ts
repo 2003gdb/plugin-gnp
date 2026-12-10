@@ -6,7 +6,6 @@ type Functions = Database['public']['Functions'];
 interface NullableKeys {
   set_group: 'p_main';
   portfolio_add: 'p_vehicle';
-  quote_add: 'p_vehicle';
   admin_portal_read: 'p_conversation' | 'p_action';
   toggle_client_followup: 'p_policy_id' | 'p_note';
 }
@@ -19,7 +18,7 @@ export type NullableRpcArgs<Name extends NullableRpcName> = {
 
 /**
  * PostgreSQL accepts NULL for these existing arguments; pg-meta does not encode argument nullability.
- * Keep real generated types untouched and adapt only these five keys, with the original SDK builder.
+ * Keep real generated types untouched and adapt only these keys, with the original SDK builder.
  * Omitting them would break Carlos's existing functions, whose arguments have no defaults.
  */
 export function nullableRpc<Name extends NullableRpcName>(

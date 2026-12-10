@@ -13,6 +13,7 @@ import {
   type FinanceReceipt,
 } from '@/lib/crm/finance';
 import type { FinanceData } from '@/lib/crm/finance-data';
+import { formatPolicyNumber } from '@/lib/crm/policy-number';
 import { DepositForm, ForecastForm, ReceiptForm, type FinanceFormContext } from './finance-forms';
 
 export function ClientFinances({
@@ -110,7 +111,8 @@ function PolicyFinances({
     <details className="rounded-lg border border-neutral-200">
       <summary className="cursor-pointer px-3 py-2.5 text-sm">
         <strong className="font-medium">
-          {policy.insurer} {policy.policy_number}
+          {policy.insurer}{' '}
+          {policy.policy_number === null ? null : formatPolicyNumber(policy.policy_number)}
         </strong>
         <span className="ml-2 text-neutral-600">
           {policy.cancelled ? 'Cancelada' : payment.status} · {moneyText(policy.total_premium)}

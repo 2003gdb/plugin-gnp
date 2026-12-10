@@ -35,7 +35,7 @@ interface Role {
 const NO_ID = '00000000-0000-0000-0000-000000000000';
 
 const FAMILY_COLUMNS =
-  'id, name, updated_at, relationship, age, gender, phone, drives, other_insurance, other_insurer, direct_contact';
+  'id, name, updated_at, relationship, age, gender, phone, drives, other_insurance, other_insurer, direct_contact, economic_dependent';
 
 /** For each person, the insurer of a current policy they are on (any role), or null. */
 async function readFamilyPolicies(
@@ -192,17 +192,7 @@ export async function loadPortfolio(
   // The main person sees the whole group's policies; a member sees their own.
   const peopleIds =
     person.group_main_id === null ? [person.id, ...group.members.map((m) => m.id)] : [person.id];
-  const [{ rows, roles }, quoteResult] = await Promise.all([
-    readPolicies(db, agentId, peopleIds),
-    db
-      .from('quotes')
-      .select('*')
-      .eq('agent_id', agentId)
-      .eq('contact_id', person.id)
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: false }),
-  ]);
-  const quotes = must(quoteResult, 'quotes');
+  const { rows, roles } = await readPolicies(db, agentId, peopleIds);
   const [vehicles, names] = await Promise.all([
     readVehicles(db, agentId, { rows, peopleIds }),
     readNames(db, agentId, roles),
@@ -221,7 +211,6 @@ export async function loadPortfolio(
     person.id,
     ...vehicles.map((v) => v.id),
     ...rows.map((p) => p.id),
-    ...quotes.map((quote) => quote.id),
   ]);
-  return { person, group, vehicles, policies, quotes, changes };
+  return { person, group, vehicles, policies, changes };
 }

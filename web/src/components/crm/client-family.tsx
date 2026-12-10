@@ -68,6 +68,8 @@ function Relative({ member }: { member: FamilyMember }): JSX.Element {
       commit={(next) => editing.saveRow(target, c.field, next)}
     />
   );
+  const ask = (field: 'drives' | 'other_insurance' | 'economic_dependent', title: string) =>
+    choice({ field, title, options: YES_NO, value: yesNo(member[field]) });
   return (
     <details className="group rounded-lg border border-neutral-200/80">
       <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
@@ -91,21 +93,12 @@ function Relative({ member }: { member: FamilyMember }): JSX.Element {
         <Text field="age" member={member} target={target} />
         <Text field="phone" member={member} target={target} />
         {choice({ field: 'gender', title: 'Género', options: GENDERS, value: member.gender ?? '' })}
-        {choice({
-          field: 'drives',
-          title: '¿Maneja?',
-          options: YES_NO,
-          value: yesNo(member.drives),
-        })}
-        {choice({
-          field: 'other_insurance',
-          title: '¿Seguro con otra?',
-          options: YES_NO,
-          value: yesNo(member.other_insurance),
-        })}
+        {ask('drives', '¿Maneja?')}
+        {ask('other_insurance', '¿Seguro con otra?')}
         {member.other_insurance === true ? (
           <Text field="other_insurer" member={member} target={target} />
         ) : null}
+        {ask('economic_dependent', '¿Depende económicamente?')}
         {choice({
           field: 'direct_contact',
           title: 'César la contacta',

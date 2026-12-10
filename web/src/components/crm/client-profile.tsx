@@ -1,10 +1,12 @@
 'use client';
-// "Perfil", the first tab of the client card: name, interests, notes, business, job and family.
+// "Perfil", the first tab of the client card: name, interests, notes, business, job, the owner's profile
+// questions (age, income, conditions, medical service, retirement) and family.
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { profileSuggestionsAction } from '@/app/(app)/clientes/profile-actions';
 import type { ClientDetail } from '@/lib/crm/clients-data';
 import { FIELDS } from '@/lib/crm/portfolio-fields';
+import { profileFieldShown } from '@/lib/crm/profile-questions';
 import type { PersonView } from '@/lib/crm/portfolio-types';
 import { ClientDetails } from './client-details';
 import { Family } from './client-family';
@@ -72,13 +74,19 @@ export function ClientProfile(props: {
       <ClientDetails detail={detail} />
       <Notes person={person} target={target} />
       <section className="space-y-0.5">
-        {PROFILE.map((def) => (
+        {PROFILE.filter((def) => profileFieldShown(def.field, row)).map((def) => (
           <FieldRow
             key={def.field}
             def={def}
             value={row[def.field]}
             target={target}
-            suggestions={def.field === 'business' ? suggestions.business : suggestions.occupation}
+            suggestions={
+              def.field === 'business'
+                ? suggestions.business
+                : def.field === 'occupation'
+                  ? suggestions.occupation
+                  : []
+            }
           />
         ))}
       </section>
