@@ -11,10 +11,10 @@ import { ClientHistory } from './client-history';
 import { ClientFinances } from './finance/client-finances';
 import { ContactPanels } from './contact-panels';
 import { useModalDialog } from './drawer-focus';
-import { EmbeddedCases } from './embedded-case';
 import { contactPhone, formatPhone } from './format';
 import { PortfolioDetails } from './portfolio/portfolio-details';
 import { SaveIndicator, SaveStatusProvider } from './save-status';
+import { WhatsAppTab } from './whatsapp/whatsapp-tab';
 
 export type { Tab } from '@/lib/crm/list-query';
 interface Props {
@@ -30,17 +30,17 @@ interface Props {
   /** The agent an admin is looking at ("ver como"). */
   viewAs?: string | undefined;
 }
-const CRM_TABS = [
+// WhatsApp shows for every agent: without it connected, the tab offers the assistant (owner, 2026-12-10).
+const TABS = [
   ['datos', 'Perfil'],
   ['cotizacion', 'Cotización'],
   ['finanzas', 'Finanzas'],
+  ['whatsapp', 'WhatsApp'],
 ] as const;
-const TABS = [...CRM_TABS, ['whatsapp', 'WhatsApp']] as const;
 
 export function ClientDrawer(props: Props): JSX.Element {
   const [selectedTab, setTab] = useState<Tab>(props.initialTab);
-  const tabs = props.hasBotEngine ? TABS : CRM_TABS;
-  const [tab, label] = tabs.find(([id]) => id === selectedTab) ?? TABS[0];
+  const [tab, label] = TABS.find(([id]) => id === selectedTab) ?? TABS[0];
   const dialog = useModalDialog();
   function pick(next: Tab): void {
     setTab(next);
@@ -70,7 +70,7 @@ export function ClientDrawer(props: Props): JSX.Element {
           detail={props.detail}
           error={props.error}
         />
-        <DrawerTabs tabs={tabs} tab={tab} onPick={pick} />
+        <DrawerTabs tabs={TABS} tab={tab} onPick={pick} />
         <div
           id="contact-panel"
           role="tabpanel"
@@ -164,7 +164,13 @@ function DrawerContent(props: Props & { detail: ClientDetail; tab: Tab }): JSX.E
               viewAs={props.viewAs}
             />
           }
-          whatsapp={<EmbeddedCases links={props.detail.links} viewAs={props.viewAs} />}
+          whatsapp={
+            <WhatsAppTab
+              hasBotEngine={props.hasBotEngine}
+              links={props.detail.links}
+              viewAs={props.viewAs}
+            />
+          }
         />
       </ContactEditing>
     </SaveStatusProvider>

@@ -71,7 +71,7 @@ describe('parseFieldValue', () => {
         .map((f) => readFileSync(new URL(f, dir), 'utf8'))
         .filter((text) => text.includes('function public.portfolio_editable'))
         .at(-1) ?? '';
-    for (const entity of ['contact', 'vehicle', 'policy', 'quote'] as const) {
+    for (const entity of ['contact', 'vehicle', 'policy'] as const) {
       const list =
         new RegExp(`when '${entity}' then array\\[([^\\]]+)\\]`, 'u').exec(sql)?.[1] ?? '';
       const editable = new Set([...list.matchAll(/'([a-z_0-9]+)'/gu)].map((m) => m[1]));
@@ -81,7 +81,7 @@ describe('parseFieldValue', () => {
   });
 
   it('only lists columns the database lets the portal edit', () => {
-    const db = new Set(['contact', 'vehicle', 'policy', 'quote']);
+    const db = new Set(['contact', 'vehicle', 'policy']);
     expect(FIELDS.every((f) => db.has(f.entity))).toBe(true);
     expect(FIELDS.some((f) => f.field === 'agent_id' || f.field === 'id')).toBe(false);
   });
@@ -165,7 +165,6 @@ describe('family', () => {
       group: { main: null, members: [{ id: 'm1', updated_at: 't0', age: 3 }] },
       vehicles: [],
       policies: [],
-      quotes: [],
     };
     const next = patchPortfolio(p, {
       entity: 'contact',
@@ -268,7 +267,6 @@ describe('patchPortfolio', () => {
         { id: 'v2', updated_at: 't0', plates: 'BBB' },
       ],
       policies: [],
-      quotes: [],
     };
     const next = patchPortfolio(p, {
       entity: 'vehicle',

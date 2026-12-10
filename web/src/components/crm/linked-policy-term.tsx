@@ -4,6 +4,7 @@ import type { ConfirmedPolicyTerm } from '@insurance-agent-platform/contracts';
 import { Button, Card, ErrorText } from '@/components/ui';
 import type { PortalSession } from '@/lib/engine-portal/server';
 import type { PortalResult } from '@/lib/engine-portal/result';
+import { formatPolicyNumber } from '@/lib/crm/policy-number';
 import { createClient } from '@/lib/supabase/server';
 import { formatDay } from './format';
 import { PolicyTermReviewForm } from './portfolio/policy-term-review';
@@ -117,7 +118,7 @@ function CasePolicyReview({
     <Card className="space-y-3">
       <h2 className="text-lg font-semibold">Revisar emisión y vigencia</h2>
       <p className="text-sm">
-        {policy.insurer} · {policy.policy_number}
+        {policy.insurer} · {formatPolicyNumber(policy.policy_number)}
       </p>
       <PolicyDates issued={issued_on} start={start_on} end={end_on} />
       <PolicyTermReviewForm policy={policy} conversationId={conversationId} />
@@ -147,7 +148,7 @@ function PolicyTermForm({
           </option>
           {choices.map(({ id, insurer, policy_number }) => (
             <option key={id} value={id}>
-              {insurer} · {policy_number}
+              {insurer} · {formatPolicyNumber(policy_number)}
             </option>
           ))}
         </select>

@@ -2,7 +2,7 @@
 // server: the server validates every edit against FIELDS, the database only accepts the same columns.
 import type { Json } from '@/types/database';
 import { CURP_SHAPE } from './document-extraction/text';
-import { QUOTE_FIELDS } from './quote-fields';
+import { PROFILE_QUESTIONS } from './profile-questions';
 import type { Entity, FieldDef, FieldKind } from './portfolio-field-types';
 export type { Entity, FieldDef } from './portfolio-field-types';
 
@@ -68,12 +68,12 @@ const policy = (section: string, rows: Row[]) =>
   }));
 
 export const FIELDS: readonly FieldDef[] = [
-  ...QUOTE_FIELDS,
   ...contact('Perfil', [
     ['business', 'Negocio', 'text', 200],
     ['occupation', 'Trabajo', 'text', 200],
     ['notes', 'Notas', 'text', 5000],
   ]),
+  ...PROFILE_QUESTIONS,
   // A relative in Perfil → Familia: little is asked, mostly with one click.
   ...contact('Familia', [
     ['name', 'Nombre', 'text', 80],
@@ -83,6 +83,7 @@ export const FIELDS: readonly FieldDef[] = [
     ['other_insurance', '¿Seguro con otra?', 'bool', undefined, yesNo],
     ['other_insurer', '¿Con cuál?', 'text', 60],
     ['direct_contact', 'César la contacta', 'bool', undefined, yesNo],
+    ['economic_dependent', '¿Depende económicamente?', 'bool', undefined, yesNo],
   ]),
   ...contact('Persona', [
     ['first_names', 'Nombre(s)', 'text', 120],
@@ -280,12 +281,7 @@ const MORE = new Set([
 export const isMore = (def: FieldDef): boolean => MORE.has(`${def.entity}.${def.field}`);
 
 /** Long free text: a box that grows with the text. */
-const LONG = new Set([
-  'policy.observations',
-  'policy.beneficiary_clause',
-  'contact.notes',
-  'quote.notes',
-]);
+const LONG = new Set(['policy.observations', 'policy.beneficiary_clause', 'contact.notes']);
 export const isLong = (def: FieldDef): boolean => LONG.has(`${def.entity}.${def.field}`);
 
 /** Counts: whole numbers only. */
@@ -334,8 +330,7 @@ export function parseFieldValue(def: FieldDef, raw: string): Parsed {
 }
 
 const isMoney = (def: FieldDef): boolean =>
-  def.kind === 'number' &&
-  ((def.section === 'Pagos' && def.field !== 'payments_count') || def.entity === 'quote');
+  def.kind === 'number' && def.section === 'Pagos' && def.field !== 'payments_count';
 
 function optionLabel(def: FieldDef, value: unknown): string {
   const label = def.options?.find(([o]) => o === value)?.[1];

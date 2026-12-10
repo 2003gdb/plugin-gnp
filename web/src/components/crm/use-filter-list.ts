@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Attention } from '@/lib/crm/attention';
 import { listHref, parseListQuery, panelTab, type ListQuery, type Tab } from '@/lib/crm/list-query';
-import { PORTFOLIO_STATES } from '@/lib/crm/carrier-status';
 import { createFilterCache, type FilterCache, type FilterPage } from './filter-cache';
 import { loadPage, loadListMetadata } from './client-cache';
 import type { Navigation } from './filter-navigation';
@@ -204,7 +203,8 @@ function useWarmFilters(cache: FilterCache, insurers: string[]): void {
     const base = parseListQuery({});
     const targets = [
       base,
-      ...PORTFOLIO_STATES.map((estado) => ({ ...base, estado })),
+      // The Pólizas tab loads every policy once; its filters then narrow it in the browser.
+      { ...base, view: 'polizas' as const },
       ...insurers.slice(0, 2).map((insurer) => ({ ...base, insurer })),
     ];
     async function run(): Promise<void> {

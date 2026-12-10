@@ -180,6 +180,8 @@ describe('Momento 2 attention queue builder', () => {
       waDigits: '525511111111',
     });
     expect(queue.urgent[1]?.shortTag).toBe('Cancelado');
+    expect(queue.urgent[0]?.policySummary).toContain('1000000001');
+    expect(queue.urgent[0]?.policySummary).not.toContain('00001000000001');
     expect(queue.urgent[2]).toMatchObject({
       shortTag: 'Renueva en 3d',
       suggestedSnoozeDays: 3,

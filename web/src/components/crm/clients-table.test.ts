@@ -16,7 +16,6 @@ function makeRow(overrides: Partial<ClientRow> = {}): ClientRow {
     phone: null,
     client_type: 'cliente',
     insurers: ['GNP'],
-    quoteStatus: null,
     policy: null,
     portfolioState: 'sin_datos',
     urgencyDays: null,
@@ -100,11 +99,18 @@ describe('toRow', () => {
           search_text: null,
           state: null,
           street: null,
+          income_range: null,
+          conditions: null,
+          conditions_status: null,
+          medical_service: null,
+          medical_service_other: null,
+          retirement: null,
+          retirement_other: null,
+          economic_dependent: null,
         },
         group: { main: null, members: [] },
         vehicles: [],
         policies: [],
-        quotes: [],
         changes: [],
       },
     };
@@ -130,21 +136,16 @@ describe('ClientsTable phone & Cobranza-only policy rendering', () => {
     expect(html).toContain('Sin teléfono');
   });
 
-  it('renders insurer and policy number without a fake expiration date when policy.end_on is null', () => {
+  it('shows age, insurers and ramos, without estado, quote or policy columns', () => {
     const html = renderToStaticMarkup(
       createElement(ClientsTable, {
         clients: [
           makeRow({
-            id: 'c3',
-            name: 'Cobranza GNP',
-            policy: {
-              insurer: 'GNP',
-              end_on: null,
-              number: '0000123456',
-              payment: 'MENSUAL',
-              more: 0,
-              possibleCancellation: false,
-            },
+            age: 38,
+            dependents: 3,
+            income_range: '20_40',
+            insurers: ['GNP', 'Quálitas'],
+            lines: ['autos', 'gastos_medicos'],
           }),
         ],
         hrefFor: (id) => `/clientes?cliente=${id}`,
@@ -153,9 +154,13 @@ describe('ClientsTable phone & Cobranza-only policy rendering', () => {
         onPrefetch: vi.fn(),
       }),
     );
-    expect(html).toContain('GNP');
-    expect(html).toContain('0000123456');
-    expect(html).toContain('Mensual');
-    expect(html).not.toContain('vence');
+    expect(html).toContain('38');
+    expect(html).toContain('>3<');
+    expect(html).toContain('$20,000 a $40,000');
+    expect(html).toContain('Quálitas');
+    expect(html).toContain('Gastos médicos');
+    for (const gone of ['Estado', 'Cotización', 'Póliza', 'Copiar póliza']) {
+      expect(html).not.toContain(gone);
+    }
   });
 });

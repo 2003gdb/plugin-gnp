@@ -26,7 +26,6 @@ describe('client filter navigation', () => {
       name: 'Ana',
       wa_id: null,
       client_type: 'cliente' as const,
-      quoteStatus: null,
       policy: null,
       insurers: ['GNP', 'Quálitas'],
     };
@@ -43,13 +42,65 @@ describe('client filter navigation', () => {
     expect(fetchPage).toHaveBeenCalledExactlyOnceWith(query, 1);
   });
 
+  it('narrows the loaded list by ramo right away, before the server answers', () => {
+    const row = {
+      id: 'a',
+      name: 'Ana',
+      wa_id: null,
+      client_type: 'cliente' as const,
+      policy: null,
+      insurers: ['GNP'],
+      lines: ['autos', 'vida'],
+    };
+    const source = { rows: [row, { ...row, id: 'b', lines: ['autos'] }], more: false };
+    const cache = createFilterCache({ query: all, page: source }, vi.fn());
+    expect(cache.peek({ ...all, line: 'vida' })).toEqual({ rows: [row], more: false });
+    expect(cache.peek({ ...all, line: 'hogar' })).toEqual({ rows: [], more: false });
+  });
+
+  it('narrows the loaded Pólizas tab by insurer, ramo and estado without asking the server', () => {
+    const policy = {
+      id: 'p1',
+      contactId: 'a',
+      clientName: 'Ana',
+      phone: null,
+      waId: null,
+      clientType: 'cliente' as const,
+      number: '1',
+      line: 'autos',
+      insurer: 'GNP',
+      state: 'bien' as const,
+      urgencyRank: 100,
+      urgencyDays: 100,
+      urgencyReason: null,
+      endOn: '2027-01-01',
+    };
+    const other = {
+      ...policy,
+      id: 'p2',
+      line: 'vida',
+      insurer: 'Quálitas',
+      state: 'cancelada' as const,
+    };
+    const policiesTab = parseListQuery({ vista: 'polizas' });
+    const loaded = { rows: [], more: false, policies: [policy, other] };
+    const fetchPage = vi.fn();
+    const cache = createFilterCache({ query: policiesTab, page: loaded }, fetchPage);
+    const ids = (params: Record<string, string>) =>
+      cache.peek(parseListQuery({ vista: 'polizas', ...params }))?.policies?.map((p) => p.id);
+    expect(ids({ ramo: 'vida' })).toEqual(['p2']);
+    expect(ids({ aseguradora: 'GNP' })).toEqual(['p1']);
+    expect(ids({ estado: 'cancelada' })).toEqual(['p2']);
+    expect(cache.peek(parseListQuery({ vista: 'polizas', q: 'ana' }))).toBeUndefined();
+    expect(fetchPage).not.toHaveBeenCalled();
+  });
+
   it('keeps each attention reason in waiting order when one client has two reasons', () => {
     const row = {
       id: 'a',
       name: 'Ana',
       wa_id: null,
       client_type: 'prospecto' as const,
-      quoteStatus: null,
       policy: null,
       insurers: [],
     };

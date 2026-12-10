@@ -2,6 +2,7 @@ import type { Attention } from '@/lib/crm/attention';
 import type { ClientPage, ClientRow } from '@/lib/crm/clients-data';
 import type { Reason } from '@/lib/crm/attention-reasons';
 import { ATTENTION_QUERY, listHref, type ListQuery } from '@/lib/crm/list-query';
+import { filterPolicyRows } from '@/lib/crm/policies-list';
 
 export interface FilterPage extends ClientPage {
   attention?: Omit<Attention, 'rows'> | undefined;
@@ -22,7 +23,8 @@ const keyFor = (query: ListQuery, offset: number): string =>
 function matchesFilters(row: ClientRow, query: ListQuery): boolean {
   return (
     (query.type === null || row.client_type === query.type) &&
-    (query.insurer === null || row.insurers.includes(query.insurer))
+    (query.insurer === null || row.insurers.includes(query.insurer)) &&
+    (query.line == null || (row.lines ?? []).includes(query.line))
   );
 }
 
@@ -39,6 +41,20 @@ function forReason(all: FilterPage | undefined, reason: Reason): FilterPage | un
       info: Object.fromEntries(entries.map(({ id, since }) => [id, { reason, since }])),
     },
   };
+}
+
+/** The Pólizas tab with the same search and no other filter: it holds every policy of that search. */
+const policiesBase = (query: ListQuery): ListQuery => ({
+  ...query,
+  type: null,
+  insurer: null,
+  line: null,
+  estado: null,
+});
+
+function forPolicies(base: FilterPage | undefined, query: ListQuery): FilterPage | undefined {
+  if (base?.policies === undefined) return undefined;
+  return { rows: [], more: false, policies: filterPolicyRows(base.policies, query) };
 }
 
 function filteredPrefix(
@@ -72,9 +88,15 @@ export function createFilterCache(
     const hit = get(query);
     if (hit !== undefined || query.attention === 'todas') return hit;
     if (query.attention !== null) return forReason(get(ATTENTION_QUERY), query.attention);
+    if (query.view === 'polizas') return forPolicies(get(policiesBase(query)), query);
+    return fromBroaderClients(query, partial);
+  }
+
+  /** A client filter shown at once from the unfiltered list already loaded, when that is exact. */
+  function fromBroaderClients(query: ListQuery, partial: boolean): FilterPage | undefined {
     if ((query.estado ?? null) !== null) return undefined;
-    if (query.type === null && query.insurer === null) return undefined;
-    const broader = get({ ...query, type: null, insurer: null });
+    if (query.type === null && query.insurer === null && query.line == null) return undefined;
+    const broader = get({ ...query, type: null, insurer: null, line: null });
     return filteredPrefix(broader, query, partial);
   }
 

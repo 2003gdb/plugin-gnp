@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { listHref, listPaths, parseListQuery, parseTab, searchPattern } from './list-query';
+import {
+  isFiltered,
+  listHref,
+  listPaths,
+  parseListQuery,
+  parseTab,
+  searchPattern,
+} from './list-query';
 
 describe('parseListQuery', () => {
   it('keeps known values and drops the rest', () => {
-    expect(
-      parseListQuery({ tipo: 'cliente', aseguradora: ' Quálitas ', q: '  ana ' }),
-    ).toEqual({ type: 'cliente', insurer: 'Quálitas', q: 'ana', attention: null });
+    expect(parseListQuery({ tipo: 'cliente', aseguradora: ' Quálitas ', q: '  ana ' })).toEqual({
+      type: 'cliente',
+      insurer: 'Quálitas',
+      q: 'ana',
+      attention: null,
+    });
     expect(parseListQuery({ tipo: 'vip', etapa: 'listo', aseguradora: '  ' })).toEqual({
       type: null,
       insurer: null,
@@ -17,22 +27,17 @@ describe('parseListQuery', () => {
 
 describe('listHref', () => {
   it('builds the URL with only what is set', () => {
-    expect(listHref({ type: null, insurer: null, q: '', attention: null })).toBe(
-      '/clientes',
-    );
+    expect(listHref({ type: null, insurer: null, q: '', attention: null })).toBe('/clientes');
     expect(
-      listHref(
-        { type: 'cliente', insurer: 'GNP', q: 'ana', attention: null },
-        { cliente: 'abc' },
-      ),
+      listHref({ type: 'cliente', insurer: 'GNP', q: 'ana', attention: null }, { cliente: 'abc' }),
     ).toBe('/clientes?tipo=cliente&aseguradora=GNP&q=ana&cliente=abc');
   });
 
   it('stays on the admin "ver como" page when given its path', () => {
     const { path } = listPaths('8b4ab96a-21d8-4ddf-a594-583d3b9a11a2');
-    expect(
-      listHref({ type: null, insurer: null, q: 'abc', attention: null }, { path }),
-    ).toBe('/admin/ver/8b4ab96a-21d8-4ddf-a594-583d3b9a11a2/clientes?q=abc');
+    expect(listHref({ type: null, insurer: null, q: 'abc', attention: null }, { path })).toBe(
+      '/admin/ver/8b4ab96a-21d8-4ddf-a594-583d3b9a11a2/clientes?q=abc',
+    );
   });
 
   it('round-trips an insurer with an accent', () => {
@@ -92,6 +97,29 @@ describe('estado filter', () => {
     expect(href).toBe('/clientes?estado=por_renovar');
     const params = Object.fromEntries(new URLSearchParams(href.split('?')[1]));
     expect(parseListQuery(params).estado).toBe('por_renovar');
+  });
+});
+
+describe('ramo filter', () => {
+  it('keeps a known insurance line, drops anything else, and round-trips through listHref', () => {
+    expect(parseListQuery({ ramo: 'vida' }).line).toBe('vida');
+    expect(parseListQuery({ ramo: 'gastos_medicos' }).line).toBe('gastos_medicos');
+    expect(parseListQuery({ ramo: 'barcos' }).line).toBeUndefined();
+    const href = listHref({ ...parseListQuery({}), line: 'autos' });
+    expect(href).toBe('/clientes?ramo=autos');
+    const params = Object.fromEntries(new URLSearchParams(href.split('?')[1]));
+    expect(parseListQuery(params).line).toBe('autos');
+    expect(isFiltered(parseListQuery(params))).toBe(true);
+  });
+});
+
+describe('pólizas view', () => {
+  it('keeps the policies view in the URL and drops unknown views', () => {
+    expect(parseListQuery({ vista: 'polizas' }).view).toBe('polizas');
+    expect(parseListQuery({ vista: 'otra' }).view).toBeUndefined();
+    expect(listHref({ ...parseListQuery({}), view: 'polizas', line: 'vida' })).toBe(
+      '/clientes?ramo=vida&vista=polizas',
+    );
   });
 });
 

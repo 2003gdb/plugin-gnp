@@ -8,6 +8,7 @@ import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { FilterPage } from './filter-cache';
 import { REASONS } from '@/lib/crm/attention-reasons';
 import type { Portfolio } from '@/lib/crm/portfolio-types';
+import type { PolicyListRow } from '@/lib/crm/policies-list';
 
 const Detail = z.object({
   id: z.string(),
@@ -24,12 +25,15 @@ const Detail = z.object({
 
 const Row = z.object({
   insurers: z.array(z.string()),
+  lines: z.array(z.string()).optional(),
+  age: z.number().nullable().optional(),
+  income_range: z.string().nullable().optional(),
+  dependents: z.number().optional(),
   id: z.string(),
   name: z.string(),
   wa_id: z.string().nullable(),
   phone: z.string().nullable().optional(),
   client_type: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
-  quoteStatus: z.enum(['cotizando', 'cotizada']).nullable(),
   policy: z
     .object({
       insurer: z.string(),
@@ -53,9 +57,27 @@ export async function loadListMetadata(api: string): Promise<z.infer<typeof Meta
   return Metadata.parse(await response.json());
 }
 
+const PolicyRow = z.object({
+  id: z.string(),
+  contactId: z.string(),
+  clientName: z.string(),
+  phone: z.string().nullable(),
+  waId: z.string().nullable(),
+  clientType: z.enum(['prospecto', 'cliente', 'antiguo_cliente']),
+  number: z.string().nullable(),
+  line: z.string().nullable(),
+  insurer: z.string(),
+  state: z.enum(PORTFOLIO_STATES),
+  urgencyRank: z.number(),
+  urgencyDays: z.number().nullable(),
+  urgencyReason: z.string().nullable(),
+  endOn: z.string().nullable(),
+}) satisfies z.ZodType<PolicyListRow>;
+
 const Page = z.object({
   rows: z.array(Row),
   more: z.boolean(),
+  policies: z.array(PolicyRow).optional(),
   attention: z
     .object({
       counts: Counts,

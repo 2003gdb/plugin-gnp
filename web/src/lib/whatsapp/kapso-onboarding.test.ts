@@ -43,6 +43,7 @@ const agent: Agent = {
   description: null,
   public_email: null,
   slug: null,
+  whatsapp_interest_at: null,
 };
 const target = 'https://engine.example/webhooks/kapso';
 const hook = {

@@ -8,8 +8,8 @@ import { ClockIcon, CloseIcon } from './icons';
 
 type Change = Portfolio['changes'][number];
 
-const ENTITIES: readonly Entity[] = ['contact', 'vehicle', 'policy', 'quote'];
-const LABELS: Record<Entity, string> = { contact: 'Persona', vehicle: 'Auto', policy: 'Póliza', quote: 'Cotización' };
+const ENTITIES: readonly Entity[] = ['contact', 'vehicle', 'policy'];
+const LABELS: Record<Entity, string> = { contact: 'Persona', vehicle: 'Auto', policy: 'Póliza' };
 const RETIRED_LABELS: Readonly<Record<string, string>> = {
   children_count: 'Número de hijos',
   spouse_name: 'Nombre de esposa(o)',

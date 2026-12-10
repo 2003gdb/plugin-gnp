@@ -3,7 +3,6 @@ import type { Database } from '@/types/database';
 
 type Tables = Database['public']['Tables'];
 export type PersonView = Tables['contacts']['Row'];
-export type QuoteView = Tables['quotes']['Row'];
 export type VehicleView = Tables['vehicles']['Row'];
 export type PolicyView = Tables['policies']['Row'] & {
   people: { contact_id: string; role: string; name: string }[];
@@ -22,6 +21,7 @@ export type FamilyMember = Pick<
   | 'other_insurance'
   | 'other_insurer'
   | 'direct_contact'
+  | 'economic_dependent'
 > & {
   /** Insurer of a current policy they are on, or null when they have none with César. */
   readonly policy: string | null;
@@ -46,7 +46,6 @@ export interface Portfolio {
   readonly group: GroupView;
   readonly vehicles: VehicleView[];
   readonly policies: PolicyView[];
-  readonly quotes: QuoteView[];
   readonly changes: ChangeView[];
 }
 
@@ -176,12 +175,11 @@ export function patchPortfolio<
     group: { main: { id: string } | null; members: Rows };
     vehicles: Rows;
     policies: Rows;
-    quotes: Rows;
   } = Portfolio,
 >(
   p: P,
   change: {
-    entity: 'contact' | 'vehicle' | 'policy' | 'quote';
+    entity: 'contact' | 'vehicle' | 'policy';
     id: string;
     field: string;
     value: unknown;
@@ -202,6 +200,5 @@ export function patchPortfolio<
       },
     };
   if (change.entity === 'vehicle') return { ...p, vehicles: p.vehicles.map(set) };
-  if (change.entity === 'quote') return { ...p, quotes: p.quotes.map(set) };
   return { ...p, policies: p.policies.map(set) };
 }

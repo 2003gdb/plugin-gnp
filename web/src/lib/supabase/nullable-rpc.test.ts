@@ -12,7 +12,7 @@ const CONTACT = '10000000-0000-4000-8000-000000000003';
 
 it('keeps the supported RPC names, actor, tenant, offset and ordinary CAS arguments strict', () => {
   expectTypeOf<NullableRpcName>().toEqualTypeOf<
-    'set_group' | 'portfolio_add' | 'quote_add' | 'admin_portal_read' | 'toggle_client_followup'
+    'set_group' | 'portfolio_add' | 'admin_portal_read' | 'toggle_client_followup'
   >();
   expectTypeOf<'edit_portfolio_field'>().not.toExtend<NullableRpcName>();
   expectTypeOf<NullableRpcArgs<'set_group'>['p_main']>().toEqualTypeOf<string | null>();
@@ -27,7 +27,7 @@ it('keeps the supported RPC names, actor, tenant, offset and ordinary CAS argume
   expectTypeOf<null>().not.toExtend<NullableRpcArgs<'portfolio_add'>['p_contact']>();
 });
 
-it('sends all five NULL keys literally with the same client, builder and audited actor arguments', async () => {
+it('sends the NULL keys literally with the same client, builder and audited actor arguments', async () => {
   const calls: { path: string; body: unknown; authorization: string | null }[] = [];
   const db = createClient<Database>('https://crm.test', 'synthetic-key', {
     global: {
@@ -64,8 +64,6 @@ it('sends all five NULL keys literally with the same client, builder and audited
     p_vehicle: null,
   };
   await nullableRpc(db, 'portfolio_add', add);
-  const quote = { p_agent: AGENT, p_actor: ACTOR, p_contact: CONTACT, p_vehicle: null };
-  await nullableRpc(db, 'quote_add', quote);
   const read = {
     p_tenant: AGENT,
     p_view: 'conversation_status',
@@ -77,12 +75,11 @@ it('sends all five NULL keys literally with the same client, builder and audited
   expect(calls.map(({ path }) => path)).toEqual([
     '/rest/v1/rpc/set_group',
     '/rest/v1/rpc/portfolio_add',
-    '/rest/v1/rpc/quote_add',
     '/rest/v1/rpc/admin_portal_read',
   ]);
-  expect(calls.map(({ body }) => body)).toEqual([group, add, quote, read]);
+  expect(calls.map(({ body }) => body)).toEqual([group, add, read]);
   expect(calls.map(({ authorization }) => authorization)).toEqual(
-    Array.from({ length: 4 }, () => 'Bearer synthetic-authorized-service'),
+    Array.from({ length: 3 }, () => 'Bearer synthetic-authorized-service'),
   );
 });
 
@@ -99,9 +96,11 @@ it('keeps SDK errors and status intact, with no retry or nullable sentinel trans
     auth: { persistSession: false, autoRefreshToken: false },
   });
   expect(
-    await nullableRpc(db, 'quote_add', {
+    await nullableRpc(db, 'portfolio_add', {
       p_agent: AGENT,
       p_actor: ACTOR,
+      p_kind: 'person',
+      p_fields: { name: 'Empresa de prueba' },
       p_contact: CONTACT,
       p_vehicle: null,
     }),

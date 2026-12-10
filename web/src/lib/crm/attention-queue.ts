@@ -14,6 +14,7 @@ import {
   type ReceiptObservationSummary,
   type RenewalObservationSummary,
 } from './carrier-status';
+import { formatPolicyNumber } from './policy-number';
 
 export type AttentionMilestone = 'urgent' | 'next' | 'done';
 export type AttentionCategory = 'rechazo' | 'renovacion' | 'cobranza' | 'cancelacion' | 'bot';
@@ -218,7 +219,8 @@ function formatPolicySummary(input: {
   readonly policyNumber: string | null;
 }): string {
   const line = input.line !== null ? (LINE_LABELS[input.line] ?? input.line) : null;
-  return [input.insurer, line, input.policyNumber]
+  const number = input.policyNumber === null ? null : formatPolicyNumber(input.policyNumber);
+  return [input.insurer, line, number]
     .filter((part): part is string => part !== null && part !== '')
     .join(' · ');
 }

@@ -1,98 +1,36 @@
 'use client';
 
-// The clients table: four columns. Everything else is in the panel that opens on click. A row is a real
-// link (cmd+click opens a tab) but a plain click opens the panel at once, and hovering prefetches it.
+// The clients table (owner, 2026-12-10): name and phone, age, dependents, income, insurers and ramos. Policies, their
+// state and number live in the Pólizas tab; everything else is in the panel that opens on click. A row is
+// a real link (cmd+click opens a tab) but a plain click opens the panel at once, and hovering prefetches.
 import type { JSX, MouseEvent } from 'react';
-import {
-  RENEWAL_WINDOW_DAYS,
-  URGENT_RENEWAL_DAYS,
-  type PortfolioState,
-} from '@/lib/crm/carrier-status';
 import type { ClientRow } from '@/lib/crm/clients-data';
-import type { RowPolicy } from '@/lib/crm/portfolio-types';
-import { Avatar, Pill, type Tone } from './avatar';
-import { contactPhone, daysUntil, formatDay, formatPhone } from './format';
+import { INCOME_RANGES } from '@/lib/crm/profile-questions';
+import { LINES } from '@/types';
+import { Avatar } from './avatar';
+import { contactPhone, formatPhone } from './format';
 
-const OPEN_QUOTE = {
-  cotizando: { label: 'Cotizando', tone: 'blue' },
-  cotizada: { label: 'Cotizada', tone: 'violet' },
-} as const;
-
-/** "MENSUAL" -> "Mensual". */
-const sentence = (text: string): string => text.charAt(0) + text.slice(1).toLowerCase();
-
-const COLUMNS = ['Nombre', 'Estado', 'Cotización', 'Póliza'];
+const COLUMNS = ['Nombre', 'Edad', 'Dependientes', 'Ingreso', 'Aseguradoras', 'Ramos'];
 
 const NONE = <span className="text-neutral-300">—</span>;
 
-function isUrgentPortfolioRow(client: ClientRow): boolean {
-  if (client.urgencyReason === 'Rechazo') return true;
+const lineLabel = (line: string): string => LINES.find((l) => l.value === line)?.label ?? line;
+
+const incomeLabel = (range: string | null | undefined): string | null =>
+  range == null ? null : (INCOME_RANGES.find(([value]) => value === range)?.[1] ?? range);
+
+function Tags({ items }: { items: readonly string[] }): JSX.Element {
+  if (items.length === 0) return NONE;
   return (
-    client.urgencyDays !== null &&
-    client.urgencyDays !== undefined &&
-    client.urgencyDays <= URGENT_RENEWAL_DAYS
-  );
-}
-
-function portfolioPill(client: ClientRow): { readonly tone: Tone; readonly label: string } {
-  const state: PortfolioState = client.portfolioState ?? 'sin_datos';
-  switch (state) {
-    case 'por_renovar':
-      return {
-        tone: isUrgentPortfolioRow(client) ? 'red' : 'amber',
-        label: client.urgencyReason ?? 'Por renovar',
-      };
-    case 'cancelada':
-      return { tone: 'red', label: 'Cancelada' };
-    case 'bien':
-      return { tone: 'green', label: 'Bien' };
-    case 'sin_datos':
-      return { tone: 'gray', label: 'Sin datos' };
-  }
-}
-
-function ending(endOn: string): { text: string; soon: boolean } {
-  const days = daysUntil(endOn);
-  if (days > RENEWAL_WINDOW_DAYS) return { text: `vence ${formatDay(endOn)}`, soon: false };
-  if (days === 0) return { text: 'vence hoy', soon: true };
-  if (days === 1) return { text: 'vence mañana', soon: true };
-  return { text: `vence en ${String(days)} días`, soon: true };
-}
-
-function policyStatusTag(policy: RowPolicy): { text: string; soon: boolean } | null {
-  if (policy.possibleCancellation) return { text: 'Posible cancelación', soon: true };
-  return policy.end_on === null ? null : ending(policy.end_on);
-}
-
-function policySubline(policy: RowPolicy, hasStatus: boolean): string | null {
-  const parts = [
-    hasStatus ? policy.number : null,
-    policy.payment === null ? null : sentence(policy.payment),
-  ].filter((part) => part !== null);
-  return parts.length > 0 ? parts.join(' · ') : null;
-}
-
-function Policy({ policy }: { policy: RowPolicy | null }): JSX.Element {
-  if (policy === null) return NONE;
-  const end = policyStatusTag(policy);
-  const subline = policySubline(policy, end !== null);
-  return (
-    <div className="whitespace-nowrap">
-      <p>
-        {policy.insurer}
-        {end !== null ? (
-          <>
-            {' · '}
-            <span className={end.soon ? 'font-medium text-amber-700' : undefined}>{end.text}</span>
-          </>
-        ) : policy.number !== null ? (
-          <span className="tabular-nums">{` · ${policy.number}`}</span>
-        ) : null}
-        {policy.more > 0 ? (
-          <span className="ml-1.5 text-neutral-400">+{String(policy.more)}</span>
-        ) : null}
-      </p>
-      {subline !== null ? <p className="text-xs text-neutral-500 tabular-nums">{subline}</p> : null}
+    <div className="flex flex-wrap gap-1">
+      {items.map((item) => (
+        <span
+          key={item}
+          className="rounded-md bg-neutral-100 px-1.5 py-0.5 text-[12.5px] whitespace-nowrap text-neutral-700"
+        >
+          {item}
+        </span>
+      ))}
     </div>
   );
 }
@@ -113,8 +51,6 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
   }
   const rawPhone = contactPhone(c);
   const phone = formatPhone(rawPhone);
-  const quote = c.quoteStatus === null ? null : OPEN_QUOTE[c.quoteStatus];
-  const status = portfolioPill(c);
   return (
     <tr
       onPointerEnter={() => {
@@ -140,14 +76,20 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
           </div>
         </div>
       </td>
-      <td className="px-4 py-2.5">
-        <Pill tone={status.tone}>{status.label}</Pill>
+      <td className="px-4 py-2.5 text-neutral-600 tabular-nums">
+        {c.age == null ? NONE : String(c.age)}
+      </td>
+      <td className="px-4 py-2.5 text-neutral-600 tabular-nums">
+        {c.dependents == null ? NONE : String(c.dependents)}
+      </td>
+      <td className="px-4 py-2.5 whitespace-nowrap text-neutral-600">
+        {incomeLabel(c.income_range) ?? NONE}
       </td>
       <td className="px-4 py-2.5">
-        {quote === null ? NONE : <Pill tone={quote.tone}>{quote.label}</Pill>}
+        <Tags items={c.insurers} />
       </td>
-      <td className="py-2.5 pr-5 pl-4 text-neutral-600">
-        <Policy policy={c.policy} />
+      <td className="py-2.5 pr-5 pl-4">
+        <Tags items={(c.lines ?? []).map(lineLabel)} />
       </td>
     </tr>
   );
