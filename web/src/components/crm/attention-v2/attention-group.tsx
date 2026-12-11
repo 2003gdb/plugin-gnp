@@ -10,30 +10,47 @@ export function AttentionGroup(props: {
   readonly count: number;
   readonly open: boolean;
   readonly isFirst?: boolean;
+  readonly accent?: 'blue' | undefined;
   readonly onToggle: () => void;
   readonly children: ReactNode;
 }): JSX.Element {
+  const isBlue = props.accent === 'blue';
   return (
     <section>
       <div
-        className={`flex items-center border-y border-neutral-200/70 bg-neutral-50 px-5 ${props.isFirst === true ? 'border-t-0' : ''}`}
+        className={`flex items-center border-y px-5 ${
+          isBlue ? 'border-sky-200/70 bg-sky-50/70' : 'border-neutral-200/70 bg-neutral-50'
+        } ${props.isFirst === true ? 'border-t-0' : ''}`}
       >
         <button
           type="button"
           aria-expanded={props.open}
           onClick={props.onToggle}
-          className="flex flex-1 cursor-pointer items-center gap-2 py-[7px] text-left hover:text-neutral-700"
+          className={`flex flex-1 cursor-pointer items-center gap-2 py-[7px] text-left ${
+            isBlue ? 'hover:text-sky-800' : 'hover:text-neutral-700'
+          }`}
         >
           <span
             aria-hidden
-            className={`inline-block w-2.5 text-[10px] text-neutral-400 transition-transform duration-150 ${
-              props.open ? 'rotate-0' : '-rotate-90'
-            }`}
+            className={`inline-block w-2.5 text-[10px] transition-transform duration-150 ${
+              isBlue ? 'text-sky-500' : 'text-neutral-400'
+            } ${props.open ? 'rotate-0' : '-rotate-90'}`}
           >
             ▾
           </span>
-          <span className="text-[12.5px] font-semibold text-neutral-900">{props.title}</span>
-          <span className="text-xs text-neutral-400 tabular-nums">{props.count}</span>
+          {isBlue ? (
+            <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-sky-500" />
+          ) : null}
+          <span
+            className={`text-[12.5px] font-semibold ${isBlue ? 'text-sky-900' : 'text-neutral-900'}`}
+          >
+            {props.title}
+          </span>
+          <span
+            className={`text-xs tabular-nums ${isBlue ? 'text-sky-700/80' : 'text-neutral-400'}`}
+          >
+            {props.count}
+          </span>
         </button>
         <AttentionInfo label={`Información sobre ${props.title}`} text={props.description} />
       </div>

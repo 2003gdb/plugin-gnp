@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ATTENTION_QUERY,
   isFiltered,
   listHref,
   listPaths,
+  panelTab,
   parseListQuery,
   parseTab,
   searchPattern,
@@ -121,13 +123,29 @@ describe('pólizas view', () => {
       '/clientes?ramo=vida&vista=polizas',
     );
   });
+  it('includes a non-default tab in listHref and omits datos', () => {
+    expect(
+      listHref({ ...parseListQuery({}), view: 'polizas' }, { cliente: 'c1', tab: 'cotizacion' }),
+    ).toBe('/clientes?vista=polizas&cliente=c1&tab=cotizacion');
+    expect(listHref(parseListQuery({}), { cliente: 'c1', tab: 'datos' })).toBe(
+      '/clientes?cliente=c1',
+    );
+  });
 });
 
 describe('parseTab', () => {
   it('keeps a known tab and falls back to the summary', () => {
     expect(parseTab('cotizacion')).toBe('cotizacion');
+    expect(parseTab('polizas')).toBe('cotizacion');
     expect(parseTab('whatsapp')).toBe('whatsapp');
     expect(parseTab('otra')).toBe('datos');
     expect(parseTab(undefined)).toBe('datos');
+  });
+});
+
+describe('panelTab', () => {
+  it('opens Pólizas by default on Por atender when no tab is in the URL', () => {
+    expect(panelTab(ATTENTION_QUERY, undefined)).toBe('cotizacion');
+    expect(panelTab(ATTENTION_QUERY, 'whatsapp')).toBe('whatsapp');
   });
 });

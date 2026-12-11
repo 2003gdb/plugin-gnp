@@ -111,14 +111,14 @@ isOneToOne: false
                   ]
                 },"client_followups": {
                   Row: {
-                    "agent_id": string,"contact_id": string,"contacted_at": string,"id": string,"item_key": string,"note": string | null,"policy_id": string | null,"reason": string,"snooze_until": string,"undone_at": string | null,"updated_at": string
+                    "agent_id": string,"contact_id": string,"contacted_at": string,"id": string,"item_key": string,"note": string | null,"policy_id": string | null,"reason": string,"resolved_at": string | null,"snooze_until": string | null,"status": string,"undone_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"contact_id": string,"contacted_at"?: string,"id"?: string,"item_key": string,"note"?: string | null,"policy_id"?: string | null,"reason": string,"snooze_until": string,"undone_at"?: string | null,"updated_at"?: string
+                    "agent_id": string,"contact_id": string,"contacted_at"?: string,"id"?: string,"item_key": string,"note"?: string | null,"policy_id"?: string | null,"reason": string,"resolved_at"?: string | null,"snooze_until"?: string | null,"status"?: string,"undone_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "agent_id"?: string,"contact_id"?: string,"contacted_at"?: string,"id"?: string,"item_key"?: string,"note"?: string | null,"policy_id"?: string | null,"reason"?: string,"snooze_until"?: string,"undone_at"?: string | null,"updated_at"?: string
+                    "agent_id"?: string,"contact_id"?: string,"contacted_at"?: string,"id"?: string,"item_key"?: string,"note"?: string | null,"policy_id"?: string | null,"reason"?: string,"resolved_at"?: string | null,"snooze_until"?: string | null,"status"?: string,"undone_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -507,6 +507,9 @@ isOneToOne: true
 "name_parts":
 { Args: { "p_name": string }; Returns: Record<string, unknown>
                            },
+"merge_vehicles":
+{ Args: { "p_actor": string,"p_agent": string,"p_drop_id": string,"p_keep_id": string,"p_overrides"?: Json }; Returns: Json
+                           },
 "portfolio_add":
 { Args: { "p_actor": string,"p_agent": string,"p_contact": string,"p_fields": Json,"p_kind": string,"p_vehicle": string }; Returns: string
                            },
@@ -533,6 +536,9 @@ isOneToOne: true
                            },
 "search_norm":
 { Args: { "t": string }; Returns: string
+                           },
+"set_client_followup_status":
+{ Args: { "p_actor": string,"p_agent": string,"p_contact_id": string,"p_item_key": string,"p_note"?: string,"p_policy_id": string,"p_reason": string,"p_status": string }; Returns: Json
                            },
 "set_contact_phone":
 { Args: { "p_actor": string,"p_agent": string,"p_contact_id": string,"p_phone": string }; Returns: Json

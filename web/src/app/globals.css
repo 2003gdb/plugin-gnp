@@ -59,7 +59,6 @@ h3 {
 }
 @keyframes fade-out {
   from {
-    display: flex;
     opacity: 1;
   }
   to {

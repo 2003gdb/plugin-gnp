@@ -1,10 +1,17 @@
 'use client';
 
-import { useState, type JSX } from 'react';
+import { useCallback, useState, type Dispatch, type JSX, type SetStateAction } from 'react';
 import type { Attention } from '@/lib/crm/attention';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
 import type { ClientDetail, ClientPage } from '@/lib/crm/clients-data';
 import { isFiltered, listHref, listPaths, type ListQuery, type Tab } from '@/lib/crm/list-query';
+import {
+  applyFollowupStatus,
+  computeUrgentProgress,
+  toQueueEntries,
+  type FollowupStatusPatch,
+  type QueueEntry,
+} from './attention-v2/helpers';
 import { FilterBar, TypeTabs } from './clients-toolbar';
 import { ClientsView } from './clients-view';
 import { useFilterList } from './use-filter-list';
@@ -119,7 +126,13 @@ function AttentionBanner({
 function FilterableClients(props: PageProps): JSX.Element {
   const { path, api } = listPaths(props.viewAs);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [urgentCount, setUrgentCount] = useState(props.attentionQueue.urgent.length);
+  const [queueEntries, setQueueEntries] = useState<QueueEntry[]>(() =>
+    toQueueEntries(props.attentionQueue),
+  );
+  const urgentCount = computeUrgentProgress(queueEntries).urgentPending;
+  const handleFollowupChange = useCallback((patch: FollowupStatusPatch): void => {
+    setQueueEntries((prev) => applyFollowupStatus(prev, patch));
+  }, []);
   const filters = useFilterList({
     initial: {
       query: props.query,
@@ -159,8 +172,10 @@ function FilterableClients(props: PageProps): JSX.Element {
           props={props}
           filters={filters}
           issue={attentionIssue}
+          queueEntries={queueEntries}
+          setQueueEntries={setQueueEntries}
+          onFollowupChange={handleFollowupChange}
           onOpenUpload={openUpload}
-          onUrgentCountChange={setUrgentCount}
         />
         {uploadOpen && openUpload !== undefined ? (
           <CarrierUploadModal
@@ -179,14 +194,18 @@ function ClientListContent({
   props,
   filters,
   issue,
+  queueEntries,
+  setQueueEntries,
+  onFollowupChange,
   onOpenUpload,
-  onUrgentCountChange,
 }: {
   props: PageProps;
   filters: ReturnType<typeof useFilterList>;
   issue: PortalIssue | undefined;
+  queueEntries: readonly QueueEntry[];
+  setQueueEntries: Dispatch<SetStateAction<QueueEntry[]>>;
+  onFollowupChange: (patch: FollowupStatusPatch) => void;
   onOpenUpload: (() => void) | undefined;
-  onUrgentCountChange: (count: number) => void;
 }): JSX.Element {
   const { query, page, id, tab, error } = filters.selection;
   if (query.attention === null && page === undefined) {
@@ -201,8 +220,10 @@ function ClientListContent({
       initialMore={page?.more ?? false}
       policies={page?.policies}
       attentionQueue={props.attentionQueue}
+      queueEntries={queueEntries}
+      setQueueEntries={setQueueEntries}
+      onFollowupChange={onFollowupChange}
       onOpenUpload={onOpenUpload}
-      onUrgentCountChange={onUrgentCountChange}
       initialId={id}
       initialOpen={filters.selection.fromServer === true ? props.open : null}
       initialTab={tab}

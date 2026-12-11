@@ -1,11 +1,15 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
-import { listPaths, listHref, type ListQuery } from '@/lib/crm/list-query';
+import { listPaths, listHref, parseTab, type ListQuery } from '@/lib/crm/list-query';
 import { AttentionQueueView } from './attention-v2/attention-queue-view';
-import { summaryRowFromTask } from './attention-v2/helpers';
+import {
+  summaryRowFromTask,
+  type FollowupStatusPatch,
+  type QueueEntry,
+} from './attention-v2/helpers';
 import type { FilterCache } from './filter-cache';
 import { createClientCache, createDetailLoader } from './client-cache';
 import { ClientDrawer } from './client-drawer';
@@ -32,19 +36,27 @@ interface Props {
   emptyText: string;
   /** The agent an admin is looking at ("ver como"); absent on the agent's own list. */
   viewAs?: string | undefined;
-  /** Momento 2 3-milestone attention queue (urgent, next, done + upload freshness). */
+  /** Momento 2 4-milestone attention queue (urgent, next, contacted, done + upload freshness). */
   attentionQueue: AttentionQueue;
+  /** Shared reactive queue entries synchronized across Por atender and the client drawer. */
+  queueEntries?: readonly QueueEntry[] | undefined;
+  setQueueEntries?: Dispatch<SetStateAction<QueueEntry[]>> | undefined;
+  onFollowupChange?: ((patch: FollowupStatusPatch) => void) | undefined;
   /** Opens the Momento 1 upload modal from Momento 2 empty state (absent in read-only admin). */
   onOpenUpload?: (() => void) | undefined;
   /** Syncs the live urgent count back to the "Por atender" tab badge. */
   onUrgentCountChange?: ((count: number) => void) | undefined;
 }
-function urlWithClient(id: string | null): string {
+function urlWithClient(id: string | null, tab?: Tab): string {
   const url = new URL(window.location.href);
   if (id === null) {
     url.searchParams.delete('cliente');
     url.searchParams.delete('tab');
-  } else url.searchParams.set('cliente', id);
+  } else {
+    url.searchParams.set('cliente', id);
+    if (tab === undefined || tab === 'datos') url.searchParams.delete('tab');
+    else url.searchParams.set('tab', tab);
+  }
   return url.pathname + url.search;
 }
 function useContactDetails(props: Props) {
@@ -97,8 +109,10 @@ function usePanelNavigation(initial: string | null, show: (id: string | null) =>
   );
   useEffect(() => {
     function pop(): void {
-      setPreferredTab(undefined);
-      select(new URL(window.location.href).searchParams.get('cliente'));
+      const params = new URL(window.location.href).searchParams;
+      const rawTab = params.get('tab');
+      setPreferredTab(rawTab === null ? undefined : parseTab(rawTab));
+      select(params.get('cliente'));
     }
     window.addEventListener('popstate', pop);
     return () => {
@@ -108,7 +122,7 @@ function usePanelNavigation(initial: string | null, show: (id: string | null) =>
   function open(next: string, tab?: Tab): void {
     setPreferredTab(tab);
     if (next === id) return;
-    window.history.pushState(null, '', urlWithClient(next));
+    window.history.pushState(null, '', urlWithClient(next, tab));
     select(next);
   }
   function close(): void {
@@ -190,6 +204,8 @@ export function ClientsView(props: Props): JSX.Element {
       {props.query.attention !== null ? (
         <AttentionQueueView
           queue={props.attentionQueue}
+          entries={props.queueEntries}
+          setEntries={props.setQueueEntries}
           query={props.query}
           api={listPaths(props.viewAs).api}
           readOnly={props.viewAs !== undefined}
@@ -206,9 +222,11 @@ export function ClientsView(props: Props): JSX.Element {
           <div className="overflow-x-auto">
             <PoliciesTable
               policies={props.policies ?? []}
-              hrefFor={(id) => listHref(props.query, { path, cliente: id })}
+              hrefFor={(id) => listHref(props.query, { path, cliente: id, tab: 'cotizacion' })}
               openId={panel.id}
-              onOpen={panel.open}
+              onOpen={(id) => {
+                panel.open(id, 'cotizacion');
+              }}
               onPrefetch={details.prefetch}
             />
           </div>
@@ -219,9 +237,11 @@ export function ClientsView(props: Props): JSX.Element {
         <div className="overflow-x-auto">
           <ClientsTable
             clients={list.rows}
-            hrefFor={(id) => listHref(props.query, { path, cliente: id })}
+            hrefFor={(id) => listHref(props.query, { path, cliente: id, tab: 'cotizacion' })}
             openId={panel.id}
-            onOpen={panel.open}
+            onOpen={(id) => {
+              panel.open(id, 'cotizacion');
+            }}
             onPrefetch={details.prefetch}
           />
           <div ref={sentinel} aria-hidden className="h-px" />
@@ -239,7 +259,7 @@ function openingTab(props: Props, id: string | null, preferred: Tab | undefined)
   return 'datos';
 }
 function summaryFromQueue(queue: AttentionQueue, contactId: string): ClientRow | undefined {
-  for (const bucket of [queue.urgent, queue.next, queue.done]) {
+  for (const bucket of [queue.urgent, queue.next, queue.contacted, queue.done]) {
     const match = bucket.find((item) => item.contactId === contactId);
     if (match !== undefined) return summaryRowFromTask(match) ?? undefined;
   }
@@ -290,6 +310,8 @@ function SelectedClient({
           error={details.error}
           initialTab={openingTab(props, panel.id, panel.preferredTab)}
           hasBotEngine={props.attentionQueue.hasBotEngine}
+          queueEntries={props.queueEntries}
+          onFollowupChange={props.onFollowupChange}
           viewAs={props.viewAs}
           onClose={panel.close}
           onChange={onChange}

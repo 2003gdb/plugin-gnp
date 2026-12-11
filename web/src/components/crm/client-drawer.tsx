@@ -1,8 +1,10 @@
 'use client';
 import { useState } from 'react';
 import type { JSX } from 'react';
+import { createPortal } from 'react-dom';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { Tab } from '@/lib/crm/list-query';
+import type { FollowupStatusPatch, QueueEntry } from './attention-v2/helpers';
 import { Avatar } from './avatar';
 import { DetailsSkeleton } from './client-details';
 import { ClientProfile } from './client-profile';
@@ -12,8 +14,9 @@ import { ClientFinances } from './finance/client-finances';
 import { ContactPanels } from './contact-panels';
 import { useModalDialog } from './drawer-focus';
 import { contactPhone, formatPhone } from './format';
-import { PortfolioDetails } from './portfolio/portfolio-details';
-import { SaveIndicator, SaveStatusProvider } from './save-status';
+import { PortfolioDetails, UnlinkedFollowupsSection } from './portfolio/portfolio-details';
+import { partitionClientFollowups } from './portfolio/policy-followups';
+import { SaveError, SaveIndicator, SaveStatusProvider } from './save-status';
 import { WhatsAppTab } from './whatsapp/whatsapp-tab';
 
 export type { Tab } from '@/lib/crm/list-query';
@@ -24,6 +27,8 @@ interface Props {
   error: string | undefined;
   initialTab: Tab;
   hasBotEngine: boolean;
+  queueEntries?: readonly QueueEntry[] | undefined;
+  onFollowupChange?: ((patch: FollowupStatusPatch) => void) | undefined;
   onClose: () => void;
   onChange: (patch: Partial<ClientDetail>) => void;
   onReload: () => void;
@@ -33,13 +38,15 @@ interface Props {
 // WhatsApp shows for every agent: without it connected, the tab offers the assistant (owner, 2026-12-10).
 const TABS = [
   ['datos', 'Perfil'],
-  ['cotizacion', 'Cotización'],
+  ['cotizacion', 'Pólizas'],
   ['finanzas', 'Finanzas'],
   ['whatsapp', 'WhatsApp'],
 ] as const;
 
 export function ClientDrawer(props: Props): JSX.Element {
+  const { summary, onClose, detail, error } = props;
   const [selectedTab, setTab] = useState<Tab>(props.initialTab);
+  const [saveStatusTarget, setSaveStatusTarget] = useState<HTMLSpanElement | null>(null);
   const [tab, label] = TABS.find(([id]) => id === selectedTab) ?? TABS[0];
   const dialog = useModalDialog();
   function pick(next: Tab): void {
@@ -56,20 +63,15 @@ export function ClientDrawer(props: Props): JSX.Element {
       aria-modal="true"
       onCancel={(event) => {
         event.preventDefault();
-        props.onClose();
+        onClose();
       }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) props.onClose();
+        if (event.target === event.currentTarget) onClose();
       }}
       className="panel-in fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none border-0 bg-white p-0 shadow-[-12px_0_40px_rgba(0,0,0,0.08)] backdrop:bg-neutral-900/15 sm:inset-y-2 sm:right-2 sm:h-[calc(100dvh-1rem)] sm:w-[min(720px,calc(100vw-2rem))] sm:rounded-xl sm:border sm:border-neutral-200/80"
     >
       <div className="flex h-full flex-col">
-        <Header
-          summary={props.summary}
-          onClose={props.onClose}
-          detail={props.detail}
-          error={props.error}
-        />
+        <Header {...{ summary, onClose, detail, error }} saveStatusRef={setSaveStatusTarget} />
         <DrawerTabs tabs={TABS} tab={tab} onPick={pick} />
         <div
           id="contact-panel"
@@ -77,19 +79,21 @@ export function ClientDrawer(props: Props): JSX.Element {
           aria-label={label}
           className="min-h-0 flex-1 overflow-y-auto px-5 py-5"
         >
-          {props.error === undefined ? null : (
+          {error === undefined ? null : (
             <p role="alert" className="mb-3 text-sm text-red-700">
-              {props.error}
+              {error}
             </p>
           )}
-          {props.detail === undefined ? (
+          {detail === undefined ? (
             <DetailsSkeleton />
           ) : (
             <DrawerContent
-              key={`${props.detail.id}:${String(props.revision)}`}
+              key={`${detail.id}:${String(props.revision)}`}
               {...props}
-              detail={props.detail}
+              detail={detail}
               tab={tab}
+              onPickTab={pick}
+              saveStatusTarget={saveStatusTarget}
             />
           )}
         </div>
@@ -130,13 +134,25 @@ function DrawerTabs({
     </div>
   );
 }
-function DrawerContent(props: Props & { detail: ClientDetail; tab: Tab }): JSX.Element {
+function DrawerContent(
+  props: Props & {
+    detail: ClientDetail;
+    tab: Tab;
+    onPickTab: (tab: Tab) => void;
+    saveStatusTarget: HTMLSpanElement | null;
+  },
+): JSX.Element {
+  const noop = (): void => undefined;
+  const onFollowupChange = props.onFollowupChange ?? noop;
+  const openWhatsApp = (): void => {
+    props.onPickTab('whatsapp');
+  };
   return (
     <SaveStatusProvider>
-      {/* One indicator for every tab: a hidden copy would replay «Guardado» on each tab switch. */}
-      <div className="mb-3 h-4">
-        <SaveIndicator />
-      </div>
+      {props.saveStatusTarget === null
+        ? null
+        : createPortal(<SaveIndicator />, props.saveStatusTarget)}
+      <SaveError />
       <ContactEditing
         detail={props.detail}
         viewAs={props.viewAs}
@@ -149,11 +165,24 @@ function DrawerContent(props: Props & { detail: ClientDetail; tab: Tab }): JSX.E
             <ClientProfile detail={props.detail} viewAs={props.viewAs} onReload={props.onReload} />
           }
           quote={
-            props.detail.portfolio === null ? null : (
+            props.detail.portfolio === null ? (
+              <UnlinkedFollowupsSection
+                entries={
+                  partitionClientFollowups(props.queueEntries ?? [], props.detail.id, []).unlinked
+                }
+                contactId={props.detail.id}
+                agentId={props.viewAs}
+                onFollowupChange={onFollowupChange}
+                onOpenWhatsApp={openWhatsApp}
+              />
+            ) : (
               <PortfolioDetails
                 portfolio={props.detail.portfolio}
+                queueEntries={props.queueEntries}
                 agentId={props.viewAs}
                 onDone={props.onReload}
+                onFollowupChange={onFollowupChange}
+                onOpenWhatsApp={openWhatsApp}
               />
             )
           }
@@ -181,16 +210,22 @@ function Header({
   onClose,
   detail,
   error,
-}: Pick<Props, 'summary' | 'onClose' | 'detail' | 'error'>): JSX.Element {
+  saveStatusRef,
+}: Pick<Props, 'summary' | 'onClose' | 'detail' | 'error'> & {
+  saveStatusRef: (element: HTMLSpanElement | null) => void;
+}): JSX.Element {
   const rawPhone = contactPhone(summary);
   const phone = formatPhone(rawPhone);
   return (
     <header className="flex items-start gap-3 px-5 pt-5 pb-3">
       <Avatar name={summary.name} fallback={rawPhone ?? ''} size="lg" />
       <div className="min-w-0 flex-1">
-        <h2 id="contact-title" className="break-words text-[19px] font-semibold">
-          {summary.name === '' ? phone : summary.name}
-        </h2>
+        <div>
+          <h2 id="contact-title" className="inline break-words text-[19px] font-semibold">
+            {summary.name === '' ? phone : summary.name}
+          </h2>
+          <span ref={saveStatusRef} />
+        </div>
         <p className="text-[13px] text-neutral-500">{phone} · Agenda comercial</p>
       </div>
       <ClientHistory

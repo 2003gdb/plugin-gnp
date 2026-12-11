@@ -20,15 +20,17 @@ import type { Portfolio, RowPolicy } from './portfolio-types';
 import { rowPolicy } from './portfolio-types';
 import {
   classifyClient,
+  classifyPolicy,
   compareClientUrgency,
   EMPTY_CARRIER_SNAPSHOT,
   mexicoToday,
   type CarrierPolicySnapshot,
   type PortfolioState,
 } from './carrier-status';
-import { loadCarrierPolicySnapshot } from './attention-queue-data';
+import { loadCarrierPolicySnapshot, loadCarrierSnapshotForPolicies } from './attention-queue-data';
 import type { ListQuery } from './list-query';
 import { queryPolicies } from './policies-data';
+import { contractedLines, contractedPolicies } from './policy-lines';
 import { clientAge } from './client-age';
 import { withDependents } from './client-dependents';
 import type { PolicyListRow } from './policies-list';
@@ -42,7 +44,7 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 export type ClientRow = Pick<Contact, 'id' | 'name' | 'wa_id' | 'client_type'> & {
   phone?: string | null | undefined;
   insurers: string[];
-  /** Insurance lines (contacts.lines): the Ramos column and filter. */
+  /** Lines of the policies where this person is the contratante. */
   lines?: string[] | undefined;
   /** From the birth date, else the age written in Perfil. */
   age?: number | null | undefined;
@@ -115,11 +117,16 @@ export async function contactLinks(
   };
 }
 
-const ROW_COLUMNS = `id, name, wa_id, phone, client_type, insurers, lines, birth_date, age, income_range,
+const ROW_COLUMNS = `id, name, wa_id, phone, client_type, insurers, birth_date, age, income_range,
   policy_people!policy_people_agent_id_contact_id_fkey(
-    policies!policy_people_agent_id_policy_id_fkey(insurer, cancelled, start_on, end_on, policy_number, previous_policy_number, renewal_policy_number, payment_frequency, cancel_ot, cancel_date)
+    policies!policy_people_agent_id_policy_id_fkey(insurer, line, vehicle_id, cancelled, start_on, end_on, policy_number, previous_policy_number, renewal_policy_number, payment_frequency, cancel_ot, cancel_date)
   )`;
-const DETAIL_COLUMNS = 'id, updated_at, name, wa_id, phone, client_type, lines';
+// Filter through a separate join so rows still show all of their contracted lines.
+const ROW_COLUMNS_BY_LINE = `${ROW_COLUMNS},
+  matching_line:policy_people!policy_people_agent_id_contact_id_fkey!inner(
+    policies!policy_people_agent_id_policy_id_fkey!inner()
+  )` as const;
+const DETAIL_COLUMNS = 'id, updated_at, name, wa_id, phone, client_type';
 
 type Db = SupabaseClient<Database>;
 export interface ClientPage {
@@ -146,9 +153,8 @@ function clientsQuery(
     search?: { pattern: string; matches: string[]; column: ContactSearchColumn };
   },
 ) {
-  let q = db
-    .from('contacts')
-    .select(ROW_COLUMNS)
+  const contacts = db.from('contacts');
+  let q = (query.line == null ? contacts.select(ROW_COLUMNS) : contacts.select(ROW_COLUMNS_BY_LINE))
     .eq('agent_id', agentId)
     // A relative César does not contact himself lives only in the family of the card.
     .eq('direct_contact', true)
@@ -158,7 +164,15 @@ function clientsQuery(
     .range(from, to);
   if (query.type !== null) q = q.eq('client_type', query.type);
   if (query.insurer !== null) q = q.contains('insurers', [query.insurer]);
-  if (query.line != null) q = q.contains('lines', [query.line]);
+  if (query.line != null) {
+    q = q.eq('matching_line.role', 'contratante');
+    q =
+      query.line === 'autos'
+        ? q.or('line.eq.autos,and(line.is.null,vehicle_id.not.is.null)', {
+            referencedTable: 'matching_line.policies',
+          })
+        : q.eq('matching_line.policies.line', query.line);
+  }
   if (search !== undefined) {
     const { column, pattern, matches } = search;
     q =
@@ -190,6 +204,7 @@ function classifyContactRow(
     urgencyDays: classification.urgencyDays,
     row: {
       ...contact,
+      lines: contractedLines(policies),
       age: clientAge({ birth_date, age }, today),
       policy: rowPolicy(policies, today),
       portfolioState: classification.state,
@@ -352,6 +367,77 @@ export async function queryInsurers(db: Db, agentId: string): Promise<string[]> 
   return data;
 }
 
+async function loadRenewedNumbers(
+  db: Db,
+  agentId: string,
+  policyNumbers: readonly string[],
+): Promise<string[]> {
+  if (policyNumbers.length === 0) return [];
+  const { data } = await db
+    .from('policies')
+    .select('previous_policy_number')
+    .eq('agent_id', agentId)
+    .in('previous_policy_number', [...policyNumbers]);
+  return (data ?? [])
+    .map((row) => row.previous_policy_number)
+    .filter((num): num is string => num !== null);
+}
+
+async function enrichPortfolioCarrierState(
+  db: Db,
+  agentId: string,
+  portfolio: Portfolio,
+): Promise<Portfolio> {
+  if (portfolio.policies.length === 0) return portfolio;
+  const policyNumbers = [
+    ...new Set(
+      portfolio.policies
+        .map((p) => p.policy_number)
+        .filter((n): n is string => n !== null && n !== ''),
+    ),
+  ];
+  const [snapshot, renewedFromDb] = await Promise.all([
+    loadCarrierSnapshotForPolicies(agentId, policyNumbers),
+    loadRenewedNumbers(db, agentId, policyNumbers),
+  ]);
+  const renewedNumbers = new Set<string>(renewedFromDb);
+  for (const p of portfolio.policies) {
+    if (p.previous_policy_number !== null) renewedNumbers.add(p.previous_policy_number);
+  }
+  const today = mexicoToday();
+  const policies = portfolio.policies.map((p) => {
+    const number = p.policy_number;
+    const rawReceipts = number !== null ? (snapshot.receiptsByPolicy.get(number) ?? []) : [];
+    const c = classifyPolicy({
+      policy: p,
+      receipts: rawReceipts,
+      renewal: number !== null ? snapshot.renewalByPolicy.get(number) : undefined,
+      today,
+      renewedPolicyNumbers: renewedNumbers,
+    });
+    const carrier_receipts = rawReceipts
+      .filter((r) => !r.is_additional_contribution)
+      .map((r) => ({
+        externalFolio: r.external_folio,
+        reportKind: r.report_kind,
+        carrierStatus: r.carrier_status,
+        amountCentavos: r.amount_centavos ?? null,
+        currency: r.currency ?? 'MXN',
+        periodStart: r.period_start,
+        periodEnd: r.period_end,
+        paidOn: r.paid_on ?? null,
+        cancelledOn: r.cancelled_on ?? null,
+        channel: r.channel,
+      }));
+    return {
+      ...p,
+      carrier_state: { state: c.state, urgencyDays: c.daysUntil, urgencyReason: c.reason },
+      carrier_receipts,
+    };
+  });
+  return { ...portfolio, policies };
+}
+
 /** What the client panel shows of one client, or null when the client is not this agent's. */
 export async function queryClientRecord(
   db: Db,
@@ -369,7 +455,13 @@ export async function queryClientRecord(
     throw new Error('No se pudo cargar este cliente.');
   }
   if (data === null) return null;
-  return { ...data, portfolio: await loadPortfolio(db, agentId, id) };
+  const portfolio = await loadPortfolio(db, agentId, id);
+  return {
+    ...data,
+    lines: contractedLines(contractedPolicies(portfolio, id)),
+    portfolio:
+      portfolio === null ? null : await enrichPortfolioCarrierState(db, agentId, portfolio),
+  };
 }
 
 /** One page of the signed-in agent's clients. */

@@ -3,11 +3,10 @@ import type { JSX } from 'react';
 import type { ClientDetail } from '@/lib/crm/clients-data';
 import { fieldDef } from '@/lib/crm/portfolio-fields';
 import { LINES } from '@/types';
-import type { Line } from '@/types';
 import { useContactEditing } from './contact-editing';
 import { NameReview } from './name-review';
 import { FieldRow } from './portfolio/edit-field';
-import { ChipsProp, PropSection, TextProp } from './props';
+import { PropRow, PropSection, TextProp } from './props';
 
 const NAME_FIELDS = ['first_names', 'last_name_1', 'last_name_2'] as const;
 
@@ -45,13 +44,15 @@ export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element
             );
           })
         )}
-        <ChipsProp
-          label="Ramos de interés"
-          value={detail.lines}
-          options={LINES}
-          disabled={editing.disabled}
-          commit={(value: Line[]) => editing.save('lines', value, { lines: value })}
-        />
+        <PropRow label="Ramos contratados">
+          <p className="px-1 py-2 text-[13px] text-neutral-700">
+            {detail.lines.length === 0
+              ? '—'
+              : detail.lines
+                  .map((line) => LINES.find(({ value }) => value === line)?.label ?? line)
+                  .join(', ')}
+          </p>
+        </PropRow>
       </PropSection>
     </div>
   );

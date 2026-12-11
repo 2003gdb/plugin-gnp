@@ -196,7 +196,7 @@ describe('Momento 2 attention queue builder', () => {
       shortTag: 'Te busca',
       conversationId: 'conv-1',
     });
-    expect(queue.counts).toEqual({ urgent: 5, next: 0, done: 0 });
+    expect(queue.counts).toEqual({ urgent: 5, next: 0, contacted: 0, done: 0 });
   });
 
   it('omits bot cases completely when hasBotEngine is false', () => {
@@ -441,5 +441,174 @@ describe('Momento 2 attention queue builder', () => {
     );
     expect(freshQueue.freshness.daysSinceLastUpload).toBe(3);
     expect(freshQueue.freshness.isStale).toBe(false);
+  });
+
+  it('tracks contactado per pending receipt independently on the same policy without fixed expiration', () => {
+    const contacts = [makeContact('c1', 'Ana López')];
+    const policies = [makePolicy({ id: 'p1', policy_number: '00001000000050' })];
+    const policyPeople = [makeLink('p1', 'c1')];
+    const receipts = [
+      makeReceipt({
+        policy_number: '00001000000050',
+        external_folio: '300000000001',
+        channel: 'bank_debit',
+        carrier_status: 'rechazado',
+        amount_centavos: 218000,
+        observed_at: '2026-12-01T10:00:00Z',
+      }),
+      makeReceipt({
+        policy_number: '00001000000050',
+        external_folio: '300000000002',
+        channel: 'bank_debit',
+        carrier_status: 'rechazado',
+        amount_centavos: 195000,
+        observed_at: '2026-12-01T10:00:00Z',
+      }),
+    ];
+    const followups: QueueFollowupRow[] = [
+      {
+        item_key: 'rechazo:00001000000050:300000000001',
+        contact_id: 'c1',
+        policy_id: 'p1',
+        reason: 'rechazo',
+        status: 'contactado',
+        contacted_at: '2026-12-02T12:00:00Z',
+        resolved_at: null,
+        snooze_until: null,
+        undone_at: null,
+      },
+    ];
+
+    // Even 90 days later, receipt 1 stays in Contactados while receipt 2 remains pending in Urgentes.
+    const queue = buildAttentionQueue(
+      baseInput({
+        today: addCalendarDays(TODAY, 90),
+        contacts,
+        policies,
+        policyPeople,
+        receipts,
+        followups,
+      }),
+    );
+
+    expect(queue.contacted).toHaveLength(1);
+    expect(queue.contacted[0]).toMatchObject({
+      itemKey: 'rechazo:00001000000050:300000000001',
+      milestone: 'contacted',
+      baseMilestone: 'urgent',
+      followupStatus: 'contactado',
+      tone: 'blue',
+      shortTag: 'Rechazo',
+      externalFolio: '300000000001',
+    });
+    expect(queue.urgent).toHaveLength(1);
+    expect(queue.urgent[0]).toMatchObject({
+      itemKey: 'rechazo:00001000000050:300000000002',
+      milestone: 'urgent',
+      followupStatus: 'pendiente',
+      tone: 'red',
+      externalFolio: '300000000002',
+    });
+    expect(queue.counts).toEqual({ urgent: 1, next: 0, contacted: 1, done: 0 });
+  });
+
+  it('removes a contactado item automatically once a carrier report confirms payment', () => {
+    const contacts = [makeContact('c1', 'Ana López')];
+    const policies = [makePolicy({ id: 'p1', policy_number: '00001000000051' })];
+    const policyPeople = [makeLink('p1', 'c1')];
+    const receipts = [
+      makeReceipt({
+        policy_number: '00001000000051',
+        external_folio: '300000000010',
+        report_kind: 'pending_receipts',
+        channel: 'bank_debit',
+        carrier_status: 'rechazado',
+        observed_at: '2026-12-01T10:00:00Z',
+      }),
+      makeReceipt({
+        policy_number: '00001000000051',
+        external_folio: '300000000010',
+        report_kind: 'paid_receipts',
+        carrier_status: 'pagado',
+        paid_on: '2026-12-07',
+        observed_at: '2026-12-08T10:00:00Z',
+      }),
+    ];
+    const followups: QueueFollowupRow[] = [
+      {
+        item_key: 'rechazo:00001000000051:300000000010',
+        contact_id: 'c1',
+        policy_id: 'p1',
+        reason: 'rechazo',
+        status: 'contactado',
+        contacted_at: '2026-12-02T12:00:00Z',
+        resolved_at: null,
+        snooze_until: null,
+        undone_at: null,
+      },
+    ];
+
+    const queue = buildAttentionQueue(
+      baseInput({ contacts, policies, policyPeople, receipts, followups }),
+    );
+    expect(queue.urgent).toEqual([]);
+    expect(queue.contacted).toEqual([]);
+    expect(queue.done).toEqual([]);
+  });
+
+  it('handles manual atendido with resolved_at anchor and preserves legacy atendido rows', () => {
+    const contacts = [makeContact('c1', 'Manual Atendido'), makeContact('c2', 'Re-escalado')];
+    const policies = [
+      makePolicy({ id: 'p1', policy_number: '00001000000061' }),
+      makePolicy({ id: 'p2', policy_number: '00001000000062' }),
+    ];
+    const policyPeople = [makeLink('p1', 'c1'), makeLink('p2', 'c2')];
+    const receipts = [
+      makeReceipt({
+        policy_number: '00001000000061',
+        external_folio: '300000000061',
+        channel: 'bank_debit',
+        carrier_status: 'rechazado',
+        observed_at: '2026-12-07T10:00:00Z', // observed after contacted_at but BEFORE resolved_at
+      }),
+      makeReceipt({
+        policy_number: '00001000000062',
+        external_folio: '300000000062',
+        channel: 'bank_debit',
+        carrier_status: 'rechazado',
+        observed_at: '2026-12-08T18:00:00Z', // newer than resolved_at -> re-escalates
+      }),
+    ];
+    const followups: QueueFollowupRow[] = [
+      {
+        item_key: 'rechazo:00001000000061:300000000061',
+        contact_id: 'c1',
+        policy_id: 'p1',
+        reason: 'rechazo',
+        status: 'atendido',
+        contacted_at: '2026-12-05T12:00:00Z',
+        resolved_at: '2026-12-08T09:00:00Z',
+        snooze_until: null,
+        undone_at: null,
+      },
+      {
+        item_key: 'rechazo:00001000000062:300000000062',
+        contact_id: 'c2',
+        policy_id: 'p2',
+        reason: 'rechazo',
+        status: 'atendido',
+        contacted_at: '2026-12-05T12:00:00Z',
+        resolved_at: '2026-12-08T09:00:00Z',
+        snooze_until: null,
+        undone_at: null,
+      },
+    ];
+
+    const queue = buildAttentionQueue(
+      baseInput({ contacts, policies, policyPeople, receipts, followups }),
+    );
+    expect(queue.done.map((i) => i.clientName)).toEqual(['Manual Atendido']);
+    expect(queue.done[0]).toMatchObject({ followupStatus: 'atendido', tone: 'green' });
+    expect(queue.urgent.map((i) => i.clientName)).toEqual(['Re-escalado']);
   });
 });

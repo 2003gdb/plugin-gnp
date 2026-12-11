@@ -144,10 +144,13 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }): 
 export function AddForms(props: {
   portfolio: Portfolio;
   agentId?: string | undefined;
+  only?: 'vehicle' | 'policy' | undefined;
   onDone: () => void;
 }): JSX.Element {
   const [open, setOpen] = useState<'vehicle' | 'policy' | null>(null);
   const { person, vehicles } = props.portfolio;
+  const showVehicle = props.only === undefined || props.only === 'vehicle';
+  const showPolicy = props.only === undefined || props.only === 'policy';
   const cars = vehicles.map((v) => ({
     id: v.id,
     name: orText(
@@ -169,23 +172,27 @@ export function AddForms(props: {
   return (
     <div className="space-y-2">
       <div className="flex gap-1">
-        <AddButton
-          label="Carro"
-          onClick={() => {
-            setOpen('vehicle');
-          }}
-        />
-        <AddButton
-          label="Póliza"
-          onClick={() => {
-            setOpen('policy');
-          }}
-        />
+        {showVehicle ? (
+          <AddButton
+            label="Carro"
+            onClick={() => {
+              setOpen('vehicle');
+            }}
+          />
+        ) : null}
+        {showPolicy ? (
+          <AddButton
+            label="Póliza"
+            onClick={() => {
+              setOpen('policy');
+            }}
+          />
+        ) : null}
       </div>
-      {open === 'vehicle' ? (
+      {showVehicle && open === 'vehicle' ? (
         <AddForm title="Carro" entity="vehicle" kind="vehicle" fields={CAR} {...common} />
       ) : null}
-      {open === 'policy' ? (
+      {showPolicy && open === 'policy' ? (
         <AddForm
           title="Póliza"
           entity="policy"

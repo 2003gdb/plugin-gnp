@@ -17,7 +17,7 @@ export interface ListQuery {
   attention: AttentionFilter | null;
   /** Optional honest 4-state portfolio filter (`?estado=por_renovar|cancelada|bien|sin_datos`). */
   estado?: PortfolioState | null | undefined;
-  /** Optional insurance line filter (`?ramo=autos|vida|gastos_medicos…`), on contacts.lines. */
+  /** Optional insurance line filter (`?ramo=autos|vida|gastos_medicos…`), on contracted policies. */
   line?: Line | null | undefined;
   /** The Pólizas tab (`?vista=polizas`): one row per policy instead of one per client. */
   view?: 'polizas' | null | undefined;
@@ -74,7 +74,11 @@ export const isFiltered = (query: ListQuery): boolean =>
 /** The list page (/clientes, or an admin's "ver como") with this list state, plus the open client. */
 export function listHref(
   query: ListQuery,
-  { cliente, path = '/clientes' }: { cliente?: string; path?: string | undefined } = {},
+  {
+    cliente,
+    tab,
+    path = '/clientes',
+  }: { cliente?: string; tab?: Tab | undefined; path?: string | undefined } = {},
 ): string {
   const entries: readonly [string, string | null | undefined][] = [
     ['tipo', query.type],
@@ -85,6 +89,7 @@ export function listHref(
     ['ramo', query.line],
     ['vista', query.view],
     ['cliente', cliente],
+    ['tab', tab === 'datos' ? null : tab],
   ];
   const params = new URLSearchParams();
   for (const [key, value] of entries) {
@@ -94,10 +99,12 @@ export function listHref(
   return s === '' ? path : `${path}?${s}`;
 }
 
-/** The client panel's tabs, also kept in the URL (?tab=). */
+/** The client panel's tabs, also kept in the URL (?tab=). `cotizacion` is the Pólizas tab id. */
 export type Tab = 'datos' | 'cotizacion' | 'finanzas' | 'whatsapp';
 export function parseTab(value: string | string[] | undefined): Tab {
-  if (value === 'cotizacion' || value === 'finanzas' || value === 'whatsapp') return value;
+  const raw = first(value);
+  if (raw === 'polizas' || raw === 'cotizacion') return 'cotizacion';
+  if (raw === 'finanzas' || raw === 'whatsapp') return raw;
   return 'datos';
 }
 
@@ -148,6 +155,6 @@ export const ATTENTION_QUERY: ListQuery = {
   attention: 'todas',
 };
 
-/** The panel tab to open: the one in the URL; on "Por atender", WhatsApp, where César answers. */
+/** The panel tab to open: the one in the URL; on "Por atender", Pólizas (`cotizacion`). */
 export const panelTab = (query: ListQuery, raw: string | string[] | undefined): Tab =>
-  raw === undefined && query.attention !== null ? 'whatsapp' : parseTab(raw);
+  raw === undefined && query.attention !== null ? 'cotizacion' : parseTab(raw);

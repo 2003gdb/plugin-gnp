@@ -5,7 +5,6 @@
 import { uuidSchema } from '@insurance-agent-platform/contracts';
 import { z } from 'zod';
 import { normalizePhoneE164, toWhatsAppUrlDigits } from '@/lib/carrier-import/phone';
-import { addCalendarDays, mexicoToday } from '@/lib/crm/carrier-status';
 import { actorFor } from '@/lib/crm/portfolio-actor';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { nullableRpc } from '@/lib/supabase/nullable-rpc';
@@ -71,42 +70,45 @@ export async function rollbackCarrierUploadsAction(
   return { ok: true, rolledBackCount, deletedPolicies: 0, deletedContacts: 0 };
 }
 
-const toggleFollowupSchema = z.object({
+const followupStatusEnum = z.enum(['pendiente', 'contactado', 'atendido']);
+export type FollowupStatus = z.infer<typeof followupStatusEnum>;
+
+const setFollowupStatusSchema = z.object({
   contactId: uuidSchema,
   policyId: uuidSchema.nullable().optional(),
   itemKey: z.string().trim().min(1).max(160),
   reason: z.string().trim().min(1).max(80),
-  done: z.boolean(),
-  snoozeDays: z.number().int().min(1).max(60).optional(),
+  status: followupStatusEnum,
   note: z.string().trim().max(500).nullable().optional(),
   agentId: z.string().optional(),
 });
 
-const followupRpcSchema = z.object({
+const followupStatusRpcSchema = z.object({
   ok: z.boolean(),
-  done: z.boolean(),
+  status: followupStatusEnum,
   item_key: z.string(),
   contacted_at: z.string().nullable().optional(),
+  resolved_at: z.string().nullable().optional(),
   snooze_until: z.string().nullable().optional(),
 });
 
-export interface ToggleFollowupInput {
+export interface SetFollowupStatusInput {
   readonly contactId: string;
   readonly policyId?: string | null | undefined;
   readonly itemKey: string;
   readonly reason: string;
-  readonly done: boolean;
-  readonly snoozeDays?: number | undefined;
+  readonly status: FollowupStatus;
   readonly note?: string | null | undefined;
   readonly agentId?: string | undefined;
 }
 
-export type ToggleFollowupResult =
+export type SetFollowupStatusResult =
   | {
       readonly ok: true;
-      readonly done: boolean;
+      readonly status: FollowupStatus;
       readonly itemKey: string;
       readonly contactedAt: string | null;
+      readonly resolvedAt: string | null;
       readonly snoozeUntil: string | null;
     }
   | {
@@ -115,10 +117,10 @@ export type ToggleFollowupResult =
       readonly error: string;
     };
 
-function parseFollowupRpcResult(agentId: string, data: unknown): ToggleFollowupResult {
-  const result = followupRpcSchema.safeParse(data);
+function parseFollowupStatusRpcResult(agentId: string, data: unknown): SetFollowupStatusResult {
+  const result = followupStatusRpcSchema.safeParse(data);
   if (!result.success || !result.data.ok) {
-    logger.error('client_followup_result_invalid', { agent: agentId });
+    logger.error('client_followup_status_result_invalid', { agent: agentId });
     return {
       ok: false,
       code: 'error',
@@ -127,17 +129,18 @@ function parseFollowupRpcResult(agentId: string, data: unknown): ToggleFollowupR
   }
   return {
     ok: true,
-    done: result.data.done,
+    status: result.data.status,
     itemKey: result.data.item_key,
     contactedAt: result.data.contacted_at ?? null,
+    resolvedAt: result.data.resolved_at ?? null,
     snoozeUntil: result.data.snooze_until ?? null,
   };
 }
 
-/** Marks a Momento 2 attention item as contacted (snoozed in Mexico City time) or undoes it. */
-export async function toggleFollowupAction(
-  input: ToggleFollowupInput,
-): Promise<ToggleFollowupResult> {
+/** Updates one pending item's follow-up status (`pendiente` | `contactado` | `atendido`). */
+export async function setFollowupStatusAction(
+  input: SetFollowupStatusInput,
+): Promise<SetFollowupStatusResult> {
   const who = await actorFor(input.agentId, 'write');
   if (who === null) {
     return {
@@ -146,26 +149,24 @@ export async function toggleFollowupAction(
       error: 'No tienes permiso para actualizar este seguimiento.',
     };
   }
-  const parsed = toggleFollowupSchema.safeParse(input);
+  const parsed = setFollowupStatusSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false, code: 'invalid', error: 'Datos de seguimiento no válidos.' };
   }
 
-  const snoozeUntil = addCalendarDays(mexicoToday(), parsed.data.snoozeDays ?? 3);
-  const { data, error } = await nullableRpc(createAdminClient(), 'toggle_client_followup', {
+  const { data, error } = await nullableRpc(createAdminClient(), 'set_client_followup_status', {
     p_agent: who.agent,
     p_actor: who.actor,
     p_contact_id: parsed.data.contactId,
     p_policy_id: parsed.data.policyId ?? null,
     p_item_key: parsed.data.itemKey,
     p_reason: parsed.data.reason,
-    p_done: parsed.data.done,
-    p_snooze_until: snoozeUntil,
+    p_status: parsed.data.status,
     p_note: parsed.data.note ?? null,
   });
 
   if (error !== null) {
-    logger.error('client_followup_toggle_failed', { agent: who.agent, code: error.code });
+    logger.error('client_followup_status_failed', { agent: who.agent, code: error.code });
     return {
       ok: false,
       code: 'error',
@@ -173,12 +174,12 @@ export async function toggleFollowupAction(
     };
   }
 
-  const outcome = parseFollowupRpcResult(who.agent, data);
+  const outcome = parseFollowupStatusRpcResult(who.agent, data);
   if (outcome.ok) {
-    logger.info('client_followup_toggled', {
+    logger.info('client_followup_status_updated', {
       agent: who.agent,
       actor: who.actor,
-      done: outcome.done,
+      status: outcome.status,
     });
   }
   return outcome;

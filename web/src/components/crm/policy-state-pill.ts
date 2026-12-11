@@ -1,0 +1,47 @@
+// Shared carrier-derived policy state pill used by both the Pólizas table and the client drawer.
+import { URGENT_RENEWAL_DAYS, type PortfolioState } from '@/lib/crm/carrier-status';
+import type { Tone } from './avatar';
+
+export interface PolicyStateInput {
+  readonly state: PortfolioState;
+  readonly urgencyDays: number | null;
+  readonly urgencyReason: string | null;
+}
+
+export function policyStatePill(input: PolicyStateInput): {
+  readonly tone: Tone;
+  readonly label: string;
+} {
+  switch (input.state) {
+    case 'por_renovar': {
+      const urgent =
+        input.urgencyReason === 'Rechazo' ||
+        (input.urgencyDays !== null && input.urgencyDays <= URGENT_RENEWAL_DAYS);
+      return { tone: urgent ? 'red' : 'amber', label: input.urgencyReason ?? 'Por renovar' };
+    }
+    case 'cancelada':
+      return { tone: 'red', label: 'Cancelada' };
+    case 'bien':
+      return { tone: 'green', label: 'Bien' };
+    case 'sin_datos':
+      return { tone: 'gray', label: 'Sin datos' };
+  }
+}
+
+/** Hover explanation for a policy's carrier-derived Estado pill in the client drawer. */
+export function policyStateInfo(input: PolicyStateInput): string {
+  switch (input.state) {
+    case 'por_renovar': {
+      const reason = input.urgencyReason ?? '';
+      if (reason === 'Rechazo') return 'La aseguradora reportó un cobro domiciliado rechazado.';
+      if (reason.startsWith('Cobranza')) return 'El agente debe dar seguimiento a este recibo.';
+      return 'La etiqueta indica cuándo vence o cuánto lleva vencida la póliza.';
+    }
+    case 'cancelada':
+      return 'La aseguradora reportó una cancelación o una póliza no renovable.';
+    case 'bien':
+      return 'Póliza vigente y al corriente según el último reporte.';
+    case 'sin_datos':
+      return 'Sin reporte reciente de la aseguradora para esta póliza.';
+  }
+}

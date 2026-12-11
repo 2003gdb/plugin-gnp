@@ -4,35 +4,18 @@
 // button, ramo, insurer, state and end date last. A click opens the client's panel, like the clients
 // table; the copy button sits above the row link.
 import type { JSX, MouseEvent } from 'react';
-import { URGENT_RENEWAL_DAYS } from '@/lib/crm/carrier-status';
 import type { ClientRow } from '@/lib/crm/clients-data';
 import type { PolicyListRow } from '@/lib/crm/policies-list';
 import { formatPolicyNumber } from '@/lib/crm/policy-number';
 import { LINES } from '@/types';
-import { Pill, type Tone } from './avatar';
+import { Pill } from './avatar';
 import { CopyPolicyButton } from './copy-policy-button';
 import { formatDay, formatPhone } from './format';
+import { policyStatePill } from './policy-state-pill';
 
 const COLUMNS = ['Cliente', 'Póliza', 'Ramo', 'Aseguradora', 'Estado', 'Vence'];
 
 const NONE = <span className="text-neutral-300">—</span>;
-
-function statePill(row: PolicyListRow): { readonly tone: Tone; readonly label: string } {
-  switch (row.state) {
-    case 'por_renovar': {
-      const urgent =
-        row.urgencyReason === 'Rechazo' ||
-        (row.urgencyDays !== null && row.urgencyDays <= URGENT_RENEWAL_DAYS);
-      return { tone: urgent ? 'red' : 'amber', label: row.urgencyReason ?? 'Por renovar' };
-    }
-    case 'cancelada':
-      return { tone: 'red', label: 'Cancelada' };
-    case 'bien':
-      return { tone: 'green', label: 'Bien' };
-    case 'sin_datos':
-      return { tone: 'gray', label: 'Sin datos' };
-  }
-}
 
 const lineLabel = (line: string | null): string | null =>
   line === null ? null : (LINES.find((l) => l.value === line)?.label ?? line);
@@ -54,7 +37,7 @@ function Row({ row, href, open, onOpen, onPrefetch }: RowProps): JSX.Element {
   const phone = formatPhone(row.phone ?? row.waId);
   const number = row.number === null ? null : formatPolicyNumber(row.number);
   const line = lineLabel(row.line);
-  const state = statePill(row);
+  const state = policyStatePill(row);
   return (
     <tr
       onPointerEnter={() => {

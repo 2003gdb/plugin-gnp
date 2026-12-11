@@ -8,6 +8,7 @@ interface NullableKeys {
   portfolio_add: 'p_vehicle';
   admin_portal_read: 'p_conversation' | 'p_action';
   toggle_client_followup: 'p_policy_id' | 'p_note';
+  set_client_followup_status: 'p_policy_id' | 'p_note';
 }
 export type NullableRpcName = keyof NullableKeys;
 export type NullableRpcArgs<Name extends NullableRpcName> = {

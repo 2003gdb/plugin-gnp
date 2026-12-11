@@ -16,16 +16,21 @@ import {
 } from './carrier-status';
 import { formatPolicyNumber } from './policy-number';
 
-export type AttentionMilestone = 'urgent' | 'next' | 'done';
+export type FollowupStatus = 'pendiente' | 'contactado' | 'atendido';
+export type AttentionMilestone = 'urgent' | 'next' | 'contacted' | 'done';
 export type AttentionCategory = 'rechazo' | 'renovacion' | 'cobranza' | 'cancelacion' | 'bot';
-export type AttentionTone = 'red' | 'amber' | 'green';
+export type AttentionTone = 'red' | 'amber' | 'blue' | 'green';
 
 export interface AttentionTaskItem {
   readonly itemKey: string;
   readonly milestone: AttentionMilestone;
+  readonly baseMilestone: 'urgent' | 'next';
+  readonly followupStatus: FollowupStatus;
   readonly category: AttentionCategory;
   readonly contactId: string | null;
   readonly policyId: string | null;
+  readonly policyNumber?: string | null | undefined;
+  readonly externalFolio?: string | null | undefined;
   readonly clientName: string;
   readonly phone: string | null;
   readonly waDigits: string | null;
@@ -35,6 +40,7 @@ export interface AttentionTaskItem {
   readonly amountSummary: string | null;
   readonly suggestedSnoozeDays: number;
   readonly contactedAt: string | null;
+  readonly resolvedAt?: string | null | undefined;
   readonly snoozeUntil: string | null;
   readonly daysUntil: number | null;
   readonly previousPremiumCentavos?: number | null | undefined;
@@ -54,11 +60,13 @@ export interface UploadFreshness {
 export interface AttentionQueue {
   readonly urgent: readonly AttentionTaskItem[];
   readonly next: readonly AttentionTaskItem[];
+  readonly contacted: readonly AttentionTaskItem[];
   readonly done: readonly AttentionTaskItem[];
   readonly freshness: UploadFreshness;
   readonly counts: {
     readonly urgent: number;
     readonly next: number;
+    readonly contacted: number;
     readonly done: number;
   };
   readonly hasBotEngine: boolean;
@@ -125,8 +133,10 @@ export interface QueueFollowupRow {
   readonly contact_id: string;
   readonly policy_id: string | null;
   readonly reason: string;
+  readonly status?: 'contactado' | 'atendido' | undefined;
   readonly contacted_at: string;
-  readonly snooze_until: string;
+  readonly resolved_at?: string | null | undefined;
+  readonly snooze_until: string | null;
   readonly undone_at: string | null;
 }
 
@@ -363,13 +373,18 @@ function buildRejectionCandidate(
     item: {
       itemKey: `rechazo:${obs.policy_number}:${obs.external_folio}`,
       milestone: 'urgent',
+      baseMilestone: 'urgent',
+      followupStatus: 'pendiente',
       category: 'rechazo',
       ...target,
+      policyNumber: obs.policy_number,
+      externalFolio: obs.external_folio,
       shortTag: 'Rechazo',
       tone: 'red',
       amountSummary: formatCentavos(obs.amount_centavos, obs.currency),
       suggestedSnoozeDays: 2,
       contactedAt: null,
+      resolvedAt: null,
       snoozeUntil: null,
       daysUntil: days,
     },
@@ -391,13 +406,18 @@ function buildCollectionCandidate(
     item: {
       itemKey: `cobranza:${obs.policy_number}:${obs.external_folio}`,
       milestone: isUrgent ? 'urgent' : 'next',
+      baseMilestone: isUrgent ? 'urgent' : 'next',
+      followupStatus: 'pendiente',
       category: 'cobranza',
       ...target,
+      policyNumber: obs.policy_number,
+      externalFolio: obs.external_folio,
       shortTag: formatCollectionShortTag(days),
       tone: isUrgent ? 'red' : 'amber',
       amountSummary: formatCentavos(obs.amount_centavos, obs.currency),
       suggestedSnoozeDays: isUrgent ? 2 : 7,
       contactedAt: null,
+      resolvedAt: null,
       snoozeUntil: null,
       daysUntil: days,
     },
@@ -492,13 +512,17 @@ function collectCancellationCandidates(input: {
       item: {
         itemKey: `cancelacion:${policyNumber}`,
         milestone: 'urgent',
+        baseMilestone: 'urgent',
+        followupStatus: 'pendiente',
         category: 'cancelacion',
         ...target,
+        policyNumber,
         shortTag: 'Cancelado',
         tone: 'red',
         amountSummary: formatCentavos(info.amountCentavos, info.currency),
         suggestedSnoozeDays: 2,
         contactedAt: null,
+        resolvedAt: null,
         snoozeUntil: null,
         daysUntil: null,
       },
@@ -644,13 +668,17 @@ function buildRenewalCandidate(input: {
     item: {
       itemKey: renewalItemKey(policyNumber, policy, endOn),
       milestone: isUrgent ? 'urgent' : 'next',
+      baseMilestone: isUrgent ? 'urgent' : 'next',
+      followupStatus: 'pendiente',
       category: 'renovacion',
       ...target,
+      policyNumber,
       shortTag: formatRenewalShortTag(days),
       tone: isUrgent ? 'red' : 'amber',
       amountSummary: formatCentavos(renewalAmountCentavos(policy, renewal)),
       suggestedSnoozeDays: isUrgent ? 3 : 7,
       contactedAt: null,
+      resolvedAt: null,
       snoozeUntil: null,
       daysUntil: days,
       ...resolveRenewalMeta(renewal),
@@ -707,6 +735,8 @@ function buildBotCandidate(row: QueueBotCaseRow): CandidateTask {
     item: {
       itemKey: `bot:${row.conversationId}`,
       milestone: 'urgent',
+      baseMilestone: 'urgent',
+      followupStatus: 'pendiente',
       category: 'bot',
       contactId: row.contactId,
       policyId: null,
@@ -719,6 +749,7 @@ function buildBotCandidate(row: QueueBotCaseRow): CandidateTask {
       amountSummary: null,
       suggestedSnoozeDays: 2,
       contactedAt: null,
+      resolvedAt: null,
       snoozeUntil: null,
       daysUntil: null,
       conversationId: row.conversationId,
@@ -728,11 +759,8 @@ function buildBotCandidate(row: QueueBotCaseRow): CandidateTask {
 
 function hasEscalatedSinceContact(candidate: CandidateTask, followup: QueueFollowupRow): boolean {
   const { item, latestObservedAt, endOn } = candidate;
-  if (
-    item.category === 'rechazo' &&
-    latestObservedAt !== null &&
-    latestObservedAt > followup.contacted_at
-  ) {
+  const anchorAt = followup.resolved_at ?? followup.contacted_at;
+  if (item.category === 'rechazo' && latestObservedAt !== null && latestObservedAt > anchorAt) {
     return true;
   }
   if (
@@ -741,7 +769,7 @@ function hasEscalatedSinceContact(candidate: CandidateTask, followup: QueueFollo
     item.daysUntil <= URGENT_RENEWAL_DAYS &&
     endOn !== null
   ) {
-    const contactedDay = mexicoToday(new Date(followup.contacted_at));
+    const contactedDay = mexicoToday(new Date(anchorAt));
     return calendarDaysBetween(contactedDay, endOn) > URGENT_RENEWAL_DAYS;
   }
   return false;
@@ -772,8 +800,14 @@ function compareNext(a: AttentionTaskItem, b: AttentionTaskItem): number {
   return a.clientName.localeCompare(b.clientName, 'es-MX');
 }
 
-function compareDone(a: AttentionTaskItem, b: AttentionTaskItem): number {
+function compareContacted(a: AttentionTaskItem, b: AttentionTaskItem): number {
   return (b.contactedAt ?? '').localeCompare(a.contactedAt ?? '');
+}
+
+function compareDone(a: AttentionTaskItem, b: AttentionTaskItem): number {
+  const stampA = a.resolvedAt ?? a.contactedAt ?? '';
+  const stampB = b.resolvedAt ?? b.contactedAt ?? '';
+  return stampB.localeCompare(stampA);
 }
 
 function routeCandidatesToMilestones(
@@ -783,25 +817,46 @@ function routeCandidatesToMilestones(
 ): {
   readonly urgent: AttentionTaskItem[];
   readonly next: AttentionTaskItem[];
+  readonly contacted: AttentionTaskItem[];
   readonly done: AttentionTaskItem[];
 } {
   const followupByKey = new Map(followups.map((f) => [f.item_key, f]));
   const urgent: AttentionTaskItem[] = [];
   const next: AttentionTaskItem[] = [];
+  const contacted: AttentionTaskItem[] = [];
   const done: AttentionTaskItem[] = [];
 
   for (const candidate of candidates) {
     const followup = followupByKey.get(candidate.item.itemKey);
-    const isActiveFollowup = followup?.undone_at === null && followup.snooze_until >= today;
-    if (isActiveFollowup && !hasEscalatedSinceContact(candidate, followup)) {
-      done.push({
-        ...candidate.item,
-        milestone: 'done',
-        tone: 'green',
-        contactedAt: followup.contacted_at,
-        snoozeUntil: followup.snooze_until,
-      });
-    } else if (candidate.item.milestone === 'urgent') {
+    if (followup?.undone_at === null) {
+      const status = followup.status ?? 'atendido';
+      if (status === 'contactado') {
+        contacted.push({
+          ...candidate.item,
+          milestone: 'contacted',
+          followupStatus: 'contactado',
+          tone: 'blue',
+          contactedAt: followup.contacted_at,
+          resolvedAt: null,
+          snoozeUntil: null,
+        });
+        continue;
+      }
+      const isWithinSnooze = followup.snooze_until === null || followup.snooze_until >= today;
+      if (isWithinSnooze && !hasEscalatedSinceContact(candidate, followup)) {
+        done.push({
+          ...candidate.item,
+          milestone: 'done',
+          followupStatus: 'atendido',
+          tone: 'green',
+          contactedAt: followup.contacted_at,
+          resolvedAt: followup.resolved_at ?? null,
+          snoozeUntil: followup.snooze_until,
+        });
+        continue;
+      }
+    }
+    if (candidate.item.baseMilestone === 'urgent') {
       urgent.push(candidate.item);
     } else {
       next.push(candidate.item);
@@ -809,8 +864,9 @@ function routeCandidatesToMilestones(
   }
   urgent.sort(compareUrgent);
   next.sort(compareNext);
+  contacted.sort(compareContacted);
   done.sort(compareDone);
-  return { urgent, next, done };
+  return { urgent, next, contacted, done };
 }
 
 function collectReceiptCandidates(
@@ -861,7 +917,7 @@ export function buildAttentionQueue(input: BuildAttentionQueueInput): AttentionQ
   });
   const botCandidates = input.hasBotEngine ? (input.botCases ?? []).map(buildBotCandidate) : [];
 
-  const { urgent, next, done } = routeCandidatesToMilestones(
+  const { urgent, next, contacted, done } = routeCandidatesToMilestones(
     [...receiptCandidates, ...cancelCandidates, ...renewalCandidates, ...botCandidates],
     input.followups,
     today,
@@ -870,9 +926,15 @@ export function buildAttentionQueue(input: BuildAttentionQueueInput): AttentionQ
   return {
     urgent,
     next,
+    contacted,
     done,
     freshness,
-    counts: { urgent: urgent.length, next: next.length, done: done.length },
+    counts: {
+      urgent: urgent.length,
+      next: next.length,
+      contacted: contacted.length,
+      done: done.length,
+    },
     hasBotEngine: input.hasBotEngine,
   };
 }

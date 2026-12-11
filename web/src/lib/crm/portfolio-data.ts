@@ -155,13 +155,17 @@ async function readVehicles(
   return must(res, 'vehicles');
 }
 
-async function readNames(db: Db, agentId: string, roles: Role[]): Promise<Map<string, string>> {
+async function readPeopleInfo(
+  db: Db,
+  agentId: string,
+  roles: Role[],
+): Promise<Map<string, { name: string; gender: string | null }>> {
   const res = await db
     .from('contacts')
-    .select('id, name')
+    .select('id, name, gender')
     .eq('agent_id', agentId)
     .in('id', [...new Set(roles.map((r) => r.contact_id))]);
-  return new Map(must(res, 'names').map((n) => [n.id, n.name]));
+  return new Map(must(res, 'names').map((n) => [n.id, { name: n.name, gender: n.gender ?? null }]));
 }
 
 async function readChanges(db: Db, agentId: string, ids: string[]): Promise<Portfolio['changes']> {
@@ -193,19 +197,23 @@ export async function loadPortfolio(
   const peopleIds =
     person.group_main_id === null ? [person.id, ...group.members.map((m) => m.id)] : [person.id];
   const { rows, roles } = await readPolicies(db, agentId, peopleIds);
-  const [vehicles, names] = await Promise.all([
+  const [vehicles, peopleInfo] = await Promise.all([
     readVehicles(db, agentId, { rows, peopleIds }),
-    readNames(db, agentId, roles),
+    readPeopleInfo(db, agentId, roles),
   ]);
   const policies: PolicyView[] = rows.map((p) => ({
     ...p,
     people: roles
       .filter((r) => r.policy_id === p.id)
-      .map((r) => ({
-        contact_id: r.contact_id,
-        role: r.role,
-        name: names.get(r.contact_id) ?? '',
-      })),
+      .map((r) => {
+        const info = peopleInfo.get(r.contact_id);
+        return {
+          contact_id: r.contact_id,
+          role: r.role,
+          name: info?.name ?? '',
+          gender: info?.gender ?? null,
+        };
+      }),
   }));
   const changes = await readChanges(db, agentId, [
     person.id,

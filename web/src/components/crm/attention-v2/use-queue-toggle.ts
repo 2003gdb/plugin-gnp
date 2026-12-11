@@ -1,7 +1,8 @@
 'use client';
 
-// Optimistic follow-up completion choreography (200ms strike -> 160ms slide-out -> server toggle)
+// Optimistic follow-up toggle choreography (200ms check -> 160ms slide-out -> server status update)
 // with rollback on failure, 5s undo callback, and 1 -> 0 celebration trigger.
+// In Por atender, checking marks an item as `contactado` (blue); unchecking restores `pendiente`.
 import {
   useCallback,
   useEffect,
@@ -10,9 +11,11 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import { toggleFollowupAction } from '@/app/(app)/clientes/carrier-actions';
+import { setFollowupStatusAction } from '@/app/(app)/clientes/carrier-actions';
+import type { FollowupStatus } from '@/lib/crm/attention-queue';
 import { mexicoToday } from '@/lib/crm/carrier-status';
 import {
+  applyFollowupStatus,
   computeUrgentProgress,
   firstNameOf,
   markCelebrationFired,
@@ -34,12 +37,8 @@ function removeKey(set: ReadonlySet<string>, key: string): ReadonlySet<string> {
   return next;
 }
 
-function updateDoneState(
-  setEntries: Dispatch<SetStateAction<QueueEntry[]>>,
-  itemKey: string,
-  done: boolean,
-): void {
-  setEntries((prev) => prev.map((row) => (row.item.itemKey === itemKey ? { ...row, done } : row)));
+function addKey(set: ReadonlySet<string>, key: string): ReadonlySet<string> {
+  return new Set(set).add(key);
 }
 
 function maybeCelebrate(entry: QueueEntry, prevUrgentPending: number, onBurst: () => void): void {
@@ -61,30 +60,44 @@ function maybeCelebrate(entry: QueueEntry, prevUrgentPending: number, onBurst: (
   }
 }
 
-async function persistFollowupToggle(params: {
+async function persistFollowupStatus(params: {
   readonly entry: QueueEntry;
-  readonly nextDone: boolean;
+  readonly previousStatus: FollowupStatus;
+  readonly nextStatus: FollowupStatus;
   readonly setEntries: Dispatch<SetStateAction<QueueEntry[]>>;
   readonly showToast: (message: string, undo?: () => void) => void;
 }): Promise<void> {
-  const { entry, nextDone, setEntries, showToast } = params;
+  const { entry, previousStatus, nextStatus, setEntries, showToast } = params;
   if (entry.item.contactId === null) return;
-  const result = await toggleFollowupAction({
+  const result = await setFollowupStatusAction({
     contactId: entry.item.contactId,
     policyId: entry.item.policyId,
     itemKey: entry.item.itemKey,
     reason: entry.item.category,
-    done: nextDone,
-    snoozeDays: entry.item.suggestedSnoozeDays,
+    status: nextStatus,
   });
   if (!result.ok) {
-    updateDoneState(setEntries, entry.item.itemKey, !nextDone);
+    setEntries((prev) =>
+      applyFollowupStatus(prev, {
+        itemKey: entry.item.itemKey,
+        status: previousStatus,
+        contactedAt: entry.item.contactedAt,
+        resolvedAt: entry.item.resolvedAt,
+        snoozeUntil: entry.item.snoozeUntil,
+      }),
+    );
     showToast(result.error);
+    return;
   }
-}
-
-function addKey(set: ReadonlySet<string>, key: string): ReadonlySet<string> {
-  return new Set(set).add(key);
+  setEntries((prev) =>
+    applyFollowupStatus(prev, {
+      itemKey: result.itemKey,
+      status: result.status,
+      contactedAt: result.contactedAt,
+      resolvedAt: result.resolvedAt,
+      snoozeUntil: result.snoozeUntil,
+    }),
+  );
 }
 
 function useTimerRegistry(): (callback: () => void, delayMs: number) => void {
@@ -117,19 +130,48 @@ export function useQueueToggle(params: {
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set());
   const schedule = useTimerRegistry();
 
-  const commitDone = useCallback(
+  const commitContacted = useCallback(
     (entry: QueueEntry, prevUrgentPending: number): void => {
       const key = entry.item.itemKey;
+      const nowIso = new Date().toISOString();
       setCompleting((s) => removeKey(s, key));
       setLeaving((s) => removeKey(s, key));
       clearCue(key);
-      updateDoneState(setEntries, key, true);
+      setEntries((prev) =>
+        applyFollowupStatus(prev, {
+          itemKey: key,
+          status: 'contactado',
+          contactedAt: nowIso,
+          resolvedAt: null,
+          snoozeUntil: null,
+        }),
+      );
       maybeCelebrate(entry, prevUrgentPending, onBurst);
-      showToast(`${firstNameOf(entry.item.clientName)} atendido`, () => {
-        updateDoneState(setEntries, key, false);
-        void persistFollowupToggle({ entry, nextDone: false, setEntries, showToast });
+      showToast(`${firstNameOf(entry.item.clientName)} contactado`, () => {
+        setEntries((prev) =>
+          applyFollowupStatus(prev, {
+            itemKey: key,
+            status: 'pendiente',
+            contactedAt: null,
+            resolvedAt: null,
+            snoozeUntil: null,
+          }),
+        );
+        void persistFollowupStatus({
+          entry,
+          previousStatus: 'contactado',
+          nextStatus: 'pendiente',
+          setEntries,
+          showToast,
+        });
       });
-      void persistFollowupToggle({ entry, nextDone: true, setEntries, showToast });
+      void persistFollowupStatus({
+        entry,
+        previousStatus: 'pendiente',
+        nextStatus: 'contactado',
+        setEntries,
+        showToast,
+      });
     },
     [clearCue, onBurst, setEntries, showToast],
   );
@@ -137,14 +179,29 @@ export function useQueueToggle(params: {
   const toggle = useCallback(
     (entry: QueueEntry): void => {
       const key = entry.item.itemKey;
-      if (entry.done) {
-        updateDoneState(setEntries, key, false);
-        void persistFollowupToggle({ entry, nextDone: false, setEntries, showToast });
+      if (entry.status !== 'pendiente') {
+        const prevStatus = entry.status;
+        setEntries((prev) =>
+          applyFollowupStatus(prev, {
+            itemKey: key,
+            status: 'pendiente',
+            contactedAt: null,
+            resolvedAt: null,
+            snoozeUntil: null,
+          }),
+        );
+        void persistFollowupStatus({
+          entry,
+          previousStatus: prevStatus,
+          nextStatus: 'pendiente',
+          setEntries,
+          showToast,
+        });
         return;
       }
       const prevUrgentPending = computeUrgentProgress(entries).urgentPending;
       if (prefersReducedMotion()) {
-        commitDone(entry, prevUrgentPending);
+        commitContacted(entry, prevUrgentPending);
         return;
       }
       setCompleting((s) => addKey(s, key));
@@ -152,10 +209,10 @@ export function useQueueToggle(params: {
         setLeaving((s) => addKey(s, key));
       }, LEAVE_DELAY_MS);
       schedule(() => {
-        commitDone(entry, prevUrgentPending);
+        commitContacted(entry, prevUrgentPending);
       }, COMMIT_DELAY_MS);
     },
-    [commitDone, entries, schedule, setEntries, showToast],
+    [commitContacted, entries, schedule, setEntries, showToast],
   );
 
   return { completing, leaving, toggle };

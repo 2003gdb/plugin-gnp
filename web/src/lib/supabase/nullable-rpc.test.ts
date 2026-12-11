@@ -12,7 +12,11 @@ const CONTACT = '10000000-0000-4000-8000-000000000003';
 
 it('keeps the supported RPC names, actor, tenant, offset and ordinary CAS arguments strict', () => {
   expectTypeOf<NullableRpcName>().toEqualTypeOf<
-    'set_group' | 'portfolio_add' | 'admin_portal_read' | 'toggle_client_followup'
+    | 'set_group'
+    | 'portfolio_add'
+    | 'admin_portal_read'
+    | 'toggle_client_followup'
+    | 'set_client_followup_status'
   >();
   expectTypeOf<'edit_portfolio_field'>().not.toExtend<NullableRpcName>();
   expectTypeOf<NullableRpcArgs<'set_group'>['p_main']>().toEqualTypeOf<string | null>();
