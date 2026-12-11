@@ -39,7 +39,6 @@ function Row(props: {
             >
               {c.name !== '' ? c.name : phone}
             </a>
-            {c.name !== '' ? <p className="truncate text-xs text-neutral-500">{phone}</p> : null}
           </div>
         </div>
       </td>

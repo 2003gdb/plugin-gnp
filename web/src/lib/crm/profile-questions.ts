@@ -9,6 +9,16 @@ export const INCOME_RANGES = [
   ['mas_40', 'Más de $40,000'],
 ] as const;
 
+// Asked right after Edad (Carlos, 2026-12-10). Same values as migration 20261210220000.
+const MARITAL_STATUS = [
+  ['soltero', 'Soltero(a)'],
+  ['casado', 'Casado(a)'],
+  ['union_libre', 'Unión libre'],
+  ['separado', 'Separado(a)'],
+  ['divorciado', 'Divorciado(a)'],
+  ['viudo', 'Viudo(a)'],
+] as const;
+
 const MEDICAL_SERVICES = [
   ['imss', 'IMSS'],
   ['issste', 'ISSSTE'],
@@ -35,6 +45,7 @@ const question = (
 
 export const PROFILE_QUESTIONS: readonly FieldDef[] = [
   question('age', 'Edad', { kind: 'number' }),
+  question('marital_status', 'Estado civil', { kind: 'select', options: MARITAL_STATUS }),
   question('income_range', 'Ingresos', { kind: 'select', options: INCOME_RANGES }),
   question('conditions', 'Padecimientos o cirugías', { kind: 'bool', options: YES_NO }),
   question('conditions_status', 'Estado actual', { kind: 'text', max: 500 }),

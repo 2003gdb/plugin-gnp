@@ -11,6 +11,7 @@ describe('client profile questions', () => {
       'occupation',
       'notes',
       'age',
+      'marital_status',
       'income_range',
       'conditions',
       'conditions_status',
@@ -29,6 +30,11 @@ describe('client profile questions', () => {
     expect(parseFieldValue(income, '1000_2000').ok).toBe(false);
     expect(showValue(income, 'mas_40')).toBe('Más de $40,000');
     expect(showValue(retirement, 'decimo_transitorio')).toBe('Décimo transitorio');
+    const marital = fieldDef('contact', 'marital_status');
+    if (marital === undefined) throw new Error('missing marital_status');
+    expect(parseFieldValue(marital, 'union_libre')).toEqual({ ok: true, value: 'union_libre' });
+    expect(parseFieldValue(marital, 'comprometido').ok).toBe(false);
+    expect(showValue(marital, 'separado')).toBe('Separado(a)');
   });
 
   it('marks a relative as an economic dependent from Familia', () => {

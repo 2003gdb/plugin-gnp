@@ -1,6 +1,6 @@
 'use client';
 
-// The clients table (owner, 2026-12-10): name and phone, age, dependents, income, insurers and ramos. Policies, their
+// The clients table (owner, 2026-12-10): name, age, dependents, income, insurers and ramos (no phone under the name). Policies, their
 // state and number live in the Pólizas tab; everything else is in the panel that opens on click. A row is
 // a real link (cmd+click opens a tab) but a plain click opens the panel at once, and hovering prefetches.
 import type { JSX, MouseEvent } from 'react';
@@ -72,7 +72,6 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
             >
               {c.name !== '' ? c.name : phone}
             </a>
-            {c.name !== '' ? <p className="truncate text-xs text-neutral-500">{phone}</p> : null}
           </div>
         </div>
       </td>

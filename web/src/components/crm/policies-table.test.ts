@@ -40,6 +40,7 @@ describe('PoliciesTable', () => {
     const html = render([makePolicy()]);
     expect(html.indexOf('Cliente')).toBeLessThan(html.indexOf('Vence'));
     expect(html).toContain('Sofía Mendoza');
+    expect(html).not.toContain('+52 55 9900 1122');
     expect(html).toContain('123456');
     expect(html).not.toContain('0000123456');
     expect(html).toContain('aria-label="Copiar póliza 123456"');

@@ -73,9 +73,6 @@ function Row({ row, href, open, onOpen, onPrefetch }: RowProps): JSX.Element {
         >
           {row.clientName !== '' ? row.clientName : phone}
         </a>
-        {row.clientName !== '' ? (
-          <p className="truncate text-xs text-neutral-500">{phone}</p>
-        ) : null}
       </td>
       <td className="px-4 py-2.5 whitespace-nowrap text-neutral-700 tabular-nums">
         {number === null ? (
