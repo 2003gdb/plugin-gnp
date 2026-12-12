@@ -9,6 +9,7 @@ import { INCOME_RANGES } from '@/lib/crm/profile-questions';
 import { LINES } from '@/types';
 import { Avatar } from './avatar';
 import { contactPhone, formatPhone } from './format';
+import { InsurerTag } from './insurer-badge';
 
 const COLUMNS = ['Nombre', 'Edad', 'Dependientes', 'Ingreso', 'Aseguradoras', 'Ramos'];
 
@@ -85,7 +86,15 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
         {incomeLabel(c.income_range) ?? NONE}
       </td>
       <td className="px-4 py-2.5">
-        <Tags items={c.insurers} />
+        {c.insurers.length === 0 ? (
+          NONE
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {c.insurers.map((name) => (
+              <InsurerTag key={name} name={name} />
+            ))}
+          </div>
+        )}
       </td>
       <td className="py-2.5 pr-5 pl-4">
         <Tags items={(c.lines ?? []).map(lineLabel)} />

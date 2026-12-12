@@ -11,6 +11,7 @@ import { LINES } from '@/types';
 import { Pill } from './avatar';
 import { CopyPolicyButton } from './copy-policy-button';
 import { formatDay, formatPhone } from './format';
+import { InsurerTag } from './insurer-badge';
 import { policyStatePill } from './policy-state-pill';
 
 const COLUMNS = ['Cliente', 'Póliza', 'Ramo', 'Aseguradora', 'Estado', 'Vence'];
@@ -68,7 +69,9 @@ function Row({ row, href, open, onOpen, onPrefetch }: RowProps): JSX.Element {
         )}
       </td>
       <td className="px-4 py-2.5 whitespace-nowrap text-neutral-600">{line ?? NONE}</td>
-      <td className="px-4 py-2.5 whitespace-nowrap text-neutral-600">{row.insurer}</td>
+      <td className="px-4 py-2.5">
+        <InsurerTag name={row.insurer} />
+      </td>
       <td className="px-4 py-2.5">
         <Pill tone={state.tone}>{state.label}</Pill>
       </td>

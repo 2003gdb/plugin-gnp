@@ -12,6 +12,7 @@ import { AttentionInfo } from '../attention-v2/attention-info';
 import type { FollowupStatusPatch, QueueEntry } from '../attention-v2/helpers';
 import { Pill } from '../avatar';
 import { CopyPolicyButton } from '../copy-policy-button';
+import { InsurerTag } from '../insurer-badge';
 import { policyStateInfo, policyStatePill, type PolicyStateInput } from '../policy-state-pill';
 import { AddForms } from './add-forms';
 import { PolicyFollowupItem } from './policy-followup-control';
@@ -173,9 +174,7 @@ function PolicyRowItem(props: {
       <div className="flex items-start justify-between gap-3 px-3.5 pt-3.5 pb-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="rounded border border-neutral-200/90 bg-neutral-100/80 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-neutral-700">
-              {p.insurer}
-            </span>
+            <InsurerTag name={p.insurer} />
             <span className="text-sm font-semibold text-neutral-900">{ramo}</span>
             {number === null ? null : (
               <>
