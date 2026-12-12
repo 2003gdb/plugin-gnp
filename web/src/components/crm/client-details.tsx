@@ -2,8 +2,8 @@
 import type { JSX } from 'react';
 import type { ClientDetail } from '@/lib/crm/clients-data';
 import { fieldDef } from '@/lib/crm/portfolio-fields';
-import { LINES } from '@/types';
 import { useContactEditing } from './contact-editing';
+import { LineTag } from './line-badge';
 import { NameReview } from './name-review';
 import { FieldRow } from './portfolio/edit-field';
 import { PropRow, PropSection, TextProp } from './props';
@@ -45,13 +45,15 @@ export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element
           })
         )}
         <PropRow label="Ramos contratados">
-          <p className="px-1 py-2 text-[13px] text-neutral-700">
-            {detail.lines.length === 0
-              ? '—'
-              : detail.lines
-                  .map((line) => LINES.find(({ value }) => value === line)?.label ?? line)
-                  .join(', ')}
-          </p>
+          {detail.lines.length === 0 ? (
+            <p className="px-1 py-2 text-[13px] text-neutral-700">—</p>
+          ) : (
+            <div className="flex flex-wrap gap-1 px-1 py-2">
+              {detail.lines.map((line) => (
+                <LineTag key={line} line={line} />
+              ))}
+            </div>
+          )}
         </PropRow>
       </PropSection>
     </div>

@@ -12,6 +12,7 @@ import { Pill } from './avatar';
 import { CopyPolicyButton } from './copy-policy-button';
 import { formatDay, formatPhone } from './format';
 import { InsurerTag } from './insurer-badge';
+import { LineIcon } from './line-badge';
 import { policyStatePill } from './policy-state-pill';
 
 const COLUMNS = ['Cliente', 'Póliza', 'Ramo', 'Aseguradora', 'Estado', 'Vence'];
@@ -20,6 +21,21 @@ const NONE = <span className="text-neutral-300">—</span>;
 
 const lineLabel = (line: string | null): string | null =>
   line === null ? null : (LINES.find((l) => l.value === line)?.label ?? line);
+
+function LineCell({ line }: { line: string | null }): JSX.Element {
+  return (
+    <td className="px-4 py-2.5 whitespace-nowrap text-neutral-600">
+      {line === null ? (
+        NONE
+      ) : (
+        <span className="inline-flex items-center gap-1.5">
+          <LineIcon line={line} />
+          {lineLabel(line)}
+        </span>
+      )}
+    </td>
+  );
+}
 
 interface RowProps {
   row: PolicyListRow;
@@ -37,7 +53,6 @@ function Row({ row, href, open, onOpen, onPrefetch }: RowProps): JSX.Element {
   }
   const phone = formatPhone(row.phone ?? row.waId);
   const number = row.number === null ? null : formatPolicyNumber(row.number);
-  const line = lineLabel(row.line);
   const state = policyStatePill(row);
   return (
     <tr
@@ -68,7 +83,7 @@ function Row({ row, href, open, onOpen, onPrefetch }: RowProps): JSX.Element {
           </>
         )}
       </td>
-      <td className="px-4 py-2.5 whitespace-nowrap text-neutral-600">{line ?? NONE}</td>
+      <LineCell line={row.line} />
       <td className="px-4 py-2.5">
         <InsurerTag name={row.insurer} />
       </td>
