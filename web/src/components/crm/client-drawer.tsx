@@ -10,7 +10,6 @@ import { DetailsSkeleton } from './client-details';
 import { ClientProfile } from './client-profile';
 import { ContactEditing } from './contact-editing';
 import { ClientHistory } from './client-history';
-import { ClientFinances } from './finance/client-finances';
 import { ContactPanels } from './contact-panels';
 import { useModalDialog } from './drawer-focus';
 import { contactPhone, formatPhone } from './format';
@@ -39,7 +38,6 @@ interface Props {
 const TABS = [
   ['datos', 'Perfil'],
   ['cotizacion', 'Pólizas'],
-  ['finanzas', 'Finanzas'],
   ['whatsapp', 'WhatsApp'],
 ] as const;
 
@@ -185,13 +183,6 @@ function DrawerContent(
                 onOpenWhatsApp={openWhatsApp}
               />
             )
-          }
-          finance={
-            <ClientFinances
-              active={props.tab === 'finanzas'}
-              policies={props.detail.portfolio?.policies ?? []}
-              viewAs={props.viewAs}
-            />
           }
           whatsapp={
             <WhatsAppTab

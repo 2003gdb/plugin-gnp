@@ -26,19 +26,11 @@ it('CRM-01 · search metadata remains nullable and generated text cannot be assi
   expectTypeOf<'agent_page'>().not.toExtend<keyof Database['public']['Functions']>();
 });
 
-it('CRM-02 · policies.line and GNP receipt tracking columns are nullable with insert defaults', () => {
+it('CRM-02 · policies.line is nullable with an insert default', () => {
   type Policy = Database['public']['Tables']['policies'];
-  type Receipt = Database['public']['Tables']['policy_receipts'];
   expectTypeOf<Policy['Row']['line']>().toEqualTypeOf<string | null>();
   expectTypeOf<Policy['Row']['vehicle_id']>().toEqualTypeOf<string | null>();
   expectTypeOf<Policy['Insert']['line']>().toEqualTypeOf<string | null | undefined>();
-  expectTypeOf<Receipt['Row']['external_folio']>().toEqualTypeOf<string | null>();
-  expectTypeOf<Receipt['Row']['period_start']>().toEqualTypeOf<string | null>();
-  expectTypeOf<Receipt['Row']['period_end']>().toEqualTypeOf<string | null>();
-  expectTypeOf<Receipt['Row']['status']>().toEqualTypeOf<string | null>();
-  expectTypeOf<Receipt['Row']['last_seen_batch']>().toEqualTypeOf<string | null>();
-  expectTypeOf<Receipt['Insert']['external_folio']>().toEqualTypeOf<string | null | undefined>();
-  expectTypeOf<Receipt['Insert']['status']>().toEqualTypeOf<string | null | undefined>();
 });
 
 it('INTAKE-01 · contacts.curp is nullable and the new client RPC takes one JSON input', () => {

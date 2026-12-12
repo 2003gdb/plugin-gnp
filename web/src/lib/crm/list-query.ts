@@ -100,11 +100,11 @@ export function listHref(
 }
 
 /** The client panel's tabs, also kept in the URL (?tab=). `cotizacion` is the Pólizas tab id. */
-export type Tab = 'datos' | 'cotizacion' | 'finanzas' | 'whatsapp';
+export type Tab = 'datos' | 'cotizacion' | 'whatsapp';
 export function parseTab(value: string | string[] | undefined): Tab {
   const raw = first(value);
   if (raw === 'polizas' || raw === 'cotizacion') return 'cotizacion';
-  if (raw === 'finanzas' || raw === 'whatsapp') return raw;
+  if (raw === 'whatsapp') return raw;
   return 'datos';
 }
 
