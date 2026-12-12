@@ -256,3 +256,48 @@ export async function confirmContactNameAction(input: {
   if (error !== null) return { ok: false, code: 'failed', error: FAILED_TEXT };
   return savedEditStamp(data?.updated_at ?? null);
 }
+
+const mergeVehiclesRpcSchema = z.object({
+  ok: z.literal(true),
+  keep_id: z.string(),
+  moved_policies: z.number().int().nonnegative(),
+});
+
+export type MergeVehiclesResult =
+  | { readonly ok: true; readonly keepId: string; readonly movedPolicies: number }
+  | { readonly ok: false; readonly error: string };
+
+/** Merges a duplicate vehicle into `keepId`, applying chosen field overrides and moving policies. */
+export async function mergeVehiclesAction(input: {
+  readonly keepId: string;
+  readonly dropId: string;
+  readonly overrides: Record<string, string>;
+  readonly agentId?: string | undefined;
+}): Promise<MergeVehiclesResult> {
+  const who = await actorFor(input.agentId, 'write');
+  if (who === null) return { ok: false, error: 'No tienes permiso para unir estos autos.' };
+  if (!isUuid(input.keepId) || !isUuid(input.dropId) || input.keepId === input.dropId) {
+    return { ok: false, error: 'Selecciona dos autos distintos.' };
+  }
+  const parsed = recordFields('vehicle', input.overrides);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  const { data, error } = await createAdminClient().rpc('merge_vehicles', {
+    p_agent: who.agent,
+    p_actor: who.actor,
+    p_keep_id: input.keepId,
+    p_drop_id: input.dropId,
+    p_overrides: parsed.fields,
+  });
+  const outcome = mergeVehiclesRpcSchema.safeParse(data);
+  if (error !== null || !outcome.success) {
+    logger.error('vehicle_merge_failed', { agent: who.agent, code: error?.code });
+    return { ok: false, error: 'No se pudieron unir los autos. Intenta de nuevo.' };
+  }
+  logger.info('vehicles_merged', {
+    agent: who.agent,
+    actor: who.actor,
+    keepId: outcome.data.keep_id,
+    movedPolicies: outcome.data.moved_policies,
+  });
+  return { ok: true, keepId: outcome.data.keep_id, movedPolicies: outcome.data.moved_policies };
+}

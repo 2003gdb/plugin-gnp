@@ -1,11 +1,34 @@
 // The client panel's view of one person: their group, cars, policies and recent edits.
 import type { Database } from '@/types/database';
+import type { PortfolioState } from './carrier-status';
 
 type Tables = Database['public']['Tables'];
 export type PersonView = Tables['contacts']['Row'];
 export type VehicleView = Tables['vehicles']['Row'];
+export interface PolicyCarrierState {
+  readonly state: PortfolioState;
+  readonly urgencyDays: number | null;
+  readonly urgencyReason: string | null;
+}
+/** One carrier-reported receipt (paid, pending, rejected, cancelled) for a policy. */
+export interface PolicyCarrierReceipt {
+  readonly externalFolio: string;
+  readonly reportKind: 'pending_receipts' | 'paid_receipts' | 'cancelled_receipts';
+  readonly carrierStatus: string | null;
+  readonly amountCentavos: number | null;
+  readonly currency: string;
+  readonly periodStart: string | null;
+  readonly periodEnd: string | null;
+  readonly paidOn: string | null;
+  readonly cancelledOn: string | null;
+  readonly channel: 'bank_debit' | 'agent_collection' | 'unknown';
+}
 export type PolicyView = Tables['policies']['Row'] & {
-  people: { contact_id: string; role: string; name: string }[];
+  people: { contact_id: string; role: string; name: string; gender?: string | null | undefined }[];
+  /** Carrier-derived state shared with the Pólizas table (Rechazo, Cancelada, Por renovar, Bien, Sin datos). */
+  carrier_state?: PolicyCarrierState | undefined;
+  /** Carrier-reported receipt history (GNP CSV observations) for next-payment & payment history display. */
+  carrier_receipts?: readonly PolicyCarrierReceipt[] | undefined;
 };
 /** A person of the group as Perfil → Familia shows and edits them. */
 export type FamilyMember = Pick<

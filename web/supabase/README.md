@@ -19,7 +19,7 @@ El manifiesto de abajo corresponde al prefijo histórico de diez SQL.
 3. Coordinar con Carlos la aplicación de ese SQL antes de activar el portal que lo usa.
    Verificar un único asiento nuevo en el ledger, el acceso de servicio a las RPC del piloto y
    la conservación del importador comercial, las pólizas y los recibos previos.
-4. Verificar en el portal publicado que Solo CRM abre Clientes y Finanzas, que la vista previa de
+4. Verificar en el portal publicado que Solo CRM abre Clientes, que la vista previa de
    GNP deja la base sin cambios y que guardar, volver a cargar y retirar afectan solamente a las
    observaciones. Incluir casos de coincidencia única, ambigua y ausente.
 

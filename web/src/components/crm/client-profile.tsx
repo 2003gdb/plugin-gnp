@@ -12,6 +12,7 @@ import { ClientDetails } from './client-details';
 import { Family } from './client-family';
 import { useContactEditing, type RowTarget } from './contact-editing';
 import { FieldRow } from './portfolio/edit-field';
+import { ProfilePortfolioSections } from './portfolio/profile-portfolio-sections';
 import { PropSection } from './props';
 import { useAutosave } from './use-autosave';
 
@@ -91,6 +92,11 @@ export function ClientProfile(props: {
         ))}
       </section>
       <Family portfolio={portfolio} viewAs={props.viewAs} onDone={props.onReload} />
+      <ProfilePortfolioSections
+        portfolio={portfolio}
+        agentId={props.viewAs}
+        onDone={props.onReload}
+      />
     </div>
   );
 }

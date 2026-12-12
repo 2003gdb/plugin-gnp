@@ -9,6 +9,7 @@ import type { ListQuery } from '@/lib/crm/list-query';
 import type { PortfolioState } from '@/lib/crm/carrier-status';
 import { CLIENT_TYPES, LINES } from '@/types';
 import { FilterLink } from './filter-navigation';
+import { InsurerMark } from './insurer-badge';
 
 export const PORTFOLIO_FILTERS: readonly {
   readonly value: PortfolioState;
@@ -87,6 +88,38 @@ function PortfolioFilters({
   );
 }
 
+function InsurerFilters({
+  query,
+  insurers,
+  path,
+  onPick,
+}: {
+  query: ListQuery;
+  insurers: readonly string[];
+  path: string | undefined;
+  onPick: () => void;
+}): JSX.Element | null {
+  if (insurers.length === 0) return null;
+  return (
+    <>
+      <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-400">Aseguradora</p>
+      {insurers.map((name) => (
+        <MenuItem
+          key={name}
+          href={listHref({ ...query, insurer: query.insurer === name ? null : name }, { path })}
+          active={query.insurer === name}
+          onPick={onPick}
+        >
+          <span className="flex items-center gap-2">
+            <InsurerMark name={name} size={16} />
+            {name}
+          </span>
+        </MenuItem>
+      ))}
+    </>
+  );
+}
+
 function LineFilters({
   query,
   path,
@@ -136,26 +169,7 @@ export function FiltersMenu({
         {query.view === 'polizas' ? (
           <PortfolioFilters query={query} path={path} onPick={close} />
         ) : null}
-        {insurers.length > 0 ? (
-          <>
-            <p className="label-caps px-2.5 pt-1.5 pb-1 font-medium text-neutral-400">
-              Aseguradora
-            </p>
-            {insurers.map((name) => (
-              <MenuItem
-                key={name}
-                href={listHref(
-                  { ...query, insurer: query.insurer === name ? null : name },
-                  { path },
-                )}
-                active={query.insurer === name}
-                onPick={close}
-              >
-                {name}
-              </MenuItem>
-            ))}
-          </>
-        ) : null}
+        <InsurerFilters query={query} insurers={insurers} path={path} onPick={close} />
         <LineFilters query={query} path={path} onPick={close} />
         <p className="label-caps px-2.5 pt-2 pb-1 font-medium text-neutral-400">Etapa</p>
         {CLIENT_TYPES.map((t) => (

@@ -1,9 +1,10 @@
 // Pure helpers for the Momento 2 ultra-minimalist attention queue: filtering, progress,
-// WhatsApp link building, celebration daily guard, and ClientDrawer summary synthesis.
+// status synchronization, WhatsApp link building, celebration guard, and ClientDrawer summary.
 import type {
   AttentionCategory,
   AttentionQueue,
   AttentionTaskItem,
+  FollowupStatus,
 } from '@/lib/crm/attention-queue';
 import type { ClientRow } from '@/lib/crm/clients-data';
 
@@ -17,9 +18,10 @@ export interface SubFilterOption {
 
 export interface QueueEntry {
   readonly item: AttentionTaskItem;
-  /** Original milestone at load time so Hito 1 progress tracks urgent completions accurately. */
-  readonly origin: 'urgent' | 'next' | 'done';
-  readonly done: boolean;
+  /** Original pending milestone (`urgent` | `next`) so undoing restores the item's true section. */
+  readonly origin: 'urgent' | 'next';
+  /** Live follow-up state synchronized between Por atender and the client drawer. */
+  readonly status: FollowupStatus;
 }
 
 export interface UrgentProgress {
@@ -52,10 +54,72 @@ export function subFilterTabs(hasBotEngine: boolean): readonly SubFilterOption[]
 /** Flattens a server `AttentionQueue` into reactive entries preserving each item's origin milestone. */
 export function toQueueEntries(queue: AttentionQueue): QueueEntry[] {
   return [
-    ...queue.urgent.map((item): QueueEntry => ({ item, origin: 'urgent', done: false })),
-    ...queue.next.map((item): QueueEntry => ({ item, origin: 'next', done: false })),
-    ...queue.done.map((item): QueueEntry => ({ item, origin: 'done', done: true })),
+    ...queue.urgent.map((item): QueueEntry => ({
+      item,
+      origin: item.baseMilestone,
+      status: 'pendiente',
+    })),
+    ...queue.next.map((item): QueueEntry => ({
+      item,
+      origin: item.baseMilestone,
+      status: 'pendiente',
+    })),
+    ...queue.contacted.map((item): QueueEntry => ({
+      item,
+      origin: item.baseMilestone,
+      status: 'contactado',
+    })),
+    ...queue.done.map((item): QueueEntry => ({
+      item,
+      origin: item.baseMilestone,
+      status: 'atendido',
+    })),
   ];
+}
+
+export interface FollowupStatusPatch {
+  readonly itemKey: string;
+  readonly status: FollowupStatus;
+  readonly contactedAt?: string | null | undefined;
+  readonly resolvedAt?: string | null | undefined;
+  readonly snoozeUntil?: string | null | undefined;
+}
+
+/** Updates one queue item's follow-up status while preserving its original reason and milestone. */
+export function applyFollowupStatus(
+  entries: readonly QueueEntry[],
+  patch: FollowupStatusPatch,
+): QueueEntry[] {
+  return entries.map((entry) => {
+    if (entry.item.itemKey !== patch.itemKey) return entry;
+    const milestone =
+      patch.status === 'contactado'
+        ? 'contacted'
+        : patch.status === 'atendido'
+          ? 'done'
+          : entry.origin;
+    const tone =
+      patch.status === 'contactado'
+        ? 'blue'
+        : patch.status === 'atendido'
+          ? 'green'
+          : entry.origin === 'urgent'
+            ? 'red'
+            : 'amber';
+    return {
+      ...entry,
+      status: patch.status,
+      item: {
+        ...entry.item,
+        milestone,
+        followupStatus: patch.status,
+        tone,
+        contactedAt: patch.contactedAt !== undefined ? patch.contactedAt : entry.item.contactedAt,
+        resolvedAt: patch.resolvedAt !== undefined ? patch.resolvedAt : entry.item.resolvedAt,
+        snoozeUntil: patch.snoozeUntil !== undefined ? patch.snoozeUntil : entry.item.snoozeUntil,
+      },
+    };
+  });
 }
 
 /** Filters entries by active sub-filter pill (`all` includes every category, including `cancelacion`). */
@@ -64,28 +128,31 @@ export function matchesSubFilter(category: AttentionCategory, filter: AttentionS
   return category === filter;
 }
 
-/** Splits entries into the three collapsible milestone groups after applying the active sub-filter. */
+/** Splits entries into the four collapsible milestone groups after applying the active sub-filter. */
 export function groupQueueEntries(
   entries: readonly QueueEntry[],
   filter: AttentionSubFilter,
 ): {
   readonly urgent: readonly QueueEntry[];
   readonly next: readonly QueueEntry[];
+  readonly contacted: readonly QueueEntry[];
   readonly done: readonly QueueEntry[];
 } {
   const urgent: QueueEntry[] = [];
   const next: QueueEntry[] = [];
+  const contacted: QueueEntry[] = [];
   const done: QueueEntry[] = [];
   for (const entry of entries) {
     if (!matchesSubFilter(entry.item.category, filter)) continue;
-    if (entry.done) done.push(entry);
+    if (entry.status === 'contactado') contacted.push(entry);
+    else if (entry.status === 'atendido') done.push(entry);
     else if (entry.origin === 'urgent') urgent.push(entry);
     else next.push(entry);
   }
-  return { urgent, next, done };
+  return { urgent, next, contacted, done };
 }
 
-/** Computes Hito 1 progress bar stats from the current queue entries. */
+/** Computes Hito 1 progress bar stats strictly over urgent-origin items. */
 export function computeUrgentProgress(entries: readonly QueueEntry[]): UrgentProgress {
   let total = 0;
   let completed = 0;
@@ -93,8 +160,8 @@ export function computeUrgentProgress(entries: readonly QueueEntry[]): UrgentPro
   for (const entry of entries) {
     if (entry.origin !== 'urgent') continue;
     total += 1;
-    if (entry.done) completed += 1;
-    else urgentPending += 1;
+    if (entry.status === 'pendiente') urgentPending += 1;
+    else completed += 1;
   }
   const percent = total === 0 ? 100 : Math.round((completed / total) * 100);
   return {
@@ -104,6 +171,86 @@ export function computeUrgentProgress(entries: readonly QueueEntry[]): UrgentPro
     urgentPending,
     isComplete: total > 0 && urgentPending === 0,
   };
+}
+
+/** Human-readable original reason label shown in Contactados and policy follow-up rows. */
+export function originalReasonLabel(item: AttentionTaskItem): string {
+  switch (item.category) {
+    case 'rechazo':
+      return 'Rechazo';
+    case 'cancelacion':
+      return 'Cancelada';
+    case 'renovacion':
+      return item.shortTag.startsWith('Renueva') ? item.shortTag : `Renovación · ${item.shortTag}`;
+    case 'cobranza':
+      return item.shortTag === 'Cobranza' ? 'Cobranza' : `Cobranza · ${item.shortTag}`;
+    case 'bot':
+      return item.shortTag;
+  }
+}
+
+const CATEGORY_INFO: Record<AttentionTaskItem['category'], string> = {
+  rechazo: 'La aseguradora reportó un cobro domiciliado rechazado.',
+  cancelacion: 'La aseguradora reportó una cancelación o una póliza no renovable.',
+  renovacion: 'La etiqueta indica cuándo vence o cuánto lleva vencida la póliza.',
+  cobranza: 'El agente debe dar seguimiento a este recibo. La etiqueta indica su plazo.',
+  bot: 'La conversación de WhatsApp requiere atención del agente.',
+};
+
+/** Hover explanation shared by Por atender and the client drawer's Pólizas tab. */
+export function followupStatusInfo(entry: QueueEntry): string {
+  const reason = originalReasonLabel(entry.item);
+  if (entry.status === 'contactado') {
+    return `Cliente contactado (${reason}). Sigue pendiente hasta marcarlo como atendido en la ficha o confirmarse resuelto en un reporte.`;
+  }
+  if (entry.status === 'atendido') {
+    return `Marcaste este caso (${reason}) como atendido. Puede volver si requiere seguimiento.`;
+  }
+  if (entry.item.category !== 'bot') return CATEGORY_INFO[entry.item.category];
+  switch (entry.item.shortTag) {
+    case 'Te busca':
+      return 'El cliente necesita hablar con un agente.';
+    case 'Por cotizar':
+      return 'El bot terminó la captura. El agente puede preparar la cotización.';
+    case 'Bot en pausa':
+      return 'El bot está en pausa. Revisa si el cliente necesita respuesta.';
+    default:
+      return CATEGORY_INFO.bot;
+  }
+}
+
+/** Concise receipt/case subtitle used when a policy or client has multiple pending items. */
+export function pendingItemDetail(item: AttentionTaskItem): string | null {
+  const parts: string[] = [];
+  if (
+    item.externalFolio !== undefined &&
+    item.externalFolio !== null &&
+    item.externalFolio !== ''
+  ) {
+    const folio = item.externalFolio;
+    parts.push(`Recibo ${folio.length > 6 ? `…${folio.slice(-6)}` : folio}`);
+  }
+  if (item.amountSummary !== null && item.amountSummary !== '') {
+    parts.push(item.amountSummary);
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+/** Returns keys of receipt items whose client/policy has more than one pending receipt in the queue. */
+export function duplicateReceiptKeys(entries: readonly QueueEntry[]): ReadonlySet<string> {
+  const counts = new Map<string, number>();
+  for (const { item } of entries) {
+    if (item.externalFolio == null) continue;
+    const groupKey = `${item.policyId ?? item.policyNumber ?? item.contactId ?? ''}:${item.category}`;
+    counts.set(groupKey, (counts.get(groupKey) ?? 0) + 1);
+  }
+  const duplicates = new Set<string>();
+  for (const { item } of entries) {
+    if (item.externalFolio == null) continue;
+    const groupKey = `${item.policyId ?? item.policyNumber ?? item.contactId ?? ''}:${item.category}`;
+    if ((counts.get(groupKey) ?? 0) > 1) duplicates.add(item.itemKey);
+  }
+  return duplicates;
 }
 
 /** Extracts the client's first name for calm Spanish greetings and toast copy. */

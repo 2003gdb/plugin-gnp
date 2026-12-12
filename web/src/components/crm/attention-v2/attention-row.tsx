@@ -1,22 +1,23 @@
 'use client';
 
-import { AttentionInfo } from './attention-info';
-
-// Single 44px Momento 2 row — strictly 4 elements: priority glyph + 40x40 hit-area checkbox,
-// client name button (opens ClientDrawer), short tag pill, and compact right contact controls.
+// Single 44px Momento 2 row — priority glyph + 40x40 hit-area checkbox, client name button
+// (opens ClientDrawer), status/reason pill, and compact right contact controls.
 import type { JSX } from 'react';
-import { buildWhatsAppUrl, type QueueEntry } from './helpers';
-import { InlinePhoneForm } from './inline-phone-form';
+import type { Tab } from '@/lib/crm/list-query';
+import { AttentionInfo } from './attention-info';
+import { RowContactActions, type PhoneSavedPayload } from './attention-row-actions';
+import {
+  followupStatusInfo,
+  originalReasonLabel,
+  pendingItemDetail,
+  type QueueEntry,
+} from './helpers';
 
-export interface PhoneSavedPayload {
-  readonly contactId: string;
-  readonly phone: string;
-  readonly waDigits: string;
-  readonly itemKey: string;
-}
+export type { PhoneSavedPayload } from './attention-row-actions';
 
 export interface AttentionRowProps {
   readonly entry: QueueEntry;
+  readonly showReceiptDetail?: boolean | undefined;
   readonly isCue: boolean;
   readonly isCompleting: boolean;
   readonly isLeaving: boolean;
@@ -24,7 +25,7 @@ export interface AttentionRowProps {
   readonly readOnly: boolean;
   readonly casePath: string;
   readonly onToggle: (entry: QueueEntry) => void;
-  readonly onOpenClient: (contactId: string, preferredTab?: 'datos' | 'whatsapp') => void;
+  readonly onOpenClient: (contactId: string, preferredTab?: Tab) => void;
   readonly onPrefetchClient: (contactId: string) => void;
   readonly onCue: (itemKey: string) => void;
   readonly onStartEditPhone: (itemKey: string) => void;
@@ -33,44 +34,21 @@ export interface AttentionRowProps {
   readonly onNotify: (message: string) => void;
 }
 
-const SOFT_BTN =
-  'border-transparent bg-transparent text-neutral-500 group-hover/row:border-neutral-200 group-hover/row:bg-white group-hover/row:text-neutral-700';
-const SOLID_BTN = 'border-neutral-200 bg-white text-neutral-700';
-const BASE_BTN =
-  'press inline-flex h-[27px] items-center gap-1 rounded-[6px] border px-2 text-xs font-medium transition-[border-color,background-color,color,transform] duration-120';
-const WA_HOVER = 'hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800';
-const CALL_HOVER = 'hover:border-neutral-300 hover:bg-neutral-50 hover:text-neutral-900';
-
-function PhoneIcon(): JSX.Element {
-  return (
-    <svg
-      width={12}
-      height={12}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
-    </svg>
-  );
-}
-
 function ToggleCheckbox(props: {
   readonly clientName: string;
+  readonly state: 'pendiente' | 'contactado' | 'atendido';
   readonly checked: boolean;
   readonly isCue: boolean;
   readonly canToggle: boolean;
   readonly onClick: () => void;
 }): JSX.Element {
   const ringClass = props.checked
-    ? 'border-emerald-500 bg-emerald-500'
+    ? props.state === 'atendido'
+      ? 'border-emerald-500 bg-emerald-500'
+      : 'border-sky-500 bg-sky-500'
     : props.isCue
-      ? 'border-emerald-500 bg-white shadow-[0_0_0_4px_rgba(16,185,129,0.22)]'
-      : 'border-neutral-300 bg-white hover:border-neutral-500';
+      ? 'border-sky-500 bg-white ring-4 ring-sky-500/20'
+      : 'border-neutral-300 bg-white hover:border-sky-500';
   return (
     <button
       type="button"
@@ -99,12 +77,22 @@ function ToggleCheckbox(props: {
 }
 
 function PriorityGlyph({ entry }: { readonly entry: QueueEntry }): JSX.Element {
-  const toneClass = entry.done
-    ? 'bg-emerald-50 text-emerald-600'
-    : entry.origin === 'urgent'
-      ? 'bg-red-50 text-red-600'
-      : 'bg-amber-50 text-amber-600';
-  const symbol = entry.done ? '✓' : entry.origin === 'urgent' ? '!' : '•';
+  const toneClass =
+    entry.status === 'atendido'
+      ? 'bg-emerald-50 text-emerald-600'
+      : entry.status === 'contactado'
+        ? 'bg-sky-50 text-sky-600'
+        : entry.origin === 'urgent'
+          ? 'bg-red-50 text-red-600'
+          : 'bg-amber-50 text-amber-600';
+  const symbol =
+    entry.status === 'atendido'
+      ? '✓'
+      : entry.status === 'contactado'
+        ? '•'
+        : entry.origin === 'urgent'
+          ? '!'
+          : '•';
   return (
     <span
       aria-hidden
@@ -117,9 +105,10 @@ function PriorityGlyph({ entry }: { readonly entry: QueueEntry }): JSX.Element {
 
 function ClientNameCell(props: {
   readonly entry: QueueEntry;
+  readonly detailLabel: string | null;
   readonly struck: boolean;
   readonly casePath: string;
-  readonly onOpenClient: (contactId: string, preferredTab?: 'datos' | 'whatsapp') => void;
+  readonly onOpenClient: (contactId: string, preferredTab?: Tab) => void;
   readonly onPrefetchClient: (contactId: string) => void;
 }): JSX.Element {
   const { item } = props.entry;
@@ -128,20 +117,30 @@ function ClientNameCell(props: {
       ? 'text-neutral-400 line-through'
       : 'text-neutral-900 hover:text-black hover:underline hover:decoration-neutral-300 hover:underline-offset-[3px]'
   }`;
+  const label = (
+    <>
+      {item.clientName}
+      {props.detailLabel === null ? null : (
+        <span className="ml-1.5 text-xs font-normal text-neutral-400 tabular-nums">
+          · {props.detailLabel}
+        </span>
+      )}
+    </>
+  );
   if (item.contactId !== null) {
     const contactId = item.contactId;
     return (
       <button
         type="button"
         onClick={() => {
-          props.onOpenClient(contactId, 'datos');
+          props.onOpenClient(contactId, 'cotizacion');
         }}
         onPointerEnter={() => {
           props.onPrefetchClient(contactId);
         }}
         className={`${baseClass} cursor-pointer border-0 bg-transparent`}
       >
-        {item.clientName}
+        {label}
       </button>
     );
   }
@@ -151,183 +150,47 @@ function ClientNameCell(props: {
         href={`${props.casePath}/${encodeURIComponent(item.conversationId)}`}
         className={baseClass}
       >
-        {item.clientName}
+        {label}
       </a>
     );
   }
-  return <span className={baseClass}>{item.clientName}</span>;
+  return <span className={baseClass}>{label}</span>;
 }
 
-function CallLink(props: {
-  readonly phone: string;
-  readonly clientName: string;
-  readonly onCue: () => void;
-}): JSX.Element {
-  return (
-    <a
-      href={`tel:${props.phone}`}
-      title="Llamar"
-      aria-label={`Llamar a ${props.clientName}`}
-      onClick={props.onCue}
-      className={`${BASE_BTN} ${SOFT_BTN} ${CALL_HOVER}`}
-    >
-      <PhoneIcon />
-    </a>
-  );
-}
-
-function BotContactActions(props: {
-  readonly entry: QueueEntry;
-  readonly casePath: string;
-  readonly onOpenClient: (contactId: string, preferredTab?: 'datos' | 'whatsapp') => void;
-  readonly onCue: () => void;
-}): JSX.Element {
-  const { item } = props.entry;
-  const contactId = item.contactId;
-  return (
-    <div className="inline-flex shrink-0 items-center gap-1">
-      {contactId !== null ? (
-        <button
-          type="button"
-          onClick={() => {
-            props.onCue();
-            props.onOpenClient(contactId, 'whatsapp');
-          }}
-          className={`${BASE_BTN} ${SOLID_BTN} ${WA_HOVER}`}
-        >
-          WhatsApp
-        </button>
-      ) : item.conversationId !== undefined ? (
-        <a
-          href={`${props.casePath}/${encodeURIComponent(item.conversationId)}`}
-          onClick={props.onCue}
-          className={`${BASE_BTN} ${SOLID_BTN} ${WA_HOVER}`}
-        >
-          WhatsApp
-        </a>
-      ) : null}
-      {item.phone !== null ? (
-        <CallLink phone={item.phone} clientName={item.clientName} onCue={props.onCue} />
-      ) : null}
-    </div>
-  );
-}
-
-function DirectContactActions(props: {
-  readonly entry: QueueEntry;
-  readonly readOnly: boolean;
-  readonly onCue: () => void;
-  readonly onStartEditPhone: () => void;
-}): JSX.Element {
-  const { item } = props.entry;
-  const toneBtn = props.entry.origin === 'next' ? SOFT_BTN : SOLID_BTN;
-  if (item.phone !== null) {
-    const waUrl = buildWhatsAppUrl(item);
+function StatusTag({ entry }: { readonly entry: QueueEntry }): JSX.Element {
+  if (entry.status === 'contactado') {
+    const reason = originalReasonLabel(entry.item);
     return (
-      <div className="inline-flex shrink-0 items-center gap-1">
-        {waUrl !== null ? (
-          <a
-            href={waUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={props.onCue}
-            className={`${BASE_BTN} ${toneBtn} ${WA_HOVER}`}
-          >
-            WhatsApp
-          </a>
-        ) : null}
-        <CallLink phone={item.phone} clientName={item.clientName} onCue={props.onCue} />
-      </div>
+      <AttentionInfo label={`Contactado · ${reason}`} text={followupStatusInfo(entry)}>
+        <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-sky-50 py-0.5 pr-2 pl-1.5 text-[11.5px] font-medium text-sky-800 ring-1 ring-inset ring-sky-200/80 tabular-nums">
+          <span aria-hidden className="h-[5.5px] w-[5.5px] rounded-full bg-sky-500" />
+          {reason}
+        </span>
+      </AttentionInfo>
     );
   }
+  const isDone = entry.status === 'atendido';
+  const dotClass = isDone
+    ? 'bg-emerald-500'
+    : entry.item.tone === 'red'
+      ? 'bg-red-500'
+      : 'bg-amber-500';
+  const text = isDone ? 'Atendido' : entry.item.shortTag;
   return (
-    <div className="inline-flex shrink-0 items-center gap-1">
-      <button
-        type="button"
-        disabled={props.readOnly || item.contactId === null}
-        onClick={props.onStartEditPhone}
-        className={`${BASE_BTN} ${toneBtn} ${WA_HOVER} disabled:cursor-not-allowed disabled:opacity-40`}
-      >
-        + Tel
-      </button>
-    </div>
+    <AttentionInfo label={text} text={followupStatusInfo(entry)}>
+      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-neutral-100 py-0.5 pr-2 pl-1.5 text-[11.5px] font-medium text-neutral-600 tabular-nums">
+        <span aria-hidden className={`h-[5.5px] w-[5.5px] rounded-full ${dotClass}`} />
+        {text}
+      </span>
+    </AttentionInfo>
   );
-}
-
-function ContactActions(props: AttentionRowProps): JSX.Element | null {
-  const { entry } = props;
-  const { item } = entry;
-  if (entry.done) return null;
-  const pulseCue = (): void => {
-    props.onCue(item.itemKey);
-  };
-  if (props.isEditingPhone && item.contactId !== null) {
-    const contactId = item.contactId;
-    return (
-      <InlinePhoneForm
-        contactId={contactId}
-        onSaved={(phone, waDigits) => {
-          props.onPhoneSaved({ contactId, phone, waDigits, itemKey: item.itemKey });
-        }}
-        onCancel={props.onCancelEditPhone}
-        onError={props.onNotify}
-      />
-    );
-  }
-  if (item.category === 'bot') {
-    return (
-      <BotContactActions
-        entry={entry}
-        casePath={props.casePath}
-        onOpenClient={props.onOpenClient}
-        onCue={pulseCue}
-      />
-    );
-  }
-  return (
-    <DirectContactActions
-      entry={entry}
-      readOnly={props.readOnly}
-      onCue={pulseCue}
-      onStartEditPhone={() => {
-        props.onStartEditPhone(item.itemKey);
-      }}
-    />
-  );
-}
-
-const STATUS_INFO: Record<QueueEntry['item']['category'], string> = {
-  rechazo: 'La aseguradora reportó un cobro domiciliado rechazado.',
-  cancelacion: 'La aseguradora reportó una cancelación o una póliza no renovable.',
-  renovacion: 'La etiqueta indica cuándo vence o cuánto lleva vencida la póliza.',
-  cobranza: 'El agente debe dar seguimiento a este recibo. La etiqueta indica su plazo.',
-  bot: 'La conversación de WhatsApp requiere atención del agente.',
-};
-
-function statusInfo(entry: QueueEntry): string {
-  if (entry.done) return 'Marcaste este caso como atendido. Puede volver si requiere seguimiento.';
-  if (entry.item.category !== 'bot') return STATUS_INFO[entry.item.category];
-  switch (entry.item.shortTag) {
-    case 'Te busca':
-      return 'El cliente necesita hablar con un agente.';
-    case 'Por cotizar':
-      return 'El bot terminó la captura. El agente puede preparar la cotización.';
-    case 'Bot en pausa':
-      return 'El bot está en pausa. Revisa si el cliente necesita respuesta.';
-    default:
-      return STATUS_INFO.bot;
-  }
-}
-
-function tagDotClass(entry: QueueEntry): string {
-  if (entry.done) return 'bg-emerald-500';
-  return entry.item.tone === 'red' ? 'bg-red-500' : 'bg-amber-500';
 }
 
 export function AttentionRow(props: AttentionRowProps): JSX.Element {
   const { entry, isCue, isCompleting, isLeaving, readOnly } = props;
-  const checked = entry.done || isCompleting;
+  const checked = entry.status !== 'pendiente' || isCompleting;
   const canToggle = !readOnly && entry.item.contactId !== null && !isCompleting;
+  const detailLabel = props.showReceiptDetail === true ? pendingItemDetail(entry.item) : null;
 
   return (
     <li
@@ -338,6 +201,7 @@ export function AttentionRow(props: AttentionRowProps): JSX.Element {
       <PriorityGlyph entry={entry} />
       <ToggleCheckbox
         clientName={entry.item.clientName}
+        state={entry.status}
         checked={checked}
         isCue={isCue}
         canToggle={canToggle}
@@ -347,18 +211,14 @@ export function AttentionRow(props: AttentionRowProps): JSX.Element {
       />
       <ClientNameCell
         entry={entry}
-        struck={checked}
+        detailLabel={detailLabel}
+        struck={entry.status === 'atendido'}
         casePath={props.casePath}
         onOpenClient={props.onOpenClient}
         onPrefetchClient={props.onPrefetchClient}
       />
-      <AttentionInfo label={entry.done ? 'Atendido' : entry.item.shortTag} text={statusInfo(entry)}>
-        <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-neutral-100 py-0.5 pr-2 pl-1.5 text-[11.5px] font-medium text-neutral-600 tabular-nums">
-          <span aria-hidden className={`h-[5.5px] w-[5.5px] rounded-full ${tagDotClass(entry)}`} />
-          {entry.done ? 'Atendido' : entry.item.shortTag}
-        </span>
-      </AttentionInfo>
-      <ContactActions {...props} />
+      <StatusTag entry={entry} />
+      <RowContactActions {...props} />
     </li>
   );
 }

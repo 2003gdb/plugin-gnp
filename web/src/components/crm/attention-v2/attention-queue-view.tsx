@@ -1,15 +1,16 @@
 'use client';
 
 // Momento 2: Ultra-minimalist Linear-style Attention Queue.
-import { useEffect, useState, type JSX } from 'react';
+import { useEffect, useState, type Dispatch, type JSX, type SetStateAction } from 'react';
 import { z } from 'zod';
-import { isFiltered, listHref, type ListQuery } from '@/lib/crm/list-query';
+import { isFiltered, listHref, type ListQuery, type Tab } from '@/lib/crm/list-query';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
 import { AttentionGroup, UrgentWinCard } from './attention-group';
 import { AttentionRow, type PhoneSavedPayload } from './attention-row';
 import { ConfettiCanvas } from './confetti-canvas';
 import {
   computeUrgentProgress,
+  duplicateReceiptKeys,
   groupQueueEntries,
   toQueueEntries,
   type AttentionSubFilter,
@@ -21,11 +22,13 @@ import { useQueueToggle } from './use-queue-toggle';
 
 interface Props {
   readonly queue: AttentionQueue;
+  readonly entries?: readonly QueueEntry[] | undefined;
+  readonly setEntries?: Dispatch<SetStateAction<QueueEntry[]>> | undefined;
   readonly query: ListQuery;
   readonly api: string;
   readonly readOnly: boolean;
   readonly casePath: string;
-  readonly onOpenClient: (contactId: string, preferredTab?: 'datos' | 'whatsapp') => void;
+  readonly onOpenClient: (contactId: string, preferredTab?: Tab) => void;
   readonly onPrefetchClient: (contactId: string) => void;
   readonly onOpenUpload?: (() => void) | undefined;
   readonly onUrgentCountChange?: ((count: number) => void) | undefined;
@@ -87,6 +90,7 @@ function EmptyQueueState(props: {
 
 interface RowListProps {
   readonly list: readonly QueueEntry[];
+  readonly duplicateKeys: ReadonlySet<string>;
   readonly cueKey: string | null;
   readonly completing: ReadonlySet<string>;
   readonly leaving: ReadonlySet<string>;
@@ -94,7 +98,7 @@ interface RowListProps {
   readonly readOnly: boolean;
   readonly casePath: string;
   readonly onToggle: (entry: QueueEntry) => void;
-  readonly onOpenClient: (contactId: string, preferredTab?: 'datos' | 'whatsapp') => void;
+  readonly onOpenClient: (contactId: string, preferredTab?: Tab) => void;
   readonly onPrefetchClient: (contactId: string) => void;
   readonly onCue: (itemKey: string) => void;
   readonly onStartEditPhone: (itemKey: string) => void;
@@ -110,6 +114,7 @@ function AttentionRowList(props: RowListProps): JSX.Element {
         <AttentionRow
           key={entry.item.itemKey}
           entry={entry}
+          showReceiptDetail={props.duplicateKeys.has(entry.item.itemKey)}
           isCue={props.cueKey === entry.item.itemKey}
           isCompleting={props.completing.has(entry.item.itemKey)}
           isLeaving={props.leaving.has(entry.item.itemKey)}
@@ -134,12 +139,21 @@ function MilestoneSections(props: {
   readonly entries: readonly QueueEntry[];
   readonly filter: AttentionSubFilter;
   readonly progress: UrgentProgress;
-  readonly rowProps: Omit<RowListProps, 'list'>;
+  readonly rowProps: Omit<RowListProps, 'list' | 'duplicateKeys'>;
 }): JSX.Element {
-  const [openGroups, setOpenGroups] = useState({ urgent: true, next: true, done: false });
+  const [openGroups, setOpenGroups] = useState({
+    urgent: true,
+    next: true,
+    contacted: true,
+    done: false,
+  });
   const grouped = groupQueueEntries(props.entries, props.filter);
+  const duplicateKeys = duplicateReceiptKeys(props.entries);
   const showWin =
     grouped.urgent.length === 0 && (props.progress.isComplete || props.progress.total === 0);
+  const toggle = (key: keyof typeof openGroups) => (): void => {
+    setOpenGroups((g) => ({ ...g, [key]: !g[key] }));
+  };
   return (
     <>
       <AttentionGroup
@@ -148,14 +162,16 @@ function MilestoneSections(props: {
         count={grouped.urgent.length}
         open={openGroups.urgent}
         isFirst
-        onToggle={() => {
-          setOpenGroups((g) => ({ ...g, urgent: !g.urgent }));
-        }}
+        onToggle={toggle('urgent')}
       >
         {showWin ? (
           <UrgentWinCard nextCount={grouped.next.length} />
         ) : (
-          <AttentionRowList {...props.rowProps} list={grouped.urgent} />
+          <AttentionRowList
+            {...props.rowProps}
+            duplicateKeys={duplicateKeys}
+            list={grouped.urgent}
+          />
         )}
       </AttentionGroup>
       <AttentionGroup
@@ -163,22 +179,32 @@ function MilestoneSections(props: {
         description="Pagos o renovaciones próximos que puedes preparar con anticipación."
         count={grouped.next.length}
         open={openGroups.next}
-        onToggle={() => {
-          setOpenGroups((g) => ({ ...g, next: !g.next }));
-        }}
+        onToggle={toggle('next')}
       >
-        <AttentionRowList {...props.rowProps} list={grouped.next} />
+        <AttentionRowList {...props.rowProps} duplicateKeys={duplicateKeys} list={grouped.next} />
+      </AttentionGroup>
+      <AttentionGroup
+        title="Contactados"
+        description="Clientes que ya contactaste mientras el pendiente sigue abierto. Márcalos como atendidos desde la ficha o espera la confirmación del reporte."
+        count={grouped.contacted.length}
+        open={openGroups.contacted}
+        accent="blue"
+        onToggle={toggle('contacted')}
+      >
+        <AttentionRowList
+          {...props.rowProps}
+          duplicateKeys={duplicateKeys}
+          list={grouped.contacted}
+        />
       </AttentionGroup>
       <AttentionGroup
         title="Atendidos"
-        description="Casos que marcaste como atendidos. Pueden volver si requieren seguimiento."
+        description="Casos que marcaste como atendidos desde la ficha. Pueden volver si requieren seguimiento."
         count={grouped.done.length}
         open={openGroups.done}
-        onToggle={() => {
-          setOpenGroups((g) => ({ ...g, done: !g.done }));
-        }}
+        onToggle={toggle('done')}
       >
-        <AttentionRowList {...props.rowProps} list={grouped.done} />
+        <AttentionRowList {...props.rowProps} duplicateKeys={duplicateKeys} list={grouped.done} />
       </AttentionGroup>
     </>
   );
@@ -194,7 +220,9 @@ function patchContactPhone(entries: QueueEntry[], payload: PhoneSavedPayload): Q
 }
 
 function useAttentionQueueController(props: Props) {
-  const [entries, setEntries] = useState<QueueEntry[]>(() => toQueueEntries(props.queue));
+  const [localEntries, setLocalEntries] = useState<QueueEntry[]>(() => toQueueEntries(props.queue));
+  const entries = props.entries ?? localEntries;
+  const setEntries = props.setEntries ?? setLocalEntries;
   const [cueKey, setCueKey] = useState<string | null>(null);
   const [editPhoneKey, setEditPhoneKey] = useState<string | null>(null);
   const [burstId, setBurstId] = useState(0);

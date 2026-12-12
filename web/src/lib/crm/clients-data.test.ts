@@ -63,13 +63,15 @@ it('gets one filtered page with its policy summaries, then its dependents', asyn
     phone: '+525599001122',
     client_type: 'cliente',
     insurers: ['GNP'],
-    lines: ['autos'],
+    lines: ['hogar'],
     birth_date: '1990-01-01',
     age: null,
   };
   const policy = {
     id: 'policy',
     insurer: 'GNP',
+    line: 'vida',
+    vehicle_id: null,
     cancelled: false,
     start_on: '2025-01-01',
     end_on: '2100-01-01',
@@ -89,7 +91,22 @@ it('gets one filtered page with its policy summaries, then its dependents', asyn
     const data = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => ({
       ...contact,
       id: String(i),
-      policy_people: i === 0 ? [{ policies: policy }] : [],
+      policy_people:
+        i === 0
+          ? [
+              { policies: policy },
+              {
+                policies: {
+                  ...policy,
+                  id: 'auto-policy',
+                  line: null,
+                  vehicle_id: 'vehicle',
+                  policy_number: '24',
+                  end_on: '2025-12-31',
+                },
+              },
+            ]
+          : [],
     }));
     return Promise.resolve(Response.json(data));
   };
@@ -111,7 +128,8 @@ it('gets one filtered page with its policy summaries, then its dependents', asyn
   expect(params.get('direct_contact')).toBe('eq.true');
   expect(params.get('client_type')).toBe('eq.cliente');
   expect(params.get('insurers')).toBe('cs.{GNP}');
-  expect(params.get('lines')).toBe('cs.{vida}');
+  expect(params.get('matching_line.role')).toBe('eq.contratante');
+  expect(params.get('matching_line.policies.line')).toBe('eq.vida');
   expect(params.get('offset')).toBe(String(PAGE_SIZE));
   expect(params.get('policy_people.role')).toBe('eq.contratante');
   expect(params.get('select')).not.toContain('quotes');
@@ -126,9 +144,10 @@ it('gets one filtered page with its policy summaries, then its dependents', asyn
   expect(page.rows).toHaveLength(PAGE_SIZE);
   expect(page.rows[0]).toMatchObject({
     phone: '+525599001122',
+    lines: ['autos', 'vida'],
     policy: { number: '23', possibleCancellation: true, more: 0 },
   });
-  expect(page.rows[1]).toMatchObject({ policy: null });
+  expect(page.rows[1]).toMatchObject({ policy: null, lines: [] });
 });
 
 function searchFixture(matches: string[]) {

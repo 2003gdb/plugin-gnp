@@ -61,34 +61,17 @@ export function SaveIndicator(): JSX.Element | null {
   const { inFlight, failure, savedTick } = ctx.status;
   if (inFlight > 0) {
     return (
-      <span role="status" className="flex items-center gap-1.5 text-xs text-neutral-500">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-neutral-400" aria-hidden />
+      <span role="status" className="ml-2 inline-block whitespace-nowrap text-xs text-neutral-500">
         Guardando…
       </span>
     );
   }
-  if (failure !== null) {
-    return (
-      <span role="alert" className="flex items-center gap-2 text-xs text-red-700">
-        No se guardó: {failure.message}
-        <button
-          type="button"
-          onClick={() => {
-            void ctx.save(failure.action);
-          }}
-          className="press rounded-md px-1.5 py-0.5 font-medium underline underline-offset-2 hover:bg-red-50"
-        >
-          Reintentar
-        </button>
-      </span>
-    );
-  }
-  if (savedTick === 0) return null;
+  if (failure !== null || savedTick === 0) return null;
   return (
     <span
       key={savedTick}
       role="status"
-      className="saved-fade flex items-center gap-1 text-xs text-neutral-500"
+      className="saved-fade ml-2 inline-flex items-center gap-1 align-baseline whitespace-nowrap text-xs text-emerald-700"
     >
       <svg
         width="12"
@@ -102,6 +85,26 @@ export function SaveIndicator(): JSX.Element | null {
         <path d="m5 12 5 5L20 7" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
       Guardado
+    </span>
+  );
+}
+
+export function SaveError(): JSX.Element | null {
+  const ctx = use(SaveContext);
+  if (ctx === null || ctx.status.inFlight > 0 || ctx.status.failure === null) return null;
+  const { failure } = ctx.status;
+  return (
+    <span role="alert" className="mb-3 flex flex-wrap items-center gap-x-2 text-xs text-red-700">
+      No se guardó: {failure.message}
+      <button
+        type="button"
+        onClick={() => {
+          void ctx.save(failure.action);
+        }}
+        className="press rounded-md px-1.5 py-0.5 font-medium underline underline-offset-2 hover:bg-red-50"
+      >
+        Reintentar
+      </button>
     </span>
   );
 }

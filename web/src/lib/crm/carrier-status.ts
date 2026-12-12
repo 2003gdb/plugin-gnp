@@ -63,8 +63,12 @@ export interface ReceiptObservationSummary {
   readonly report_kind: 'pending_receipts' | 'paid_receipts' | 'cancelled_receipts';
   readonly channel: 'bank_debit' | 'agent_collection' | 'unknown';
   readonly carrier_status: string | null;
+  readonly amount_centavos?: number | null | undefined;
+  readonly currency?: string | undefined;
   readonly period_start: string | null;
   readonly period_end: string | null;
+  readonly paid_on?: string | null | undefined;
+  readonly cancelled_on?: string | null | undefined;
   readonly is_additional_contribution: boolean;
   readonly observed_at: string;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-// The clients table (owner, 2026-12-10): name and phone, age, dependents, income, insurers and ramos. Policies, their
+// The clients table (owner, 2026-12-10): name, age, dependents, income, insurers and ramos (no phone under the name). Policies, their
 // state and number live in the Pólizas tab; everything else is in the panel that opens on click. A row is
 // a real link (cmd+click opens a tab) but a plain click opens the panel at once, and hovering prefetches.
 import type { JSX, MouseEvent } from 'react';
@@ -9,6 +9,7 @@ import { INCOME_RANGES } from '@/lib/crm/profile-questions';
 import { LINES } from '@/types';
 import { Avatar } from './avatar';
 import { contactPhone, formatPhone } from './format';
+import { InsurerTag } from './insurer-badge';
 
 const COLUMNS = ['Nombre', 'Edad', 'Dependientes', 'Ingreso', 'Aseguradoras', 'Ramos'];
 
@@ -72,7 +73,6 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
             >
               {c.name !== '' ? c.name : phone}
             </a>
-            {c.name !== '' ? <p className="truncate text-xs text-neutral-500">{phone}</p> : null}
           </div>
         </div>
       </td>
@@ -86,7 +86,15 @@ function Row({ client: c, href, open, onOpen, onPrefetch }: RowProps): JSX.Eleme
         {incomeLabel(c.income_range) ?? NONE}
       </td>
       <td className="px-4 py-2.5">
-        <Tags items={c.insurers} />
+        {c.insurers.length === 0 ? (
+          NONE
+        ) : (
+          <div className="flex flex-wrap gap-1">
+            {c.insurers.map((name) => (
+              <InsurerTag key={name} name={name} />
+            ))}
+          </div>
+        )}
       </td>
       <td className="py-2.5 pr-5 pl-4">
         <Tags items={(c.lines ?? []).map(lineLabel)} />

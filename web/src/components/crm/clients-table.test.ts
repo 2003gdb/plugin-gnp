@@ -100,6 +100,7 @@ describe('toRow', () => {
           state: null,
           street: null,
           income_range: null,
+          marital_status: null,
           conditions: null,
           conditions_status: null,
           medical_service: null,
@@ -119,12 +120,13 @@ describe('toRow', () => {
 });
 
 describe('ClientsTable phone & Cobranza-only policy rendering', () => {
-  it('displays formatted contact phone when wa_id is null and Sin teléfono only when both are missing', () => {
+  it('hides the phone subtitle under a client name and falls back to phone only when unnamed', () => {
     const html = renderToStaticMarkup(
       createElement(ClientsTable, {
         clients: [
           makeRow({ id: 'c1', name: 'Con Teléfono', wa_id: null, phone: '+525599001122' }),
           makeRow({ id: 'c2', name: 'Sin Ninguno', wa_id: null, phone: null }),
+          makeRow({ id: 'c3', name: '', wa_id: null, phone: '+525511223344' }),
         ],
         hrefFor: (id) => `/clientes?cliente=${id}`,
         openId: null,
@@ -132,8 +134,9 @@ describe('ClientsTable phone & Cobranza-only policy rendering', () => {
         onPrefetch: vi.fn(),
       }),
     );
-    expect(html).toContain('+52 55 9900 1122');
-    expect(html).toContain('Sin teléfono');
+    expect(html).not.toContain('+52 55 9900 1122');
+    expect(html).not.toContain('Sin teléfono');
+    expect(html).toContain('+52 55 1122 3344');
   });
 
   it('shows age, insurers and ramos, without estado, quote or policy columns', () => {

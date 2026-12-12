@@ -5,13 +5,22 @@ import { useId, type JSX, type ReactNode } from 'react';
 export function AttentionInfo({
   label,
   text,
+  align,
   children,
 }: {
   label: string;
   text: string;
+  align?: 'center' | 'left' | 'right' | undefined;
   children?: ReactNode;
 }): JSX.Element {
   const id = useId();
+  const resolvedAlign = align ?? (children === undefined ? 'right' : 'center');
+  const alignClass =
+    resolvedAlign === 'left'
+      ? 'left-0'
+      : resolvedAlign === 'right'
+        ? 'right-0'
+        : 'left-1/2 -translate-x-1/2';
   return (
     <span className="group/info relative inline-flex shrink-0">
       <button
@@ -47,11 +56,9 @@ export function AttentionInfo({
       <span
         id={id}
         role="tooltip"
-        className={`invisible absolute bottom-full z-30 w-40 pb-1.5 group-hover/info:visible group-focus-within/info:visible sm:w-48 ${
-          children === undefined ? 'right-0' : 'left-1/2 -translate-x-1/2'
-        }`}
+        className={`invisible absolute bottom-full z-30 w-44 pb-1.5 group-hover/info:visible group-focus-within/info:visible sm:w-56 ${alignClass}`}
       >
-        <span className="block rounded-md bg-neutral-900 px-2.5 py-2 text-xs leading-snug text-white shadow-md">
+        <span className="block rounded-md bg-neutral-900 px-2.5 py-2 text-left text-xs leading-snug font-normal text-white shadow-md">
           {text}
         </span>
       </span>

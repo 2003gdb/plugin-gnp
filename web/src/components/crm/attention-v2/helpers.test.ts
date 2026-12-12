@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { AttentionQueue, AttentionTaskItem } from '@/lib/crm/attention-queue';
 import {
+  applyFollowupStatus,
   buildWhatsAppMessage,
   buildWhatsAppUrl,
   computeUrgentProgress,
+  duplicateReceiptKeys,
   firstNameOf,
   groupQueueEntries,
   markCelebrationFired,
+  originalReasonLabel,
+  pendingItemDetail,
   shouldTriggerCelebration,
   subFilterTabs,
   summaryRowFromTask,
@@ -18,9 +22,13 @@ function makeTask(overrides: Partial<AttentionTaskItem> = {}): AttentionTaskItem
   return {
     itemKey: 'rechazo:POL-1:FOL-1',
     milestone: 'urgent',
+    baseMilestone: 'urgent',
+    followupStatus: 'pendiente',
     category: 'rechazo',
     contactId: '0193b2c4-0000-7000-8000-000000000001',
     policyId: '0193b2c4-0000-7000-8000-000000000002',
+    policyNumber: 'POL-1',
+    externalFolio: 'FOL-1',
     clientName: 'Sofía Mendoza Ruiz',
     phone: '+525512345678',
     waDigits: '525512345678',
@@ -30,6 +38,7 @@ function makeTask(overrides: Partial<AttentionTaskItem> = {}): AttentionTaskItem
     amountSummary: '$2,180.00',
     suggestedSnoozeDays: 2,
     contactedAt: null,
+    resolvedAt: null,
     snoozeUntil: null,
     daysUntil: -2,
     ...overrides,
@@ -63,7 +72,7 @@ describe('Momento 2 sub-filter tabs and grouping', () => {
     ]);
   });
 
-  it('groups entries into urgent, next, and done and respects sub-filters', () => {
+  it('groups entries into urgent, next, contacted, and done and respects sub-filters', () => {
     const queue: AttentionQueue = {
       urgent: [
         makeTask({ itemKey: 'r1', category: 'rechazo' }),
@@ -73,18 +82,34 @@ describe('Momento 2 sub-filter tabs and grouping', () => {
         makeTask({
           itemKey: 'n1',
           milestone: 'next',
+          baseMilestone: 'next',
           category: 'renovacion',
           tone: 'amber',
           shortTag: 'Renueva en 16d',
+        }),
+      ],
+      contacted: [
+        makeTask({
+          itemKey: 'ct1',
+          milestone: 'contacted',
+          baseMilestone: 'urgent',
+          followupStatus: 'contactado',
+          category: 'rechazo',
+          tone: 'blue',
+          shortTag: 'Rechazo',
+          contactedAt: '2026-12-08T10:00:00Z',
         }),
       ],
       done: [
         makeTask({
           itemKey: 'd1',
           milestone: 'done',
+          baseMilestone: 'next',
+          followupStatus: 'atendido',
           category: 'cobranza',
           tone: 'green',
           contactedAt: '2026-12-08T10:00:00Z',
+          resolvedAt: '2026-12-08T11:00:00Z',
         }),
       ],
       freshness: {
@@ -94,7 +119,7 @@ describe('Momento 2 sub-filter tabs and grouping', () => {
         isStale: false,
         hasAnyUpload: true,
       },
-      counts: { urgent: 2, next: 1, done: 1 },
+      counts: { urgent: 2, next: 1, contacted: 1, done: 1 },
       hasBotEngine: false,
     };
 
@@ -102,20 +127,84 @@ describe('Momento 2 sub-filter tabs and grouping', () => {
     const allGrouped = groupQueueEntries(entries, 'all');
     expect(allGrouped.urgent).toHaveLength(2);
     expect(allGrouped.next).toHaveLength(1);
+    expect(allGrouped.contacted).toHaveLength(1);
     expect(allGrouped.done).toHaveLength(1);
 
     const rechazoOnly = groupQueueEntries(entries, 'rechazo');
     expect(rechazoOnly.urgent.map((e) => e.item.itemKey)).toEqual(['r1']);
+    expect(rechazoOnly.contacted.map((e) => e.item.itemKey)).toEqual(['ct1']);
     expect(rechazoOnly.next).toHaveLength(0);
     expect(rechazoOnly.done).toHaveLength(0);
   });
 
-  it('computes Hito 1 progress strictly over urgent-origin items', () => {
+  it('syncs status transitions across pending, contactado, and atendido while keeping original milestone and reason', () => {
+    const initial = [
+      {
+        item: makeTask({ itemKey: 'r1', shortTag: 'Rechazo' }),
+        origin: 'urgent' as const,
+        status: 'pendiente' as const,
+      },
+      {
+        item: makeTask({ itemKey: 'r2', externalFolio: 'FOL-2', shortTag: 'Rechazo' }),
+        origin: 'urgent' as const,
+        status: 'pendiente' as const,
+      },
+    ];
+
+    const contacted = applyFollowupStatus(initial, {
+      itemKey: 'r1',
+      status: 'contactado',
+      contactedAt: '2026-12-10T10:00:00Z',
+    });
+    expect(groupQueueEntries(contacted, 'all').contacted.map((e) => e.item.itemKey)).toEqual([
+      'r1',
+    ]);
+    expect(groupQueueEntries(contacted, 'all').urgent.map((e) => e.item.itemKey)).toEqual(['r2']);
+    expect(contacted[0]?.item.shortTag).toBe('Rechazo');
+    expect(contacted[0]?.item.tone).toBe('blue');
+
+    const attended = applyFollowupStatus(contacted, {
+      itemKey: 'r1',
+      status: 'atendido',
+      resolvedAt: '2026-12-10T12:00:00Z',
+    });
+    expect(groupQueueEntries(attended, 'all').done.map((e) => e.item.itemKey)).toEqual(['r1']);
+    expect(groupQueueEntries(attended, 'all').contacted).toHaveLength(0);
+
+    const reopened = applyFollowupStatus(attended, {
+      itemKey: 'r1',
+      status: 'pendiente',
+      contactedAt: null,
+      resolvedAt: null,
+    });
+    expect(groupQueueEntries(reopened, 'all').urgent.map((e) => e.item.itemKey)).toEqual([
+      'r1',
+      'r2',
+    ]);
+  });
+
+  it('computes Hito 1 progress strictly over urgent-origin items including contactado and atendido', () => {
     const entries = [
-      { item: makeTask({ itemKey: 'u1' }), origin: 'urgent' as const, done: true },
-      { item: makeTask({ itemKey: 'u2' }), origin: 'urgent' as const, done: false },
-      { item: makeTask({ itemKey: 'u3' }), origin: 'urgent' as const, done: false },
-      { item: makeTask({ itemKey: 'n1', milestone: 'next' }), origin: 'next' as const, done: true },
+      {
+        item: makeTask({ itemKey: 'u1' }),
+        origin: 'urgent' as const,
+        status: 'contactado' as const,
+      },
+      {
+        item: makeTask({ itemKey: 'u2' }),
+        origin: 'urgent' as const,
+        status: 'pendiente' as const,
+      },
+      {
+        item: makeTask({ itemKey: 'u3' }),
+        origin: 'urgent' as const,
+        status: 'pendiente' as const,
+      },
+      {
+        item: makeTask({ itemKey: 'n1', milestone: 'next', baseMilestone: 'next' }),
+        origin: 'next' as const,
+        status: 'atendido' as const,
+      },
     ];
     expect(computeUrgentProgress(entries)).toEqual({
       completed: 1,
@@ -125,14 +214,60 @@ describe('Momento 2 sub-filter tabs and grouping', () => {
       isComplete: false,
     });
 
-    const allDone = entries.map((e) => (e.origin === 'urgent' ? { ...e, done: true } : e));
-    expect(computeUrgentProgress(allDone)).toEqual({
+    const allHandled = entries.map((e) =>
+      e.origin === 'urgent' ? { ...e, status: 'contactado' as const } : e,
+    );
+    expect(computeUrgentProgress(allHandled)).toEqual({
       completed: 3,
       total: 3,
       percent: 100,
       urgentPending: 0,
       isComplete: true,
     });
+  });
+
+  it('formats original reason labels and identifies duplicate receipts on the same policy', () => {
+    expect(originalReasonLabel(makeTask({ category: 'rechazo', shortTag: 'Rechazo' }))).toBe(
+      'Rechazo',
+    );
+    expect(originalReasonLabel(makeTask({ category: 'cancelacion', shortTag: 'Cancelado' }))).toBe(
+      'Cancelada',
+    );
+    expect(
+      originalReasonLabel(makeTask({ category: 'renovacion', shortTag: 'Renueva en 3d' })),
+    ).toBe('Renueva en 3d');
+    expect(originalReasonLabel(makeTask({ category: 'renovacion', shortTag: 'Vencida 2d' }))).toBe(
+      'Renovación · Vencida 2d',
+    );
+    expect(originalReasonLabel(makeTask({ category: 'cobranza', shortTag: 'Vencido 4d' }))).toBe(
+      'Cobranza · Vencido 4d',
+    );
+
+    const r1 = makeTask({
+      itemKey: 'rechazo:POL-1:0000123456',
+      externalFolio: '0000123456',
+      amountSummary: '$2,180.00',
+    });
+    const r2 = makeTask({
+      itemKey: 'rechazo:POL-1:0000123457',
+      externalFolio: '0000123457',
+      amountSummary: '$1,950.00',
+    });
+    const single = makeTask({
+      itemKey: 'rechazo:POL-2:999',
+      policyId: 'p2',
+      policyNumber: 'POL-2',
+      externalFolio: '999',
+    });
+    const dupes = duplicateReceiptKeys([
+      { item: r1, origin: 'urgent', status: 'pendiente' },
+      { item: r2, origin: 'urgent', status: 'contactado' },
+      { item: single, origin: 'urgent', status: 'pendiente' },
+    ]);
+    expect(dupes.has(r1.itemKey)).toBe(true);
+    expect(dupes.has(r2.itemKey)).toBe(true);
+    expect(dupes.has(single.itemKey)).toBe(false);
+    expect(pendingItemDetail(r1)).toBe('Recibo …123456 · $2,180.00');
   });
 });
 

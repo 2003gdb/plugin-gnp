@@ -6,7 +6,6 @@ import {
   type PolicyTermResult,
 } from '@/app/(app)/clientes/policy-term-actions';
 import type { PolicyView } from '@/lib/crm/portfolio-types';
-import { useContactEditing } from '../contact-editing';
 
 function ReviewStatus({
   result,
@@ -28,15 +27,6 @@ function ReviewStatus({
 }
 
 type ReviewedPolicy = Pick<PolicyView, 'id' | 'updated_at'>;
-
-export function PolicyTermReview(props: {
-  policy: ReviewedPolicy;
-  agentId: string | undefined;
-}): JSX.Element | null {
-  const { readOnly, blocked } = useContactEditing();
-  if (readOnly) return null;
-  return <PolicyTermReviewForm {...props} disabled={blocked} />;
-}
 
 interface PolicyTermReviewFormProps {
   readonly policy: ReviewedPolicy;
