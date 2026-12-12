@@ -10,6 +10,7 @@ import type { PortfolioState } from '@/lib/crm/carrier-status';
 import { CLIENT_TYPES, LINES } from '@/types';
 import { FilterLink } from './filter-navigation';
 import { InsurerMark } from './insurer-badge';
+import { LineIcon } from './line-badge';
 
 export const PORTFOLIO_FILTERS: readonly {
   readonly value: PortfolioState;
@@ -139,7 +140,10 @@ function LineFilters({
           active={query.line === value}
           onPick={onPick}
         >
-          {label}
+          <span className="flex items-center gap-2">
+            <LineIcon line={value} size={16} />
+            {label}
+          </span>
         </MenuItem>
       ))}
     </>

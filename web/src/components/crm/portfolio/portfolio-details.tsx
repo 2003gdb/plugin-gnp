@@ -13,6 +13,7 @@ import type { FollowupStatusPatch, QueueEntry } from '../attention-v2/helpers';
 import { Pill } from '../avatar';
 import { CopyPolicyButton } from '../copy-policy-button';
 import { InsurerTag } from '../insurer-badge';
+import { LineIcon } from '../line-badge';
 import { policyStateInfo, policyStatePill, type PolicyStateInput } from '../policy-state-pill';
 import { AddForms } from './add-forms';
 import { PolicyFollowupItem } from './policy-followup-control';
@@ -147,6 +148,7 @@ function PolicyRowItem(props: {
   const excelReceipts = p.receipts instanceof Array ? p.receipts : [];
   const otherHolder = contratanteOfOtherPerson(p, props.personId);
   const ramo = lineLabel(p.line, p.vehicle_id !== null);
+  const lineKey = p.line ?? (p.vehicle_id !== null ? 'autos' : null);
   const car = props.carName?.trim() ?? '';
   const paymentSummary = paymentSummaryLabel(p.payment_channel, p.payment_frequency);
   const receiptHistory = buildReceiptHistory(p.carrier_receipts);
@@ -175,7 +177,10 @@ function PolicyRowItem(props: {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <InsurerTag name={p.insurer} />
-            <span className="text-sm font-semibold text-neutral-900">{ramo}</span>
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-900">
+              {lineKey === null ? null : <LineIcon line={lineKey} size={15} />}
+              {ramo}
+            </span>
             {number === null ? null : (
               <>
                 <span aria-hidden className="text-neutral-300">
