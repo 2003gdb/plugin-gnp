@@ -12,6 +12,24 @@ function pending<T>() {
   return { promise, resolve, reject };
 }
 describe('CRM-01 · selected detail and session-owned cache', () => {
+  it('withholds stale policy data between confirmation and the refreshed card', async () => {
+    const request = pending<Response>();
+    const cache = createClientCache('session', () => request.promise);
+    cache.seed(testContact(CONTACT_A));
+    const values: (ClientDetail | undefined)[] = [];
+    const loader = createDetailLoader(cache, {
+      value: (detail) => {
+        values.push(detail);
+      },
+      error: () => undefined,
+    });
+    const reload = loader.select(CONTACT_A, 'after-save');
+    expect(values).toEqual([undefined]);
+    request.resolve(Response.json({ ...testContact(CONTACT_A), name: 'Ficha actualizada' }));
+    expect(await reload).toBe(true);
+    expect(values.at(-1)?.name).toBe('Ficha actualizada');
+  });
+
   it('keeps B when A resolves first after selecting A then B, both initially uncached', async () => {
     const a = pending<Response>();
     const b = pending<Response>();

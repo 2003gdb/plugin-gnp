@@ -71,7 +71,7 @@ function useContactDetails(props: Props) {
   const [loader] = useState(() => createDetailLoader(cache, { value: setDetail, error: setError }));
   const show = useCallback(
     (id: string | null): void => {
-      void loader.select(id, true);
+      void loader.select(id, 'refresh');
     },
     [loader],
   );
@@ -80,7 +80,7 @@ function useContactDetails(props: Props) {
     setDetail((current) => (current?.id === id ? { ...current, ...patch } : current));
   }
   function reload(id: string, onLoaded: (detail: ClientDetail) => void): void {
-    void loader.select(id, true).then((loaded) => {
+    void loader.select(id, 'after-save').then((loaded) => {
       if (!loaded) return;
       const current = cache.get(id);
       if (current === undefined) return;

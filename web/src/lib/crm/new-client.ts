@@ -146,41 +146,59 @@ function vehicleEntry(item: DraftPolicy): Typed {
   return fields;
 }
 
+interface IntakeEntries {
+  vehicles: Json[];
+  policies: Json[];
+  targets: Record<string, Json>;
+}
+
+function appendEntry(entries: IntakeEntries, item: DraftPolicy, index: number): string | null {
+  const hasPolicy = isFilled(item.fields);
+  const isAuto = item.fields['line'] === 'autos';
+  const keepCar = !hasPolicy || isAuto || item.standaloneVehicle === true;
+  const vehicleIndex = entries.vehicles.length;
+  if (keepCar) {
+    const car = vehicleEntry(item);
+    if (!car.ok) return car.error;
+    if (Object.keys(car.fields).length > 0) {
+      entries.vehicles.push(car.fields);
+      if (index === 0) entries.targets['document_vehicle_index'] = vehicleIndex;
+    }
+  }
+  if (entries.vehicles.length > MAX_VEHICLES)
+    return `Máximo ${String(MAX_VEHICLES)} carros por alta.`;
+  if (!hasPolicy) return null;
+  const policy = policyEntry(item, index);
+  if (!policy.ok) return policy.error;
+  if (isAuto && vehicleIndex < entries.vehicles.length)
+    policy.fields['vehicle_index'] = vehicleIndex;
+  if (index === 0) entries.targets['document_policy_index'] = entries.policies.length;
+  entries.policies.push(policy.fields);
+  return null;
+}
+
+function policyEntry(item: DraftPolicy, index: number): Typed {
+  const policy = typed('policy', POLICY_FIELDS, item.fields);
+  if (!policy.ok) return policy;
+  if (policy.fields['insurer'] === undefined)
+    return { ok: false, error: `Póliza ${String(index + 1)}: escribe la aseguradora.` };
+  if (item.existingPolicyId !== undefined) {
+    policy.fields['existing_policy'] = item.existingPolicyId;
+    policy.fields['expected_updated_at'] = item.policyUpdatedAt ?? null;
+  }
+  return policy;
+}
+
 /** The draft as the database call's input, or the first problem in words the agent understands. */
 export function parseNewClient(draft: NewClientDraft): ParsedNewClient {
   const who = person(draft);
   if (!who.ok) return who;
-  const vehicles: Json[] = [];
-  const policies: Json[] = [];
-  const targets: Record<string, Json> = {};
-  for (const [i, item] of draft.policies.entries()) {
-    const hasPolicy = isFilled(item.fields);
-    const isAuto = item.fields['line'] === 'autos';
-    let vehicleIndex: number | undefined;
-    if (!hasPolicy || isAuto || item.standaloneVehicle === true) {
-      const car = vehicleEntry(item);
-      if (!car.ok) return car;
-      if (Object.keys(car.fields).length > 0) {
-        vehicleIndex = vehicles.length;
-        vehicles.push(car.fields);
-        if (i === 0) targets['document_vehicle_index'] = vehicleIndex;
-      }
-    }
-    if (vehicles.length > MAX_VEHICLES)
-      return { ok: false, error: `Máximo ${String(MAX_VEHICLES)} carros por alta.` };
-    if (!hasPolicy) continue;
-    const policy = typed('policy', POLICY_FIELDS, item.fields);
-    if (!policy.ok) return policy;
-    if (policy.fields['insurer'] === undefined)
-      return { ok: false, error: `Póliza ${String(i + 1)}: escribe la aseguradora.` };
-    if (item.existingPolicyId !== undefined) {
-      policy.fields['existing_policy'] = item.existingPolicyId;
-      policy.fields['expected_updated_at'] = item.policyUpdatedAt ?? null;
-    }
-    if (isAuto && vehicleIndex !== undefined) policy.fields['vehicle_index'] = vehicleIndex;
-    if (i === 0) targets['document_policy_index'] = policies.length;
-    policies.push(policy.fields);
+  const entries: IntakeEntries = { vehicles: [], policies: [], targets: {} };
+  for (const [index, item] of draft.policies.entries()) {
+    const error = appendEntry(entries, item, index);
+    if (error !== null) return { ok: false, error };
   }
+  const { vehicles, policies, targets } = entries;
   const input: Record<string, Json> = { person: who.fields, vehicles, policies, ...targets };
   if (draft.existingContactId !== undefined) input['existing_contact'] = draft.existingContactId;
   if (draft.contactUpdatedAt !== undefined)

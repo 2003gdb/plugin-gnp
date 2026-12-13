@@ -10,20 +10,41 @@ import {
   type ExistingQuery,
   type NewClientDraft,
 } from '@/lib/crm/new-client';
-import type { Portfolio } from '@/lib/crm/portfolio-types';
+import type { PersonView, PolicyView, VehicleView } from '@/lib/crm/portfolio-types';
 import { realPlateKey } from '@/lib/crm/vehicle-status';
 import type { Slot } from './use-document-reader';
 
 export type Target = { group: 'person' } | { group: 'fields' | 'vehicle'; index: number };
 type Reads = Readonly<Partial<Record<string, ReadValue>>>;
-interface SourceData { person?: Reads; fields?: Reads; vehicle?: Reads }
+interface SourceData {
+  person?: Reads;
+  fields?: Reads;
+  vehicle?: Reads;
+}
 type Values = Record<string, string>;
-export interface Choice { source: string; value: string }
+export interface Choice {
+  source: string;
+  value: string;
+}
+
+type SavedRow<T extends { id: string; updated_at: string }, K extends keyof T> = Pick<
+  T,
+  'id' | 'updated_at' | K
+> &
+  Partial<T>;
+interface ReviewPortfolio {
+  person: SavedRow<PersonView, never>;
+  policies: readonly SavedRow<
+    PolicyView,
+    'insurer' | 'policy_number' | 'people' | 'vehicle_id' | 'line'
+  >[];
+  vehicles: readonly SavedRow<VehicleView, 'vin' | 'plates'>[];
+}
 
 interface DraftInputs {
   manual: NewClientDraft;
-  documents: Partial<Record<Slot, SourceData>>;
-  portfolio?: Portfolio | undefined;
+  documents: Partial<Record<Slot, SourceData | undefined>>;
+  portfolio?: ReviewPortfolio | undefined;
   vehicleSelections: Record<number, string>;
 }
 
@@ -54,37 +75,37 @@ const PRIORITY: readonly Slot[] = ['domicilio', 'tarjeta', 'factura', 'ine', 'po
 const normalize = (value: string | null | undefined): string => (value ?? '').trim().toLowerCase();
 const serial = (value: string | null | undefined): string => normalize(value).replace(/\s|-/gu, '');
 
+const GROUP_FIELDS = { person: PERSON_FIELDS, fields: POLICY_FIELDS, vehicle: VEHICLE_FIELDS };
+
+function sourceChoices(state: DraftState, target: Target, field: string) {
+  if (target.group !== 'person' && target.index !== 0) return [];
+  return PRIORITY.flatMap((slot) => {
+    const reading = state.documents[slot]?.[target.group]?.[field];
+    return reading === undefined ? [] : [{ source: SOURCE_LABELS[slot], ...reading }];
+  });
+}
+
+type Stored = Readonly<Record<string, unknown>>;
+
 function readGroup(
   state: DraftState,
   target: Target,
-  fields: readonly string[],
-  manual: Values,
-  current?: Readonly<Record<string, unknown>>,
+  inputs: { manual: Values; current?: Stored | undefined },
 ): Values {
-  const values: Values = { ...manual };
-  for (const field of fields) {
+  const values = { ...inputs.manual };
+  for (const field of GROUP_FIELDS[target.group]) {
     const key = fieldKey(target, field);
-    const choices: Choice[] = [];
-    let proposal: ReadValue | undefined;
-    if (target.group === 'person' || target.index === 0) {
-      for (const slot of PRIORITY) {
-        const source = state.documents[slot]?.[target.group]?.[field];
-        if (source === undefined) continue;
-        proposal ??= source;
-        choices.push({ source: SOURCE_LABELS[slot], value: source.value });
-      }
+    const sources = sourceChoices(state, target, field);
+    const choices: Choice[] = sources.map(({ source, value }) => ({ source, value }));
+    const stored = inputs.current?.[field];
+    if (typeof stored === 'number' || (typeof stored === 'string' && stored.trim() !== '')) {
+      state.saved[key] = String(stored);
+      choices.push({ source: 'Ficha actual', value: String(stored) });
     }
-    const stored = current?.[field];
-    if (typeof stored === 'string' || typeof stored === 'number') {
-      const value = String(stored);
-      if (value.trim() !== '') {
-        state.saved[key] = value;
-        choices.push({ source: 'Ficha actual', value });
-      }
-    }
-    if (proposal !== undefined && manual[field] === undefined) {
-      values[field] = proposal.value;
-      if (proposal.status === 'revisar') state.review.add(key);
+    const first = sources[0];
+    if (first !== undefined && values[field] === undefined) {
+      values[field] = first.value;
+      if (first.status === 'revisar') state.review.add(key);
     }
     if (new Set(choices.map((choice) => normalize(choice.value))).size > 1) {
       state.alternatives[key] = choices;
@@ -96,16 +117,15 @@ function readGroup(
 function matchingVehicle(
   state: DraftState,
   index: number,
-  fields: Values,
-  policyCar?: string | null,
+  input: { fields: Values; policyCar?: string | null | undefined },
 ) {
   const cars = state.portfolio?.vehicles ?? [];
   const choice = state.vehicleSelections[index];
   if (choice !== undefined) return cars.find((car) => car.id === choice);
-  const linked = cars.find((car) => car.id === policyCar);
+  const linked = cars.find((car) => car.id === input.policyCar);
   if (linked !== undefined) return linked;
-  const vin = serial(fields['vin']);
-  const plate = realPlateKey(fields['plates']);
+  const vin = serial(input.fields['vin']);
+  const plate = realPlateKey(input.fields['plates']);
   const matches = cars.filter(
     (car) =>
       (vin !== '' && serial(car.vin) === vin) ||
@@ -114,30 +134,33 @@ function matchingVehicle(
   return matches.length === 1 ? matches[0] : undefined;
 }
 
+function matchingPolicy(portfolio: ReviewPortfolio | undefined, fields: Values) {
+  const insurer = normalize(fields['insurer']);
+  const number = normalize(fields['policy_number']);
+  if (portfolio === undefined || number === '' || insurer === '') return undefined;
+  return portfolio.policies.find(
+    (p) =>
+      normalize(p.insurer) === insurer &&
+      normalize(p.policy_number) === number &&
+      p.people.some(
+        (person) => person.contact_id === portfolio.person.id && person.role === 'contratante',
+      ),
+  );
+}
+
 function reviewPolicy(state: DraftState, item: NewClientDraft['policies'][number], index: number) {
   const target = { group: 'fields', index } as const;
   const carTarget = { group: 'vehicle', index } as const;
-  const fields = readGroup(state, target, POLICY_FIELDS, item.fields);
-  const insurer = normalize(fields['insurer']);
-  const number = normalize(fields['policy_number']);
-  const policies = state.portfolio?.policies ?? [];
-  const policy =
-    number === '' || insurer === ''
-      ? undefined
-      : policies.find(
-          (p) =>
-            normalize(p.insurer) === insurer &&
-            normalize(p.policy_number) === number &&
-            p.people.some(
-              (person) =>
-                person.contact_id === state.portfolio?.person.id && person.role === 'contratante',
-            ),
-        );
+  const fields = readGroup(state, target, { manual: item.fields });
+  const policy = matchingPolicy(state.portfolio, fields);
   const reviewedFields =
-    policy === undefined ? fields : readGroup(state, target, POLICY_FIELDS, item.fields, policy);
-  if (policy?.line && reviewedFields['line'] === undefined) reviewedFields['line'] = policy.line;
-  const vehicle = readGroup(state, carTarget, VEHICLE_FIELDS, item.vehicle);
-  const car = matchingVehicle(state, index, vehicle, policy?.vehicle_id);
+    policy === undefined
+      ? fields
+      : readGroup(state, target, { manual: item.fields, current: policy });
+  if (policy?.line != null && reviewedFields['line'] === undefined)
+    reviewedFields['line'] = policy.line;
+  const vehicle = readGroup(state, carTarget, { manual: item.vehicle });
+  const car = matchingVehicle(state, index, { fields: vehicle, policyCar: policy?.vehicle_id });
   const standalone =
     item.standaloneVehicle === true ||
     (index === 0 &&
@@ -145,7 +168,9 @@ function reviewPolicy(state: DraftState, item: NewClientDraft['policies'][number
   return {
     fields: reviewedFields,
     vehicle:
-      car === undefined ? vehicle : readGroup(state, carTarget, VEHICLE_FIELDS, item.vehicle, car),
+      car === undefined
+        ? vehicle
+        : readGroup(state, carTarget, { manual: item.vehicle, current: car }),
     ...(standalone ? { standaloneVehicle: true } : {}),
     ...(car === undefined ? {} : { existingVehicleId: car.id, vehicleUpdatedAt: car.updated_at }),
     ...(policy === undefined
@@ -165,9 +190,7 @@ function assemble(inputs: DraftInputs): DraftState {
   const person = readGroup(
     state,
     { group: 'person' },
-    PERSON_FIELDS,
-    inputs.manual.person,
-    inputs.portfolio?.person,
+    { manual: inputs.manual.person, current: inputs.portfolio?.person },
   );
   state.draft = {
     ...inputs.manual,
@@ -177,13 +200,13 @@ function assemble(inputs: DraftInputs): DraftState {
   return state;
 }
 
-export function initialDraft(portfolio?: Portfolio): DraftState {
+export function initialDraft(portfolio?: ReviewPortfolio): DraftState {
   return assemble({
     manual: {
       person: {},
       phone: { countryCode: DEFAULT_COUNTRY_CODE, number: '' },
       policies: [emptyPolicy()],
-      ...(portfolio
+      ...(portfolio !== undefined
         ? { existingContactId: portfolio.person.id, contactUpdatedAt: portfolio.person.updated_at }
         : {}),
     },
@@ -196,7 +219,7 @@ export function initialDraft(portfolio?: Portfolio): DraftState {
 export function selectExisting(
   state: DraftState,
   id: string | undefined,
-  portfolio?: Portfolio,
+  portfolio?: ReviewPortfolio,
 ): DraftState {
   const { person, phone, policies } = state.manual;
   const manual = {
@@ -204,7 +227,7 @@ export function selectExisting(
     phone,
     policies,
     ...(id === undefined ? {} : { existingContactId: id }),
-    ...(portfolio ? { contactUpdatedAt: portfolio.person.updated_at } : {}),
+    ...(portfolio !== undefined ? { contactUpdatedAt: portfolio.person.updated_at } : {}),
   };
   return assemble({ ...state, manual, portfolio, vehicleSelections: {} });
 }
@@ -214,9 +237,7 @@ export function withDocument(
   slot: Slot,
   reads: SourceData | undefined,
 ): DraftState {
-  const documents = { ...state.documents };
-  if (reads === undefined) delete documents[slot];
-  else documents[slot] = reads;
+  const documents = { ...state.documents, [slot]: reads };
   return assemble({ ...state, documents });
 }
 

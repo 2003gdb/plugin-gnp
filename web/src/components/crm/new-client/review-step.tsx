@@ -95,6 +95,7 @@ export function ReviewStep(props: ReviewProps): JSX.Element {
               lead={
                 <PhoneField
                   {...draft.phone}
+                  stored={props.portfolio?.person.phone}
                   required={props.existing === undefined}
                   onChange={props.onPhone}
                 />

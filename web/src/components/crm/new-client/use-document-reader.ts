@@ -1,11 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_PER_SAVE } from '@/lib/crm/client-documents';
+import {
+  isAllowedDocumentMime,
+  MAX_DOCUMENT_BYTES,
+  MAX_DOCUMENTS_PER_SAVE,
+  type DocumentKind,
+} from '@/lib/crm/client-documents';
 import { ineRejection, ineSides, type IneSide } from '@/lib/crm/document-extraction/ine-side';
 import { readFileText, releaseOcr, type TextResult } from '@/lib/crm/document-extraction/ocr';
 
-export type Slot = 'ine' | 'poliza' | 'tarjeta' | 'factura' | 'domicilio';
+export type Slot = DocumentKind;
 
 export interface SelectedDocument {
   readonly id: string;
@@ -47,20 +52,24 @@ export interface DocumentReader {
 function fileError(file: File): string | undefined {
   if (file.size === 0) return 'El archivo está vacío.';
   if (file.size > MAX_DOCUMENT_BYTES) return 'El archivo pesa más de 20 MB.';
-  if (file.type !== 'application/pdf' && !/^image\/(?:jpeg|png|webp|heic|heif)$/u.test(file.type))
-    return 'Elige una foto JPG, PNG, WebP, HEIC o un PDF.';
+  if (!isAllowedDocumentMime(file.type)) return 'Elige una foto JPG, PNG, WebP, HEIC o un PDF.';
   return undefined;
 }
 
-/** An INE keeps only its front and back, each once: the sides a reading shows, or why it is refused. */
-function checkIne(
+/** Keep the selected original even if its text cannot be read. The INE slot additionally checks
+ * that it shows a recognized front or back and that the same side is only attached once. */
+export function reviewedOriginal(
+  selected: SelectedDocument,
   result: TextResult,
-  taken: readonly IneSide[],
-): { sides: IneSide[] } | { problem: string } {
-  if (!result.ok) return { problem: READ_ERROR[result.error] };
+  kept: readonly SelectedDocument[],
+): { document: SelectedDocument } | { problem: string } {
+  if (selected.slot !== 'ine') return { document: selected };
+  if (!result.ok)
+    return { problem: 'No se pudo reconocer la INE. Sube una foto del frente o la vuelta.' };
   const sides = ineSides(result.text, new Date());
+  const taken = kept.flatMap((item) => item.sides ?? []);
   const problem = ineRejection(sides, taken);
-  return problem === undefined ? { sides } : { problem };
+  return problem === undefined ? { document: { ...selected, sides } } : { problem };
 }
 
 export function useDocumentReader(onText: OnText): DocumentReader {
@@ -98,7 +107,10 @@ export function useDocumentReader(onText: OnText): DocumentReader {
       if (result?.ok === false) error ??= `${file.name}: ${READ_ERROR[result.error]}`;
     }
     const found = handler.current(slot, texts.join('\n'));
-    if (selected.length === 0 && error === undefined) { update(slot, EMPTY); return; }
+    if (selected.length === 0 && error === undefined) {
+      update(slot, EMPTY);
+      return;
+    }
     const count =
       found > 0 ? `${String(found)} ${found === 1 ? 'dato leído' : 'datos leídos'}` : '';
     const joined = [count, error].filter(Boolean).join('. ');
@@ -121,20 +133,17 @@ export function useDocumentReader(onText: OnText): DocumentReader {
         continue;
       }
       const id = crypto.randomUUID();
-      const progress = (part: number): void => { update(slot, { status: 'leyendo', progress: (i + part) / selection.length, message: '' }); };
+      const progress = (part: number): void => {
+        update(slot, { status: 'leyendo', progress: (i + part) / selection.length, message: '' });
+      };
       progress(0);
       const result = await readFileText(file, progress);
-      let sides: IneSide[] | undefined;
-      if (slot === 'ine') {
-        const taken = [...latest, ...kept.current].flatMap((item) => item.sides ?? []);
-        const checked = checkIne(result, taken);
-        if ('problem' in checked) {
-          error = `${file.name}: ${checked.problem}`;
-          continue;
-        }
-        sides = checked.sides;
+      const checked = reviewedOriginal({ file, slot, id }, result, [...latest, ...kept.current]);
+      if ('problem' in checked) {
+        error = `${file.name}: ${checked.problem}`;
+        continue;
       }
-      latest.push({ file, slot, id, ...(sides === undefined ? {} : { sides }) });
+      latest.push(checked.document);
       readings.current.set(id, result);
     }
     if (!alive.current) return;

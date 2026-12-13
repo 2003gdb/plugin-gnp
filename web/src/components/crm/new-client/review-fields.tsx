@@ -65,7 +65,7 @@ export function DraftFields(props: {
                   <button
                     key={choice.source}
                     type="button"
-                    aria-pressed={choice.value === value}
+                    aria-pressed={choice.value === read}
                     className="block w-full rounded-md px-2 py-1 text-left text-xs break-words text-neutral-600 hover:bg-neutral-100 aria-pressed:bg-neutral-100 aria-pressed:text-neutral-900"
                     onClick={() => {
                       choose(choice.value);
@@ -88,8 +88,16 @@ export function PhoneField(props: {
   countryCode: string;
   number: string;
   required: boolean;
+  stored?: string | null | undefined;
   onChange: (part: 'countryCode' | 'number', value: string) => void;
 }): JSX.Element {
+  if (props.stored != null && props.stored.trim() !== '') {
+    return (
+      <PropRow label="Teléfono" stacked>
+        <span className="text-sm">{props.stored}</span>
+      </PropRow>
+    );
+  }
   return (
     <PropRow
       label="Teléfono"
@@ -117,7 +125,7 @@ export function PhoneField(props: {
             inputMode="tel"
             maxLength={20}
             required={props.required}
-            placeholder="10 dígitos"
+            placeholder={props.stored ?? '10 dígitos'}
             value={props.number}
             onChange={(value) => {
               props.onChange('number', value);

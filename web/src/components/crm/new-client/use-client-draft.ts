@@ -43,15 +43,29 @@ export function useClientDraft(portfolio?: Portfolio): ClientDraft {
   const [state, setState] = useState(() => initialDraft(portfolio));
   return {
     state,
-    edit: (target, field, value) => { setState((current) => edit(current, { target, field }, value)); },
-    setPhone: (part, value) => { setState((current) => changePhone(current, part, value)); },
-    addPolicy: () => { setState(addPolicy); },
-    setExisting: (id, existing) => { setState((current) => selectExisting(current, id, existing)); },
-    selectVehicle: (index, id) => { setState((current) => selectVehicle(current, index, id)); },
+    edit: (target, field, value) => {
+      setState((current) => edit(current, { target, field }, value));
+    },
+    setPhone: (part, value) => {
+      setState((current) => changePhone(current, part, value));
+    },
+    addPolicy: () => {
+      setState(addPolicy);
+    },
+    setExisting: (id, existing) => {
+      setState((current) => selectExisting(current, id, existing));
+    },
+    selectVehicle: (index, id) => {
+      setState((current) => selectVehicle(current, index, id));
+    },
     readDocument: (slot, text) => {
       const data = text.trim() === '' ? undefined : extract(slot, text);
       setState((current) => withDocument(current, slot, data));
-      return Object.values(data ?? {}).reduce((sum, group) => sum + Object.keys(group).length, 0);
+      return (
+        Object.keys(data?.person ?? {}).length +
+        Object.keys(data?.fields ?? {}).length +
+        Object.keys(data?.vehicle ?? {}).length
+      );
     },
   };
 }

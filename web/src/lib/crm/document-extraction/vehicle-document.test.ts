@@ -28,6 +28,11 @@ describe('vehicle document extraction', () => {
       version: { status: 'leido', value: 'LE' },
     });
   });
+  it('distinguishes the invoice format version from the trim on the same invoice', () => {
+    expect(
+      readVehicleDocument('CFDI versión 4.0\nMarca: Nissan Versión: ADVANCE CVT').version?.value,
+    ).toBe('ADVANCE CVT');
+  });
   it('leaves invoice numbers, dates of issue and unlabeled serial-like tokens out', () => {
     expect(
       readVehicleDocument(

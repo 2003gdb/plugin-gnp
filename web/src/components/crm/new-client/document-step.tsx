@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type JSX, type ReactNode } from 'react';
+import { ALLOWED_DOCUMENT_MIMES } from '@/lib/crm/client-documents';
 import { Button, buttonClass } from '../controls/button';
 import { PropRow } from '../controls/field';
 import { SelectInput } from '../controls/select-input';
@@ -187,7 +188,7 @@ function FilePicker(props: {
         type="file"
         className="sr-only"
         disabled={props.disabled}
-        accept={props.camera ? 'image/*' : 'image/*,application/pdf'}
+        accept={props.camera ? 'image/*' : ALLOWED_DOCUMENT_MIMES.join(',')}
         multiple={!props.camera}
         capture={props.camera ? 'environment' : undefined}
         onChange={(event) => {

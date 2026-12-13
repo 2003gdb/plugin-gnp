@@ -25,10 +25,10 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
 
 export type { ExistingClient, ExistingQuery } from '@/lib/crm/new-client';
-export type CreateClientResult = { ok: true; id: string } | { ok: false; error: string };
+export type CreateClientResult =
+  { ok: true; id: string } | { ok: false; error: string; retryUpload?: boolean };
 export type PrepareUploadsResult =
-  | { ok: true; uploads: PreparedDocumentUpload[] }
-  | { ok: false; error: string };
+  { ok: true; uploads: PreparedDocumentUpload[] } | { ok: false; error: string };
 
 type Db = ReturnType<typeof createAdminClient>;
 type Found = readonly { readonly id: string; readonly name: string }[];
@@ -130,6 +130,8 @@ const SAVE_ERRORS: Readonly<Partial<Record<string, string>>> = {
   '23514': 'Revisa los datos marcados.',
   // Too many cars, policies or documents, or a missing phone, name, insurer or car.
   '22023': 'Revisa los datos: falta un dato obligatorio o se excedió el límite permitido.',
+  CD404: 'Algún archivo no se cargó correctamente. Vuelve a confirmar para subirlo de nuevo.',
+  CD409: 'Esta confirmación ya se guardó. Abre la ficha para hacer otros cambios.',
   // Optimistic lock: contact, car or policy changed between review and confirm.
   '40001': 'Los datos cambiaron mientras revisabas. Cierra y vuelve a abrir la ficha.',
   // "contact not found": the existing client is not this agent's (or no longer exists).
@@ -138,7 +140,18 @@ const SAVE_ERRORS: Readonly<Partial<Record<string, string>>> = {
   P0002: 'Un auto o póliza de la ficha cambió. Cierra y vuelve a intentarlo.',
 };
 
-const prepareUploadsSchema = z.array(documentUploadRequestSchema).min(1).max(MAX_DOCUMENTS_PER_SAVE);
+function saveFailure(code: string): CreateClientResult {
+  return {
+    ok: false,
+    error: SAVE_ERRORS[code] ?? 'No se pudo guardar. Intenta de nuevo.',
+    ...(code === 'CD404' ? { retryUpload: true } : {}),
+  };
+}
+
+const prepareUploadsSchema = z
+  .array(documentUploadRequestSchema)
+  .min(1)
+  .max(MAX_DOCUMENTS_PER_SAVE);
 
 /** Issues short-lived signed upload tokens inside the agent's private storage folder. */
 export async function prepareDocumentUploadsAction(
@@ -149,7 +162,9 @@ export async function prepareDocumentUploadsAction(
   if (who === null) return { ok: false, error: 'No tienes permiso para subir documentos.' };
   const shape = prepareUploadsSchema.safeParse(files);
   if (!shape.success) return { ok: false, error: 'Alguno de los archivos no es válido.' };
-  const bucket = createAdminClient().storage.from(CLIENT_DOCUMENTS_BUCKET);
+  const db = createAdminClient();
+  await removeStoragePaths(db, who.agent, []);
+  const bucket = db.storage.from(CLIENT_DOCUMENTS_BUCKET);
   const uploads: PreparedDocumentUpload[] = [];
   for (const file of shape.data) {
     const path = `${who.agent}/${crypto.randomUUID()}.${MIME_TO_EXT[file.mime]}`;
@@ -163,11 +178,24 @@ export async function prepareDocumentUploadsAction(
   return { ok: true, uploads };
 }
 
-async function removeStoragePaths(db: Db, agentId: string, paths: readonly string[]): Promise<void> {
+async function removeStoragePaths(
+  db: Db,
+  agentId: string,
+  paths: readonly string[],
+): Promise<void> {
   const own = paths.filter((path) => isValidDocumentStoragePath(path, agentId));
-  if (own.length === 0) return;
-  const { error } = await db.storage.from(CLIENT_DOCUMENTS_BUCKET).remove(own);
-  if (error !== null) logger.warn('document_cleanup_failed', { count: own.length });
+  if (paths.length > 0 && own.length === 0) return;
+  const claimed = await db.rpc('claim_discarded_client_uploads', {
+    p_agent: agentId,
+    p_paths: own,
+  });
+  if (claimed.error !== null) {
+    logger.warn('document_cleanup_failed', { code: claimed.error.code });
+    return;
+  }
+  if (claimed.data.length === 0) return;
+  const { error } = await db.storage.from(CLIENT_DOCUMENTS_BUCKET).remove(claimed.data);
+  if (error !== null) logger.warn('document_cleanup_failed', { count: claimed.data.length });
 }
 
 /** Removes partially uploaded originals if the browser aborted before confirming. */
@@ -182,31 +210,11 @@ export async function cleanupUploadedDocumentsAction(
   await removeStoragePaths(createAdminClient(), who.agent, parsed.data);
 }
 
-async function verifyUploadedDocuments(
-  db: Db,
-  agentId: string,
-  paths: readonly string[],
-): Promise<string | null> {
-  if (paths.length === 0) return null;
-  if (paths.some((path) => !isValidDocumentStoragePath(path, agentId))) {
-    return 'Los documentos no corresponden a tu cuenta.';
-  }
-  const bucket = db.storage.from(CLIENT_DOCUMENTS_BUCKET);
-  for (const path of paths) {
-    const { data: exists, error: checkError } = await bucket.exists(path);
-    if (checkError !== null || !exists) {
-      logger.warn('document_missing_before_save', { hasError: checkError !== null });
-      await removeStoragePaths(db, agentId, paths);
-      return 'No se pudo confirmar la subida de los documentos. Intenta de nuevo.';
-    }
-  }
-  return null;
-}
-
 /** Saves the confirmed draft: new or updated client, cars, policies and private original documents. */
 export async function createClientAction(
   draft: unknown,
   agentId?: string,
+  requestId?: string,
 ): Promise<CreateClientResult> {
   const who = await actorFor(agentId, 'write');
   if (who === null) return { ok: false, error: 'No tienes permiso para agregar clientes.' };
@@ -216,17 +224,20 @@ export async function createClientAction(
   if (!parsed.ok) return parsed;
   const db = createAdminClient();
   const docPaths = (shape.data.documents ?? []).map((doc) => doc.path);
-  const uploadError = await verifyUploadedDocuments(db, who.agent, docPaths);
-  if (uploadError !== null) return { ok: false, error: uploadError };
+  if (docPaths.some((path) => !isValidDocumentStoragePath(path, who.agent)))
+    return { ok: false, error: 'Los documentos no corresponden a tu cuenta.' };
+  if (requestId !== undefined) {
+    if (!z.uuid().safeParse(requestId).success) return { ok: false, error: 'Datos no válidos.' };
+    parsed.input['request_id'] = requestId;
+  }
   const { data, error } = await db.rpc('portfolio_create_client', {
     p_agent: who.agent,
     p_actor: who.actor,
     p_input: parsed.input,
   });
   if (error !== null) {
-    if (docPaths.length > 0) await removeStoragePaths(db, who.agent, docPaths);
     logger.error('client_create_failed', { code: error.code });
-    return { ok: false, error: SAVE_ERRORS[error.code] ?? 'No se pudo guardar. Intenta de nuevo.' };
+    return saveFailure(error.code);
   }
   logger.info('client_created', {
     agent: who.agent,

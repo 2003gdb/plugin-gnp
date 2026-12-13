@@ -7,13 +7,24 @@ import { findVin } from './vin';
 const LABELS =
   /\b(?:(?:NUMERO|NO\.?|NUM\.?)\s+(?:DE\s+)?)?(?:PLACAS?|MOTOR|NIV|VIN|SERIE|MARCA|SUBMARCA|VERSION|A[ÑN]O(?: MODELO)?|MODELO|LINEA|TIPO|CLASE|COLOR|CLAVE VEHICULAR|CILINDROS|COMBUSTIBLE|ORIGEN|RFC|FOLIO|CAPACIDAD|PUERTAS|PROPIETARIO|PASAJEROS)\b/gu;
 const FIELD: Readonly<Partial<Record<string, VehicleField>>> = {
-  VIN: 'vin', NIV: 'vin', SERIE: 'vin', PLACA: 'plates', PLACAS: 'plates', MOTOR: 'engine_number',
-  AÑO: 'model_year', ANO: 'model_year', MODELO: 'model_year', 'AÑO MODELO': 'model_year',
-  'ANO MODELO': 'model_year', MARCA: 'brand', VERSION: 'version',
+  VIN: 'vin',
+  NIV: 'vin',
+  SERIE: 'vin',
+  PLACA: 'plates',
+  PLACAS: 'plates',
+  MOTOR: 'engine_number',
+  AÑO: 'model_year',
+  ANO: 'model_year',
+  MODELO: 'model_year',
+  'AÑO MODELO': 'model_year',
+  'ANO MODELO': 'model_year',
+  MARCA: 'brand',
+  VERSION: 'version',
 };
 
 function vehicleValue(field: VehicleField, value: string): ReadValue | undefined {
-  if (field === 'brand') return /\p{L}/u.test(value) ? read(titleCase(value.slice(0, 80)), true) : undefined;
+  if (field === 'brand')
+    return /\p{L}/u.test(value) ? read(titleCase(value.slice(0, 80)), true) : undefined;
   if (field === 'version') return read(value.slice(0, 120), true);
   if (field === 'model_year') {
     const year = /^(19\d{2}|20\d{2})(?:\s|$)/u.exec(value)?.[1];
@@ -34,8 +45,18 @@ export function readVehicleDocument(raw: string): ReadFields<VehicleField> {
     const label = match[0].replace(/^(?:NUMERO|NO\.?|NUM\.?)\s+(?:DE\s+)?/u, '');
     const field = FIELD[label];
     if (field === undefined || out[field] !== undefined) continue;
+    if (
+      field === 'version' &&
+      /CFDI|COMPROBANTE FISCAL|TIMBRE FISCAL/u.test(
+        text.slice(text.lastIndexOf('\n', match.index) + 1, match.index),
+      )
+    )
+      continue;
     const content = text.slice(match.index + match[0].length, labels[i + 1]?.index);
-    const value = content.replace(/^[\s:|.#°º-]+/u, '').split(/[\n|;]/u)[0]?.trim();
+    const value = content
+      .replace(/^[\s:|.#°º-]+/u, '')
+      .split(/[\n|;]/u)[0]
+      ?.trim();
     if (value === undefined || value === '') continue;
     const proposed = vehicleValue(field, value);
     if (proposed !== undefined) out[field] = proposed;

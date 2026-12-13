@@ -11,8 +11,15 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  // Generated Next output and the generated Supabase declarations retain canonical exclusions.
-  globalIgnores(['**/coverage/', '.vercel/', '.next/', 'next-env.d.ts', 'src/types/database.ts']),
+  // public/ocr is the third-party runtime copied by scripts/copy-ocr-assets.mjs at build time.
+  globalIgnores([
+    '**/coverage/',
+    '.vercel/',
+    '.next/',
+    'next-env.d.ts',
+    'src/types/database.ts',
+    'public/ocr/',
+  ]),
   {
     linterOptions: {
       reportUnusedDisableDirectives: 'error',
