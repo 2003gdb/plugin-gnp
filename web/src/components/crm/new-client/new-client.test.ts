@@ -3,7 +3,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { read } from '@/lib/crm/document-extraction/types';
 import { MAX_POLICIES } from '@/lib/crm/new-client';
-import { addPolicy, edit, initialDraft, lookupQuery, withPerson, withPolicy } from './draft';
+import {
+  addPolicy,
+  edit,
+  initialDraft,
+  lookupQuery,
+  withDocument,
+  withPerson,
+  withPolicy,
+} from './draft';
 import { ReviewStep, type ReviewProps } from './review-step';
 
 // The card's editing context imports server actions; in the browser they are only references.
@@ -110,5 +118,40 @@ describe('review step', () => {
     );
     expect(chosen).toContain('Se guardará en la ficha de');
     expect(chosen).not.toMatch(/type="tel"[^>]*required/u);
+  });
+
+  it('prefers address proof over INE and vehicle document over policy while showing alternatives', () => {
+    let state = withPerson(initialDraft(), { street: read('Calle INE', true) });
+    state = withDocument(state, 'domicilio', { person: { street: read('Av. Comprobante', true) } });
+    expect(state.draft.person['street']).toBe('Av. Comprobante');
+    expect(state.alternatives['person.street']).toEqual([
+      { source: 'Comprobante', value: 'Av. Comprobante' },
+      { source: 'INE', value: 'Calle INE' },
+    ]);
+
+    state = withPolicy(state, {
+      policy: { line: read('autos', true), insurer: read('GNP', true) },
+      vehicle: { plates: read('POL123', true) },
+    });
+    state = withDocument(state, 'tarjeta', {
+      vehicle: { plates: read('TAR999', true), version: read('Advance CVT', true) },
+    });
+    expect(state.draft.policies[0]?.vehicle['plates']).toBe('TAR999');
+    expect(state.draft.policies[0]?.vehicle['version']).toBe('Advance CVT');
+    expect(state.alternatives['vehicle.0.plates']).toEqual([
+      { source: 'Tarjeta de circulación', value: 'TAR999' },
+      { source: 'Póliza', value: 'POL123' },
+    ]);
+  });
+
+  it('shows the car section and original-files notice when a vehicle document is uploaded', () => {
+    const state = withDocument(initialDraft(), 'tarjeta', {
+      vehicle: { brand: read('Nissan', true), version: read('Sense', true) },
+    });
+    const html = renderToStaticMarkup(
+      createElement(ReviewStep, props({ state, uploadedSlots: ['tarjeta', 'ine'] })),
+    );
+    expect(html).toContain('Carro');
+    expect(html).toContain('Se guardarán 2 archivos originales en la ficha.');
   });
 });

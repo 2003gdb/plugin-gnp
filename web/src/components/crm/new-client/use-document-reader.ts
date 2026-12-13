@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { MAX_DOCUMENT_BYTES, MAX_DOCUMENTS_PER_SAVE } from '@/lib/crm/client-documents';
 import { ineRejection, ineSides, type IneSide } from '@/lib/crm/document-extraction/ine-side';
 import { readFileText, releaseOcr, type TextResult } from '@/lib/crm/document-extraction/ocr';
 
@@ -22,7 +23,6 @@ export interface SlotState {
 
 const EMPTY: SlotState = { status: 'vacio', progress: 0, message: '' };
 const INITIAL = { ine: EMPTY, poliza: EMPTY, tarjeta: EMPTY, factura: EMPTY, domicilio: EMPTY };
-const MAX_BYTES = 20 * 1024 * 1024;
 
 const READ_ERROR: Record<Extract<TextResult, { ok: false }>['error'], string> = {
   'pdf-sin-texto': 'PDF escaneado. Puedes capturar los datos a mano.',
@@ -46,7 +46,7 @@ export interface DocumentReader {
 
 function fileError(file: File): string | undefined {
   if (file.size === 0) return 'El archivo está vacío.';
-  if (file.size > MAX_BYTES) return 'El archivo pesa más de 20 MB.';
+  if (file.size > MAX_DOCUMENT_BYTES) return 'El archivo pesa más de 20 MB.';
   if (file.type !== 'application/pdf' && !/^image\/(?:jpeg|png|webp|heic|heif)$/u.test(file.type))
     return 'Elige una foto JPG, PNG, WebP, HEIC o un PDF.';
   return undefined;
@@ -101,8 +101,8 @@ export function useDocumentReader(onText: OnText): DocumentReader {
     if (selected.length === 0 && error === undefined) { update(slot, EMPTY); return; }
     const count =
       found > 0 ? `${String(found)} ${found === 1 ? 'dato leído' : 'datos leídos'}` : '';
-    const message =
-      [count, error].filter(Boolean).join('. ') || 'Captura a mano los datos que falten.';
+    const joined = [count, error].filter(Boolean).join('. ');
+    const message = joined === '' ? 'Captura a mano los datos que falten.' : joined;
     update(slot, { status: error === undefined ? 'listo' : 'error', message, progress: 1 });
   }
 
@@ -111,6 +111,10 @@ export function useDocumentReader(onText: OnText): DocumentReader {
     const latest: SelectedDocument[] = [];
     for (const [i, file] of selection.entries()) {
       if (!alive.current) return;
+      if (kept.current.length + latest.length >= MAX_DOCUMENTS_PER_SAVE) {
+        error = `Máximo ${String(MAX_DOCUMENTS_PER_SAVE)} archivos por carga.`;
+        break;
+      }
       const invalid = fileError(file);
       if (invalid !== undefined) {
         error = `${file.name}: ${invalid}`;
@@ -120,7 +124,6 @@ export function useDocumentReader(onText: OnText): DocumentReader {
       const progress = (part: number): void => { update(slot, { status: 'leyendo', progress: (i + part) / selection.length, message: '' }); };
       progress(0);
       const result = await readFileText(file, progress);
-      if (!alive.current) return;
       let sides: IneSide[] | undefined;
       if (slot === 'ine') {
         const taken = [...latest, ...kept.current].flatMap((item) => item.sides ?? []);

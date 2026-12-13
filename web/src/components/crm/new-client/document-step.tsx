@@ -43,7 +43,7 @@ export function DocumentStep(props: Props): JSX.Element {
   return (
     <div className="space-y-4">
       <p className="text-sm text-neutral-600">
-        Se leen en este dispositivo. Las fotos no se guardan.
+        Se leen en este dispositivo. Los archivos originales se guardan en la ficha al confirmar.
       </p>
       <div className={props.policyOnly === true ? '' : 'grid gap-3 sm:grid-cols-2'}>
         {SLOTS.filter((item) => props.policyOnly !== true || item.slot === 'poliza').map(

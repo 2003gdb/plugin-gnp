@@ -1,8 +1,17 @@
 'use server';
 
-// "+ Nuevo cliente": find a client who may already exist, and save the confirmed draft in one call.
-// Only the fields the agent confirmed reach the server; photos and OCR text never do. Logs carry
-// error codes only, never names, CURP, RFC, phones or policy numbers.
+// "+ Nuevo cliente" and existing-client document uploads: find a matching client, prepare signed
+// private uploads for the originals at confirmation, and save everything in one transaction.
+// OCR text never leaves the browser; logs carry error codes only, never PII or filenames.
+import { z } from 'zod';
+import {
+  CLIENT_DOCUMENTS_BUCKET,
+  documentUploadRequestSchema,
+  isValidDocumentStoragePath,
+  MAX_DOCUMENTS_PER_SAVE,
+  MIME_TO_EXT,
+  type PreparedDocumentUpload,
+} from '@/lib/crm/client-documents';
 import { actorFor } from '@/lib/crm/portfolio-actor';
 import { toE164 } from '@/lib/crm/document-extraction/phone';
 import {
@@ -17,6 +26,9 @@ import { logger } from '@/platform/logger';
 
 export type { ExistingClient, ExistingQuery } from '@/lib/crm/new-client';
 export type CreateClientResult = { ok: true; id: string } | { ok: false; error: string };
+export type PrepareUploadsResult =
+  | { ok: true; uploads: PreparedDocumentUpload[] }
+  | { ok: false; error: string };
 
 type Db = ReturnType<typeof createAdminClient>;
 type Found = readonly { readonly id: string; readonly name: string }[];
@@ -111,18 +123,87 @@ export async function findExistingClientsAction(
   return [...seen.values()].slice(0, MAX_MATCHES);
 }
 
-// Codes portfolio_create_client raises (migration 20261208120000); parseNewClient catches each case
-// first, so these only show when the screen and the database disagree.
+// Codes portfolio_create_client raises; parseNewClient catches client errors first, so these only
+// show when the screen and the database disagree or someone edited the card concurrently.
 const SAVE_ERRORS: Readonly<Partial<Record<string, string>>> = {
   // Check constraint, e.g. the CURP format.
   '23514': 'Revisa los datos marcados.',
-  // Too many cars or policies, or a missing phone, name, insurer or car.
-  '22023': 'Revisa los datos: falta un dato obligatorio o hay demasiados carros o pólizas.',
+  // Too many cars, policies or documents, or a missing phone, name, insurer or car.
+  '22023': 'Revisa los datos: falta un dato obligatorio o se excedió el límite permitido.',
+  // Optimistic lock: contact, car or policy changed between review and confirm.
+  '40001': 'Los datos cambiaron mientras revisabas. Cierra y vuelve a abrir la ficha.',
   // "contact not found": the existing client is not this agent's (or no longer exists).
   P0001: 'Ese cliente ya no está en tu lista. Búscalo de nuevo.',
+  // Referenced vehicle or policy no longer exists on this client.
+  P0002: 'Un auto o póliza de la ficha cambió. Cierra y vuelve a intentarlo.',
 };
 
-/** Saves the confirmed draft: a new client, or the empty fields of an existing one, plus policies. */
+const prepareUploadsSchema = z.array(documentUploadRequestSchema).min(1).max(MAX_DOCUMENTS_PER_SAVE);
+
+/** Issues short-lived signed upload tokens inside the agent's private storage folder. */
+export async function prepareDocumentUploadsAction(
+  files: unknown,
+  agentId?: string,
+): Promise<PrepareUploadsResult> {
+  const who = await actorFor(agentId, 'write');
+  if (who === null) return { ok: false, error: 'No tienes permiso para subir documentos.' };
+  const shape = prepareUploadsSchema.safeParse(files);
+  if (!shape.success) return { ok: false, error: 'Alguno de los archivos no es válido.' };
+  const bucket = createAdminClient().storage.from(CLIENT_DOCUMENTS_BUCKET);
+  const uploads: PreparedDocumentUpload[] = [];
+  for (const file of shape.data) {
+    const path = `${who.agent}/${crypto.randomUUID()}.${MIME_TO_EXT[file.mime]}`;
+    const { data, error } = await bucket.createSignedUploadUrl(path);
+    if (error !== null) {
+      logger.error('document_upload_sign_failed', { status: error.message });
+      return { ok: false, error: 'No se pudo preparar la subida de documentos. Intenta de nuevo.' };
+    }
+    uploads.push({ path: data.path, token: data.token });
+  }
+  return { ok: true, uploads };
+}
+
+async function removeStoragePaths(db: Db, agentId: string, paths: readonly string[]): Promise<void> {
+  const own = paths.filter((path) => isValidDocumentStoragePath(path, agentId));
+  if (own.length === 0) return;
+  const { error } = await db.storage.from(CLIENT_DOCUMENTS_BUCKET).remove(own);
+  if (error !== null) logger.warn('document_cleanup_failed', { count: own.length });
+}
+
+/** Removes partially uploaded originals if the browser aborted before confirming. */
+export async function cleanupUploadedDocumentsAction(
+  paths: unknown,
+  agentId?: string,
+): Promise<void> {
+  const who = await actorFor(agentId, 'write');
+  if (who === null) return;
+  const parsed = z.array(z.string().max(120)).max(MAX_DOCUMENTS_PER_SAVE).safeParse(paths);
+  if (!parsed.success || parsed.data.length === 0) return;
+  await removeStoragePaths(createAdminClient(), who.agent, parsed.data);
+}
+
+async function verifyUploadedDocuments(
+  db: Db,
+  agentId: string,
+  paths: readonly string[],
+): Promise<string | null> {
+  if (paths.length === 0) return null;
+  if (paths.some((path) => !isValidDocumentStoragePath(path, agentId))) {
+    return 'Los documentos no corresponden a tu cuenta.';
+  }
+  const bucket = db.storage.from(CLIENT_DOCUMENTS_BUCKET);
+  for (const path of paths) {
+    const { data: exists, error: checkError } = await bucket.exists(path);
+    if (checkError !== null || !exists) {
+      logger.warn('document_missing_before_save', { hasError: checkError !== null });
+      await removeStoragePaths(db, agentId, paths);
+      return 'No se pudo confirmar la subida de los documentos. Intenta de nuevo.';
+    }
+  }
+  return null;
+}
+
+/** Saves the confirmed draft: new or updated client, cars, policies and private original documents. */
 export async function createClientAction(
   draft: unknown,
   agentId?: string,
@@ -133,12 +214,17 @@ export async function createClientAction(
   if (!shape.success) return { ok: false, error: 'Datos no válidos.' };
   const parsed = parseNewClient(shape.data);
   if (!parsed.ok) return parsed;
-  const { data, error } = await createAdminClient().rpc('portfolio_create_client', {
+  const db = createAdminClient();
+  const docPaths = (shape.data.documents ?? []).map((doc) => doc.path);
+  const uploadError = await verifyUploadedDocuments(db, who.agent, docPaths);
+  if (uploadError !== null) return { ok: false, error: uploadError };
+  const { data, error } = await db.rpc('portfolio_create_client', {
     p_agent: who.agent,
     p_actor: who.actor,
     p_input: parsed.input,
   });
   if (error !== null) {
+    if (docPaths.length > 0) await removeStoragePaths(db, who.agent, docPaths);
     logger.error('client_create_failed', { code: error.code });
     return { ok: false, error: SAVE_ERRORS[error.code] ?? 'No se pudo guardar. Intenta de nuevo.' };
   }
@@ -146,6 +232,7 @@ export async function createClientAction(
     agent: who.agent,
     actor: who.actor,
     completed: shape.data.existingContactId !== undefined,
+    documents: docPaths.length,
   });
   return { ok: true, id: data };
 }

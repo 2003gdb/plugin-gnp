@@ -33,11 +33,17 @@ it('CRM-02 · policies.line is nullable with an insert default', () => {
   expectTypeOf<Policy['Insert']['line']>().toEqualTypeOf<string | null | undefined>();
 });
 
-it('INTAKE-01 · contacts.curp is nullable and the new client RPC takes one JSON input', () => {
+it('INTAKE-01 · contacts.curp, vehicles.version, client_documents and the new client RPC are typed', () => {
   type Contact = Database['public']['Tables']['contacts'];
+  type Vehicle = Database['public']['Tables']['vehicles'];
+  type Document = Database['public']['Tables']['client_documents'];
   type CreateClient = Database['public']['Functions']['portfolio_create_client'];
   expectTypeOf<Contact['Row']['curp']>().toEqualTypeOf<string | null>();
   expectTypeOf<Contact['Insert']['curp']>().toEqualTypeOf<string | null | undefined>();
+  expectTypeOf<Vehicle['Row']['version']>().toEqualTypeOf<string | null>();
+  expectTypeOf<Document['Row']['kind']>().toEqualTypeOf<string>();
+  expectTypeOf<Document['Row']['vehicle_id']>().toEqualTypeOf<string | null>();
+  expectTypeOf<Document['Row']['policy_id']>().toEqualTypeOf<string | null>();
   expectTypeOf<CreateClient['Args']>().toEqualTypeOf<{
     p_actor: string;
     p_agent: string;

@@ -141,6 +141,44 @@ isOneToOne: false
       referencedColumns: ["agent_id","id"]
     }
                   ]
+                },"client_documents": {
+                  Row: {
+                    "agent_id": string,"contact_id": string,"created_at": string,"created_by": string | null,"file_name": string,"id": string,"kind": string,"mime_type": string,"policy_id": string | null,"size_bytes": number,"storage_path": string,"vehicle_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"contact_id": string,"created_at"?: string,"created_by"?: string | null,"file_name": string,"id"?: string,"kind": string,"mime_type": string,"policy_id"?: string | null,"size_bytes": number,"storage_path": string,"vehicle_id"?: string | null
+                  }
+                  Update: {
+                    "agent_id"?: string,"contact_id"?: string,"created_at"?: string,"created_by"?: string | null,"file_name"?: string,"id"?: string,"kind"?: string,"mime_type"?: string,"policy_id"?: string | null,"size_bytes"?: number,"storage_path"?: string,"vehicle_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "client_documents_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_documents_contact_id_fkey"
+      columns: ["contact_id"]
+isOneToOne: false
+      referencedRelation: "contacts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_documents_policy_id_fkey"
+      columns: ["policy_id"]
+isOneToOne: false
+      referencedRelation: "policies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "client_documents_vehicle_id_fkey"
+      columns: ["vehicle_id"]
+isOneToOne: false
+      referencedRelation: "vehicles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"contacts": {
                   Row: {
                     "address_type": string | null,"age": number | null,"agent_id": string,"birth_country": string | null,"birth_date": string | null,"business": string | null,"business_name": string | null,"client_type": Database["public"]['Enums']["client_type"],"colony": string | null,"country": string | null,"created_at": string,"curp": string | null,"data": NonNullable<Json>,"direct_contact": boolean,"drives": boolean | null,"email": string | null,"ext_number": string | null,"extra": NonNullable<Json>,"first_names": string | null,"fiscal_address": Json | null,"fiscal_address_same": boolean | null,"fiscal_name": string | null,"fiscal_regime": string | null,"gender": string | null,"group_main_id": string | null,"id": string,"incorporation_date": string | null,"insurers": (string)[],"int_number": string | null,"last_name_1": string | null,"last_name_2": string | null,"lines": (string)[],"mercantile_folio": string | null,"municipality": string | null,"name": string,"nationality": string | null,"notes": string | null,"occupation": string | null,"other_insurance": boolean | null,"other_insurer": string | null,"pep": boolean | null,"pep_agency": string | null,"pep_role": string | null,"person_type": string | null,"phone": string | null,"phone_type": string | null,"postal_code": string | null,"relationship": string | null,"rfc": string | null,"search_text": string | null,"state": string | null,"street": string | null,"updated_at": string,"conditions": boolean | null,"conditions_status": string | null,"economic_dependent": boolean | null,"income_range": string | null,"marital_status": string | null,"medical_service": string | null,"medical_service_other": string | null,"retirement": string | null,"retirement_other": string | null,"wa_id": string | null
@@ -387,14 +425,14 @@ isOneToOne: true
                   ]
                 },"vehicles": {
                   Row: {
-                    "agent_id": string,"brand": string | null,"circulation_state": string | null,"contact_id": string | null,"created_at": string,"description": string | null,"engine_number": string | null,"extra": NonNullable<Json>,"gnp_catalog_key": string | null,"id": string,"insured": boolean,"model_year": number | null,"origin": string,"plates": string | null,"source": Json | null,"sub_brand": string | null,"updated_at": string,"use": string | null,"vehicle_type": string | null,"vin": string | null
+                    "agent_id": string,"brand": string | null,"circulation_state": string | null,"contact_id": string | null,"created_at": string,"description": string | null,"engine_number": string | null,"extra": NonNullable<Json>,"gnp_catalog_key": string | null,"id": string,"insured": boolean,"model_year": number | null,"origin": string,"plates": string | null,"source": Json | null,"sub_brand": string | null,"updated_at": string,"use": string | null,"vehicle_type": string | null,"version": string | null,"vin": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"brand"?: string | null,"circulation_state"?: string | null,"contact_id"?: string | null,"created_at"?: string,"description"?: string | null,"engine_number"?: string | null,"extra"?: NonNullable<Json>,"gnp_catalog_key"?: string | null,"id"?: string,"insured"?: boolean,"model_year"?: number | null,"origin"?: string,"plates"?: string | null,"source"?: Json | null,"sub_brand"?: string | null,"updated_at"?: string,"use"?: string | null,"vehicle_type"?: string | null,"vin"?: string | null
+                    "agent_id": string,"brand"?: string | null,"circulation_state"?: string | null,"contact_id"?: string | null,"created_at"?: string,"description"?: string | null,"engine_number"?: string | null,"extra"?: NonNullable<Json>,"gnp_catalog_key"?: string | null,"id"?: string,"insured"?: boolean,"model_year"?: number | null,"origin"?: string,"plates"?: string | null,"source"?: Json | null,"sub_brand"?: string | null,"updated_at"?: string,"use"?: string | null,"vehicle_type"?: string | null,"version"?: string | null,"vin"?: string | null
                   }
                   Update: {
-                    "agent_id"?: string,"brand"?: string | null,"circulation_state"?: string | null,"contact_id"?: string | null,"created_at"?: string,"description"?: string | null,"engine_number"?: string | null,"extra"?: NonNullable<Json>,"gnp_catalog_key"?: string | null,"id"?: string,"insured"?: boolean,"model_year"?: number | null,"origin"?: string,"plates"?: string | null,"source"?: Json | null,"sub_brand"?: string | null,"updated_at"?: string,"use"?: string | null,"vehicle_type"?: string | null,"vin"?: string | null
+                    "agent_id"?: string,"brand"?: string | null,"circulation_state"?: string | null,"contact_id"?: string | null,"created_at"?: string,"description"?: string | null,"engine_number"?: string | null,"extra"?: NonNullable<Json>,"gnp_catalog_key"?: string | null,"id"?: string,"insured"?: boolean,"model_year"?: number | null,"origin"?: string,"plates"?: string | null,"source"?: Json | null,"sub_brand"?: string | null,"updated_at"?: string,"use"?: string | null,"vehicle_type"?: string | null,"version"?: string | null,"vin"?: string | null
                   }
                   Relationships: [
                     {

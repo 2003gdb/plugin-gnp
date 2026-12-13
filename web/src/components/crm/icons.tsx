@@ -176,6 +176,20 @@ export const XCircleIcon = (): JSX.Element => (
   </Icon>
 );
 
+export const ExternalLinkIcon = (): JSX.Element => (
+  <Icon>
+    <path d="M14 5h5v5M10 14 19 5" />
+    <path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
+  </Icon>
+);
+
+export const DownloadIcon = (): JSX.Element => (
+  <Icon>
+    <path d="M12 4v11m0 0-4-4m4 4 4-4" />
+    <path d="M5 18h14" />
+  </Icon>
+);
+
 /** A small round button that shows only an icon; the label is for screen readers and the tooltip. */
 export function IconButton(props: {
   label: string;
