@@ -38,6 +38,7 @@ export type FamilyMember = Pick<
   | 'updated_at'
   | 'relationship'
   | 'age'
+  | 'birth_date'
   | 'gender'
   | 'phone'
   | 'drives'

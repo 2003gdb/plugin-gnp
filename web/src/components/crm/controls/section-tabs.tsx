@@ -7,6 +7,7 @@ import { useId, useState, type JSX, type KeyboardEvent, type ReactNode } from 'r
 export interface SectionTab<T extends string> {
   readonly id: T;
   readonly label: string;
+  readonly Icon?: (() => JSX.Element) | undefined;
 }
 
 export function SectionTabs<T extends string>({
@@ -54,12 +55,20 @@ export function SectionTabs<T extends string>({
               onKeyDown={(event) => {
                 move(event, index);
               }}
-              className={`inline-flex min-h-8 shrink-0 items-center rounded-md px-3 py-1.5 text-[13px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 ${
+              className={`inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 ${
                 selected
                   ? 'bg-white font-semibold text-neutral-900 shadow-sm ring-1 ring-neutral-200/70'
                   : 'font-medium text-neutral-600 hover:text-neutral-900'
               }`}
             >
+              {tab.Icon === undefined ? null : (
+                <span
+                  aria-hidden
+                  className={`[&>svg]:size-3.5 ${selected ? 'text-neutral-700' : 'text-neutral-400'}`}
+                >
+                  <tab.Icon />
+                </span>
+              )}
               {tab.label}
             </button>
           );
