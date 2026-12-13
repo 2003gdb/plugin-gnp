@@ -2,6 +2,8 @@
 import { URGENT_RENEWAL_DAYS, type PortfolioState } from '@/lib/crm/carrier-status';
 import type { Tone } from './avatar';
 
+export const REJECTED_PAYMENT_LABEL = 'Cobro Rechazado';
+
 export interface PolicyStateInput {
   readonly state: PortfolioState;
   readonly urgencyDays: number | null;

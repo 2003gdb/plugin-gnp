@@ -1,19 +1,22 @@
 'use client';
 
-// The review's building blocks: one editable field with its "Revisa" mark, and the phone.
-import type { JSX } from 'react';
-import { fieldDef, type Entity } from '@/lib/crm/portfolio-fields';
-import { FieldInput } from '../portfolio/edit-field';
+// The review's building blocks: the shared field controls bound to the draft, with their "Revisa"
+// mark and the other readings of a value, and the phone.
+import type { JSX, ReactNode } from 'react';
+import { fieldDef, isMoney, type Entity } from '@/lib/crm/portfolio-fields';
+import { FIELD_GRID } from '../controls/form-section';
+import { FieldControl, settledText } from '../controls/field-control';
+import { PropRow } from '../controls/field';
+import { TextInput } from '../controls/text-input';
+import { WarningIcon } from '../icons';
 import { fieldKey, type DraftState, type Target } from './draft';
 
 export type OnEdit = (target: Target, field: string, value: string) => void;
 
-const LABEL = 'block space-y-1 text-xs text-neutral-500';
-
 function ReviewMark(): JSX.Element {
   return (
-    <span className="inline-flex items-center gap-1 text-amber-700">
-      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+    <span className="inline-flex items-center gap-1 font-normal text-amber-700 [&>svg]:size-3.5">
+      <WarningIcon />
       Revisa
     </span>
   );
@@ -26,27 +29,54 @@ export function DraftFields(props: {
   values: Readonly<Record<string, string>>;
   state: DraftState;
   onEdit: OnEdit;
+  /** A control that goes first in the same grid (the phone before the email). */
+  lead?: ReactNode;
 }): JSX.Element {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className={FIELD_GRID}>
+      {props.lead}
       {props.fields.map((field) => {
         const def = fieldDef(props.entity, field);
         if (def === undefined) return null;
-        const doubt = props.state.review.has(fieldKey(props.target, field));
+        const key = fieldKey(props.target, field);
+        const choices = props.state.alternatives[key];
+        const read = props.values[field] ?? props.state.saved[key] ?? '';
+        // A read amount may carry its "$": the sign is drawn outside the box.
+        const value = isMoney(def) ? read.replaceAll('$', '') : read;
+        const choose = (next: string): void => {
+          props.onEdit(props.target, field, next);
+        };
         return (
-          <label key={field} className={LABEL}>
-            <span className="flex items-center gap-2">
-              {def.label}
-              {doubt ? <ReviewMark /> : null}
-            </span>
-            <FieldInput
+          <div key={field} className="min-w-0 space-y-1.5">
+            <FieldControl
               def={def}
-              value={props.values[field] ?? ''}
-              onChange={(value) => {
-                props.onEdit(props.target, field, value);
+              value={value}
+              stacked
+              mark={props.state.review.has(key) ? <ReviewMark /> : undefined}
+              onChange={choose}
+              onBlur={() => {
+                const settled = settledText(def, value);
+                if (settled !== value) choose(settled);
               }}
             />
-          </label>
+            {choices === undefined ? null : (
+              <div role="group" aria-label={`Opciones para ${def.label}`} className="space-y-1">
+                {choices.map((choice) => (
+                  <button
+                    key={choice.source}
+                    type="button"
+                    aria-pressed={choice.value === value}
+                    className="block w-full rounded-md px-2 py-1 text-left text-xs break-words text-neutral-600 hover:bg-neutral-100 aria-pressed:bg-neutral-100 aria-pressed:text-neutral-900"
+                    onClick={() => {
+                      choose(choice.value);
+                    }}
+                  >
+                    <span className="font-medium">{choice.source}</span> · {choice.value}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         );
       })}
     </div>
@@ -60,43 +90,41 @@ export function PhoneField(props: {
   required: boolean;
   onChange: (part: 'countryCode' | 'number', value: string) => void;
 }): JSX.Element {
-  const input = 'rounded-md border border-neutral-300 px-3 py-2 text-sm';
   return (
-    <fieldset className={LABEL}>
-      <legend className="pb-1">
-        Teléfono{props.required ? <span className="text-red-700"> *</span> : null}
-      </legend>
-      <div className="flex gap-2">
-        <label className="flex items-center gap-1">
-          <span aria-hidden="true" className="text-sm text-neutral-500">
-            +
-          </span>
-          <input
-            aria-label="Lada del país"
-            className={`${input} w-16`}
+    <PropRow
+      label="Teléfono"
+      stacked
+      mark={props.required ? <span className="text-red-700">*</span> : undefined}
+    >
+      <div className="flex divide-x divide-neutral-200">
+        <div className="w-20 shrink-0">
+          <TextInput
+            label="Lada del país"
+            prefix="+"
             inputMode="numeric"
             maxLength={4}
+            placeholder="52"
             value={props.countryCode}
-            onChange={(event) => {
-              props.onChange('countryCode', event.target.value);
+            onChange={(value) => {
+              props.onChange('countryCode', value);
             }}
           />
-        </label>
-        <input
-          aria-label="Número"
-          className={`${input} min-w-0 flex-1`}
-          type="tel"
-          autoComplete="off"
-          inputMode="tel"
-          maxLength={20}
-          required={props.required}
-          placeholder="10 dígitos"
-          value={props.number}
-          onChange={(event) => {
-            props.onChange('number', event.target.value);
-          }}
-        />
+        </div>
+        <div className="min-w-0 flex-1">
+          <TextInput
+            label="Número"
+            type="tel"
+            inputMode="tel"
+            maxLength={20}
+            required={props.required}
+            placeholder="10 dígitos"
+            value={props.number}
+            onChange={(value) => {
+              props.onChange('number', value);
+            }}
+          />
+        </div>
       </div>
-    </fieldset>
+    </PropRow>
   );
 }

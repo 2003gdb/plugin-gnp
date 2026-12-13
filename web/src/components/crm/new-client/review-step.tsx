@@ -1,15 +1,23 @@
 'use client';
 
 // Step 2: the client as the card will show them, every field editable, and ✓ Confirmar at the bottom.
-import type { JSX } from 'react';
+// Same sections, icons and inputs as the policy details on the card.
+import { useState, type JSX } from 'react';
+import type { Portfolio } from '@/lib/crm/portfolio-types';
+import { vehicleLabel } from '../portfolio/vehicle-label';
+import type { Slot } from './use-document-reader';
 import {
   MAX_POLICIES,
   POLICY_FIELDS,
   VEHICLE_FIELDS,
   type ExistingClient,
 } from '@/lib/crm/new-client';
-import { CheckIcon } from '../icons';
-import { PropSection } from '../props';
+import { Button } from '../controls/button';
+import { PropRow } from '../controls/field';
+import { FormSection } from '../controls/form-section';
+import { SelectInput } from '../controls/select-input';
+import { CarIcon, CheckIcon, PhoneIcon, PinIcon, PlusIcon, UserIcon } from '../icons';
+import { policyCreationSections } from '../portfolio/policy-sections';
 import type { DraftState, Target } from './draft';
 import { DraftFields, PhoneField, type OnEdit } from './review-fields';
 
@@ -36,6 +44,11 @@ const ADDRESS = [
 export interface ReviewProps {
   state: DraftState;
   matches: readonly ExistingClient[];
+  portfolio?: Portfolio | undefined;
+  fixedExisting?: boolean | undefined;
+  policyOnly?: boolean | undefined;
+  uploadedSlots?: readonly Slot[] | undefined;
+  onSelectVehicle?: ((index: number, id: string) => void) | undefined;
   /** The existing client this draft completes, if the agent chose one. */
   existing: ExistingClient | undefined;
   error: string | undefined;
@@ -50,81 +63,147 @@ export interface ReviewProps {
 export function ReviewStep(props: ReviewProps): JSX.Element {
   const { draft } = props.state;
   const person: Target = { group: 'person' };
+  const slots = props.uploadedSlots ?? [];
+  const all = props.policyOnly !== true && (props.existing === undefined || slots.length === 0);
+  const showPerson = all || slots.includes('ine');
+  const showAddress = showPerson || slots.includes('domicilio');
+  const showVehicle = slots.some((slot) => slot === 'tarjeta' || slot === 'factura');
+  const showPolicy = all || props.policyOnly === true || slots.includes('poliza');
   return (
-    <div className="space-y-6">
+    <div className="@container">
       <ExistingBanner {...props} />
-      <PropSection title="Persona">
-        <DraftFields
-          entity="contact"
-          fields={PERSON}
-          target={person}
-          values={draft.person}
-          state={props.state}
-          onEdit={props.onEdit}
-        />
-      </PropSection>
-      <PropSection title="Contacto">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <PhoneField
-            {...draft.phone}
-            required={props.existing === undefined}
-            onChange={props.onPhone}
-          />
+      {showPerson ? (
+        <>
+          <FormSection title="Persona" Icon={UserIcon}>
+            <DraftFields
+              entity="contact"
+              fields={PERSON}
+              target={person}
+              values={draft.person}
+              state={props.state}
+              onEdit={props.onEdit}
+            />
+          </FormSection>
+          <FormSection title="Contacto" Icon={PhoneIcon}>
+            <DraftFields
+              entity="contact"
+              fields={['email']}
+              target={person}
+              values={draft.person}
+              state={props.state}
+              onEdit={props.onEdit}
+              lead={
+                <PhoneField
+                  {...draft.phone}
+                  required={props.existing === undefined}
+                  onChange={props.onPhone}
+                />
+              }
+            />
+          </FormSection>
+        </>
+      ) : null}
+      {showAddress ? (
+        <FormSection title="Domicilio" Icon={PinIcon}>
           <DraftFields
             entity="contact"
-            fields={['email']}
+            fields={ADDRESS}
             target={person}
             values={draft.person}
             state={props.state}
             onEdit={props.onEdit}
           />
-        </div>
-      </PropSection>
-      <PropSection title="Domicilio">
-        <DraftFields
-          entity="contact"
-          fields={ADDRESS}
-          target={person}
-          values={draft.person}
-          state={props.state}
-          onEdit={props.onEdit}
+        </FormSection>
+      ) : null}
+      {draft.policies.map((_, index) => (
+        <PolicyFields
+          key={index}
+          {...props}
+          index={index}
+          showPolicy={showPolicy}
+          allowVehicle={all || showVehicle}
+          showVehicle={showVehicle && index === 0}
         />
-      </PropSection>
-      {draft.policies.map((policy, index) => (
-        <PolicyFields key={index} {...props} index={index} />
       ))}
-      {draft.policies.length < MAX_POLICIES ? (
-        <button
-          type="button"
-          className="text-[13px] text-neutral-500 underline underline-offset-2"
-          onClick={props.onAddPolicy}
-        >
-          + Otra póliza
-        </button>
+      {showPolicy && draft.policies.length < MAX_POLICIES ? (
+        <div className="pb-4">
+          <Button variant="ghost" size="sm" icon={<PlusIcon />} onClick={props.onAddPolicy}>
+            Otra póliza
+          </Button>
+        </div>
       ) : null}
       <ConfirmBar {...props} />
     </div>
   );
 }
 
-function PolicyFields(props: ReviewProps & { index: number }): JSX.Element {
+function PolicyFields(
+  props: ReviewProps & {
+    index: number;
+    showPolicy: boolean;
+    allowVehicle: boolean;
+    showVehicle: boolean;
+  },
+): JSX.Element {
+  const [expanded, setExpanded] = useState(false);
   const policy = props.state.draft.policies[props.index];
-  const title = props.index === 0 ? 'Póliza' : `Póliza ${String(props.index + 1)}`;
   if (policy === undefined) return <></>;
+  const vehicles = props.portfolio?.vehicles ?? [];
+  const several = props.state.draft.policies.length > 1;
+  const showCar =
+    props.showVehicle ||
+    expanded ||
+    policy.standaloneVehicle === true ||
+    policy.fields['line'] === 'autos';
+
   return (
     <>
-      <PropSection title={title}>
-        <DraftFields
-          entity="policy"
-          fields={POLICY_FIELDS}
-          target={{ group: 'fields', index: props.index }}
-          values={policy.fields}
-          state={props.state}
-          onEdit={props.onEdit}
-        />
-      </PropSection>
-      {policy.fields['line'] === 'autos' ? (
-        <PropSection title="Carro">
+      {props.showPolicy ? (
+        <>
+          {several ? (
+            <h3 className="border-t border-neutral-200/70 pt-4 text-sm font-semibold">
+              Póliza {props.index + 1}
+            </h3>
+          ) : null}
+          {policy.existingPolicyId !== undefined ? (
+            <p className="pt-2 text-sm text-neutral-600">
+              El archivo se agregará a la póliza {policy.fields['policy_number']}.
+            </p>
+          ) : null}
+          {policyCreationSections(POLICY_FIELDS).map(({ title, Icon, fields }) => (
+            <FormSection key={title} title={title} Icon={Icon}>
+              <DraftFields
+                entity="policy"
+                fields={fields}
+                target={{ group: 'fields', index: props.index }}
+                values={policy.fields}
+                state={props.state}
+                onEdit={props.onEdit}
+              />
+            </FormSection>
+          ))}
+        </>
+      ) : null}
+      {showCar ? (
+        <FormSection title="Carro" Icon={CarIcon}>
+          {vehicles.length > 0 ? (
+            <div className="mb-2.5">
+              <PropRow label="Vincular con un auto" stacked>
+                <SelectInput
+                  label="Vincular con un auto"
+                  value={policy.existingVehicleId ?? ''}
+                  options={[
+                    { value: '', label: 'Auto nuevo' },
+                    ...vehicles.map((car) => ({
+                      value: car.id,
+                      label: carName(car),
+                    })),
+                  ]}
+                  onChange={(id) => props.onSelectVehicle?.(props.index, id)}
+                />
+              </PropRow>
+            </div>
+          ) : null}
           <DraftFields
             entity="vehicle"
             fields={VEHICLE_FIELDS}
@@ -133,26 +212,51 @@ function PolicyFields(props: ReviewProps & { index: number }): JSX.Element {
             state={props.state}
             onEdit={props.onEdit}
           />
-        </PropSection>
+        </FormSection>
+      ) : props.allowVehicle ? (
+        <div className="pb-4">
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={<PlusIcon />}
+            onClick={() => {
+              setExpanded(true);
+            }}
+          >
+            Agregar auto
+          </Button>
+        </div>
       ) : null}
     </>
   );
 }
 
+function carName(car: Parameters<typeof vehicleLabel>[0] & { vin?: string | null }): string {
+  const label = vehicleLabel(car);
+  return label !== '' ? label : (car.vin ?? 'Auto sin datos');
+}
+
 function ExistingBanner(props: ReviewProps): JSX.Element | null {
   if (props.existing !== undefined)
     return (
-      <div role="status" className="rounded-lg bg-neutral-100 px-4 py-3 text-sm">
-        Se completará a <strong>{props.existing.name}</strong>. Solo se llenan sus datos vacíos.{' '}
-        <button
-          type="button"
-          className="underline underline-offset-2"
-          onClick={() => {
-            props.onExisting(undefined);
-          }}
-        >
-          Crear nuevo
-        </button>
+      <div
+        role="status"
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-neutral-100 px-4 py-3 text-sm"
+      >
+        <span>
+          Se guardará en la ficha de <strong>{props.existing.name}</strong>.
+        </span>
+        {props.fixedExisting === true ? null : (
+          <Button
+            variant="link"
+            size="sm"
+            onClick={() => {
+              props.onExisting(undefined);
+            }}
+          >
+            Crear nuevo
+          </Button>
+        )}
       </div>
     );
   const match = props.matches[0];
@@ -162,15 +266,15 @@ function ExistingBanner(props: ReviewProps): JSX.Element | null {
       <p>
         Parece que ya existe: <strong>{match.name}</strong> ({match.reason.toLowerCase()}).
       </p>
-      <button
-        type="button"
-        className="press rounded-md border border-amber-300 bg-white px-3 py-1.5"
+      <Button
+        variant="secondary"
+        size="sm"
         onClick={() => {
           props.onExisting(match);
         }}
       >
         Completar a {match.name}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -183,15 +287,15 @@ function ConfirmBar(props: ReviewProps): JSX.Element {
           {props.error}
         </p>
       )}
-      <button
-        type="button"
+      <Button
+        variant="primary"
+        block
         disabled={props.saving}
-        className="press inline-flex w-full items-center justify-center gap-1.5 rounded-md bg-neutral-900 px-3 py-2.5 text-sm font-medium text-white disabled:opacity-40"
+        icon={<CheckIcon />}
         onClick={props.onConfirm}
       >
-        <CheckIcon />
         {props.saving ? 'Guardando…' : 'Confirmar'}
-      </button>
+      </Button>
     </div>
   );
 }

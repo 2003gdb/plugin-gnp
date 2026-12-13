@@ -50,8 +50,7 @@ export function ClientDrawer(props: Props): JSX.Element {
   function pick(next: Tab): void {
     setTab(next);
     const url = new URL(window.location.href);
-    if (next === 'datos') url.searchParams.delete('tab');
-    else url.searchParams.set('tab', next);
+    url.searchParams.set('tab', next);
     window.history.replaceState(window.history.state, '', url);
   }
   return (

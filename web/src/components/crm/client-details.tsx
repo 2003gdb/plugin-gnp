@@ -6,7 +6,8 @@ import { useContactEditing } from './contact-editing';
 import { LineTag } from './line-badge';
 import { NameReview } from './name-review';
 import { FieldRow } from './portfolio/edit-field';
-import { PropRow, PropSection, TextProp } from './props';
+import { FIELD_GRID } from './controls/form-section';
+import { TextProp } from './props';
 
 const NAME_FIELDS = ['first_names', 'last_name_1', 'last_name_2'] as const;
 
@@ -18,11 +19,15 @@ export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element
     person !== undefined &&
     person.person_type !== 'moral' &&
     NAME_FIELDS.every((field) => person[field] === null);
+  const target =
+    person === undefined
+      ? undefined
+      : { entity: 'contact' as const, id: person.id, updatedAt: person.updated_at };
   return (
-    <div className="space-y-6">
-      <PropSection title="Relación comercial">
+    <div className={FIELD_GRID}>
         {person === undefined || person.person_type === 'moral' ? (
           <TextProp
+            stacked
             label="Nombre"
             value={detail.name}
             maxLength={80}
@@ -30,32 +35,29 @@ export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element
             commit={(value) => editing.save('name', value, { name: value.trim() })}
           />
         ) : needsReview ? (
-          <NameReview key={detail.id} detail={detail} />
+          <div className="col-span-full">
+            <NameReview key={detail.id} detail={detail} />
+          </div>
         ) : (
           NAME_FIELDS.map((field) => {
             const def = fieldDef('contact', field);
-            return def === undefined ? null : (
-              <FieldRow
-                key={field}
-                def={def}
-                value={person[field]}
-                target={{ entity: 'contact', id: person.id, updatedAt: person.updated_at }}
-              />
+            return def === undefined || target === undefined ? null : (
+              <FieldRow key={field} def={def} value={person[field]} target={target} stacked />
             );
           })
         )}
-        <PropRow label="Ramos contratados">
+        <div className="col-span-full grid gap-1">
+          <span className="px-2 text-xs font-medium text-neutral-600">Ramos contratados</span>
           {detail.lines.length === 0 ? (
-            <p className="px-1 py-2 text-[13px] text-neutral-700">—</p>
+            <p className="px-2 text-[13px] text-neutral-500">—</p>
           ) : (
-            <div className="flex flex-wrap gap-1 px-1 py-2">
+            <div className="flex flex-wrap gap-1 px-2">
               {detail.lines.map((line) => (
                 <LineTag key={line} line={line} />
               ))}
             </div>
           )}
-        </PropRow>
-      </PropSection>
+        </div>
     </div>
   );
 }

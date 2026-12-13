@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } 
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
-import { listPaths, listHref, parseTab, type ListQuery } from '@/lib/crm/list-query';
+import { listPaths, listHref, panelTab, parseTab, type ListQuery } from '@/lib/crm/list-query';
 import { AttentionQueueView } from './attention-v2/attention-queue-view';
 import {
   summaryRowFromTask,
@@ -194,6 +194,7 @@ export function ClientsView(props: Props): JSX.Element {
   const panel = usePanelNavigation(props.initialId, details.show);
   const { sentinel, ...list } = useClientRows(props);
   const { path, cases } = listPaths(props.viewAs);
+  const defaultTab = panelTab(props.query, undefined);
   function change(patch: Partial<ClientDetail>): void {
     if (panel.id === null) return;
     details.change(panel.id, patch);
@@ -222,10 +223,10 @@ export function ClientsView(props: Props): JSX.Element {
           <div className="overflow-x-auto">
             <PoliciesTable
               policies={props.policies ?? []}
-              hrefFor={(id) => listHref(props.query, { path, cliente: id, tab: 'cotizacion' })}
+              hrefFor={(id) => listHref(props.query, { path, cliente: id, tab: defaultTab })}
               openId={panel.id}
               onOpen={(id) => {
-                panel.open(id, 'cotizacion');
+                panel.open(id, defaultTab);
               }}
               onPrefetch={details.prefetch}
             />
@@ -237,10 +238,10 @@ export function ClientsView(props: Props): JSX.Element {
         <div className="overflow-x-auto">
           <ClientsTable
             clients={list.rows}
-            hrefFor={(id) => listHref(props.query, { path, cliente: id, tab: 'cotizacion' })}
+            hrefFor={(id) => listHref(props.query, { path, cliente: id, tab: defaultTab })}
             openId={panel.id}
             onOpen={(id) => {
-              panel.open(id, 'cotizacion');
+              panel.open(id, defaultTab);
             }}
             onPrefetch={details.prefetch}
           />
@@ -252,11 +253,11 @@ export function ClientsView(props: Props): JSX.Element {
     </>
   );
 }
-/** The panel tab a client opens on: explicit click choice, URL's for the first one, or Perfil. */
+/** Honor the clicked tab or deep link before falling back to the current list. */
 function openingTab(props: Props, id: string | null, preferred: Tab | undefined): Tab {
   if (preferred !== undefined) return preferred;
   if (props.initialId !== null && props.initialId === id) return props.initialTab;
-  return 'datos';
+  return panelTab(props.query, undefined);
 }
 function summaryFromQueue(queue: AttentionQueue, contactId: string): ClientRow | undefined {
   for (const bucket of [queue.urgent, queue.next, queue.contacted, queue.done]) {

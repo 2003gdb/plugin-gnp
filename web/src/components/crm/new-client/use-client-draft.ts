@@ -1,66 +1,57 @@
 'use client';
 
-// The draft's state for the dialog: typed edits, plus the INE and policy readings merged in.
 import { useState } from 'react';
+import { readAddressProof } from '@/lib/crm/document-extraction/address-proof';
 import { readIne } from '@/lib/crm/document-extraction/ine';
 import { readPolicy } from '@/lib/crm/document-extraction/policy';
+import { readVehicleDocument } from '@/lib/crm/document-extraction/vehicle-document';
+import type { Portfolio } from '@/lib/crm/portfolio-types';
 import {
   addPolicy,
+  changePhone,
   edit,
   initialDraft,
-  withPerson,
-  withPolicy,
+  selectExisting,
+  selectVehicle,
+  withDocument,
   type DraftState,
   type Target,
 } from './draft';
+import type { Slot } from './use-document-reader';
 
 export interface ClientDraft {
   readonly state: DraftState;
   readonly edit: (target: Target, field: string, value: string) => void;
   readonly setPhone: (part: 'countryCode' | 'number', value: string) => void;
   readonly addPolicy: () => void;
-  readonly setExisting: (id: string | undefined) => void;
-  /** Reads the INE text into the draft; returns how many fields the document gave. */
-  readonly readIne: (text: string) => number;
-  /** Reads the policy text into the first policy; returns how many fields the document gave. */
-  readonly readPolicy: (text: string) => number;
+  readonly setExisting: (id: string | undefined, portfolio?: Portfolio) => void;
+  readonly selectVehicle: (index: number, id: string) => void;
+  readonly readDocument: (slot: Slot, text: string) => number;
 }
 
-export function useClientDraft(): ClientDraft {
-  const [state, setState] = useState(initialDraft);
+function extract(slot: Slot, text: string) {
+  if (slot === 'ine') return { person: readIne(text, new Date()) };
+  if (slot === 'domicilio') return { person: readAddressProof(text) };
+  if (slot === 'poliza') {
+    const read = readPolicy(text);
+    return { fields: read.policy, vehicle: read.vehicle };
+  }
+  return { vehicle: readVehicleDocument(text) };
+}
+
+export function useClientDraft(portfolio?: Portfolio): ClientDraft {
+  const [state, setState] = useState(() => initialDraft(portfolio));
   return {
     state,
-    edit: (target, field, value) => {
-      setState((current) => edit(current, { target, field }, value));
-    },
-    setPhone: (part, value) => {
-      setState((current) => ({
-        ...current,
-        draft: { ...current.draft, phone: { ...current.draft.phone, [part]: value } },
-      }));
-    },
-    addPolicy: () => {
-      setState(addPolicy);
-    },
-    setExisting: (id) => {
-      setState((current) => {
-        const { person, phone, policies } = current.draft;
-        const draft = { person, phone, policies };
-        return {
-          ...current,
-          draft: id === undefined ? draft : { ...draft, existingContactId: id },
-        };
-      });
-    },
-    readIne: (text) => {
-      const reads = readIne(text, new Date());
-      setState((current) => withPerson(current, reads));
-      return Object.keys(reads).length;
-    },
-    readPolicy: (text) => {
-      const read = readPolicy(text);
-      setState((current) => withPolicy(current, read));
-      return Object.keys(read.policy).length + Object.keys(read.vehicle).length;
+    edit: (target, field, value) => { setState((current) => edit(current, { target, field }, value)); },
+    setPhone: (part, value) => { setState((current) => changePhone(current, part, value)); },
+    addPolicy: () => { setState(addPolicy); },
+    setExisting: (id, existing) => { setState((current) => selectExisting(current, id, existing)); },
+    selectVehicle: (index, id) => { setState((current) => selectVehicle(current, index, id)); },
+    readDocument: (slot, text) => {
+      const data = text.trim() === '' ? undefined : extract(slot, text);
+      setState((current) => withDocument(current, slot, data));
+      return Object.values(data ?? {}).reduce((sum, group) => sum + Object.keys(group).length, 0);
     },
   };
 }

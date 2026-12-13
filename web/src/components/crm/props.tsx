@@ -2,40 +2,17 @@
 
 // Property rows for the client panel: label on the left, an editable value on the right that looks
 // like text until hovered or focused. Each one autosaves (see use-autosave.ts).
-import { useId, useState } from 'react';
-import type { JSX, ReactNode } from 'react';
+import { useState } from 'react';
+import type { JSX } from 'react';
+import { DateInput } from './controls/date-input';
+import { PropRow } from './controls/field';
+import { SelectInput } from './controls/select-input';
+import { TextInput } from './controls/text-input';
 import { useAutosave } from './use-autosave';
 
+export { PropRow, SelectWithChevron } from './controls/field';
+
 type Result = { ok: true } | { ok: false; error: string };
-
-// The hover tint is off while another field has focus: after Tab the pointer still rests on the
-// row just left, and it must not look like the active one.
-const EDITABLE =
-  'w-full rounded-md bg-transparent px-2 py-1.5 text-[14px] text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 [body:not(:has(:is(input,textarea,select):focus))_&:hover]:bg-neutral-100/80 focus:bg-white focus:ring-1 focus:ring-neutral-300';
-
-export function PropRow({ label, children }: { label: string; children: ReactNode }): JSX.Element {
-  return (
-    <div className="grid grid-cols-[112px_minmax(0,1fr)] items-start gap-2">
-      <span className="pt-2 text-[13px] text-neutral-500">{label}</span>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-export function PropSection({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}): JSX.Element {
-  return (
-    <section className="space-y-0.5">
-      <h3 className="label-caps px-0 pb-1.5 font-medium text-neutral-400">{title}</h3>
-      {children}
-    </section>
-  );
-}
 
 interface TextPropProps {
   label: string;
@@ -43,9 +20,11 @@ interface TextPropProps {
   commit: (value: string) => Promise<Result>;
   placeholder?: string;
   multiline?: boolean;
-  inputMode?: 'numeric' | undefined;
+  inputMode?: 'numeric' | 'decimal' | undefined;
+  prefix?: string | undefined;
   maxLength?: number;
   disabled?: boolean;
+  stacked?: boolean | undefined;
   /** Values offered while typing (what César already wrote elsewhere). */
   suggestions?: readonly string[];
   /** How the value reads once the field is left (money as $1,000.00). */
@@ -55,50 +34,28 @@ interface TextPropProps {
 export function TextProp(props: TextPropProps): JSX.Element {
   const [value, setValue] = useState(props.value);
   const autosave = useAutosave(props.commit);
-  const listId = useId();
-  const common = {
-    'aria-label': props.label,
-    disabled: props.disabled,
-    value,
-    placeholder: props.placeholder ?? 'Vacío',
-    maxLength: props.maxLength ?? 200,
-    onBlur: () => {
-      autosave.flush();
-      if (props.format !== undefined) setValue(props.format(value));
-    },
-    className: EDITABLE,
-  };
   return (
-    <PropRow label={props.label}>
-      {props.multiline === true ? (
-        <textarea
-          {...common}
-          rows={1}
-          className={`${EDITABLE} field-sizing-content min-h-9 resize-none`}
-          onChange={(e) => {
-            setValue(e.target.value);
-            autosave.schedule(e.target.value);
-          }}
-        />
-      ) : (
-        <input
-          {...common}
-          inputMode={props.inputMode}
-          autoComplete="off"
-          list={props.suggestions === undefined ? undefined : listId}
-          onChange={(e) => {
-            setValue(e.target.value);
-            autosave.schedule(e.target.value);
-          }}
-        />
-      )}
-      {props.suggestions === undefined ? null : (
-        <datalist id={listId}>
-          {props.suggestions.map((v) => (
-            <option key={v} value={v} />
-          ))}
-        </datalist>
-      )}
+    <PropRow label={props.label} stacked={props.stacked}>
+      <TextInput
+        label={props.label}
+        value={value}
+        placeholder={props.placeholder}
+        multiline={props.multiline}
+        inputMode={props.inputMode}
+        prefix={props.prefix}
+        maxLength={props.maxLength}
+        disabled={props.disabled}
+        suggestions={props.suggestions}
+        dirty={props.stacked === true ? value !== props.value : undefined}
+        onChange={(next) => {
+          setValue(next);
+          autosave.schedule(next);
+        }}
+        onBlur={() => {
+          autosave.flush();
+          if (props.format !== undefined) setValue(props.format(value));
+        }}
+      />
     </PropRow>
   );
 }
@@ -112,12 +69,17 @@ export function ChoiceProp(props: {
   options: readonly (readonly [string, string])[];
   commit: (value: string) => Promise<Result>;
   disabled?: boolean;
+  /** Label above the choices, like the boxed fields of a form. */
+  stacked?: boolean | undefined;
 }): JSX.Element {
   const [value, setValue] = useState(props.value);
   const autosave = useAutosave(props.commit);
-  return (
-    <PropRow label={props.label}>
-      <div className="flex flex-wrap gap-1.5 px-1 py-1.5" role="group" aria-label={props.label}>
+  const chips = (
+    <div
+      className={`flex flex-wrap gap-1.5 ${props.stacked === true ? 'px-2 py-1' : 'px-1 py-1.5'}`}
+      role="group"
+      aria-label={props.label}
+    >
         {props.options.map(([option, text]) => {
           const on = value === option;
           return (
@@ -137,14 +99,22 @@ export function ChoiceProp(props: {
             </button>
           );
         })}
-      </div>
-    </PropRow>
+    </div>
   );
+  if (props.stacked === true)
+    return (
+      <div className="grid min-w-0 content-start gap-0.5">
+        <span className="px-2 text-xs font-medium text-neutral-600">{props.label}</span>
+        {chips}
+      </div>
+    );
+  return <PropRow label={props.label}>{chips}</PropRow>;
 }
 
 interface SelectPropProps<T extends string> {
   label: string;
   disabled?: boolean;
+  stacked?: boolean | undefined;
   value: T;
   options: readonly { value: T; label: string }[];
   commit: (value: T) => Promise<Result>;
@@ -154,25 +124,17 @@ export function SelectProp<T extends string>(props: SelectPropProps<T>): JSX.Ele
   const [value, setValue] = useState(props.value);
   const autosave = useAutosave(props.commit);
   return (
-    <PropRow label={props.label}>
-      <select
-        aria-label={props.label}
+    <PropRow label={props.label} stacked={props.stacked}>
+      <SelectInput
+        label={props.label}
         disabled={props.disabled}
         value={value}
-        onChange={(e) => {
-          const next = props.options.find((o) => o.value === e.target.value)?.value;
-          if (next === undefined) return;
+        options={props.options}
+        onChange={(next) => {
           setValue(next);
           autosave.now(next);
         }}
-        className={`${EDITABLE} cursor-pointer appearance-none`}
-      >
-        {props.options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+      />
     </PropRow>
   );
 }
@@ -182,26 +144,26 @@ export function DateProp({
   value: initial,
   commit,
   disabled,
+  stacked,
 }: {
   label: string;
   disabled?: boolean;
+  stacked?: boolean | undefined;
   value: string | null;
   commit: (value: string) => Promise<Result>;
 }): JSX.Element {
   const [value, setValue] = useState(initial ?? '');
   const autosave = useAutosave(commit);
   return (
-    <PropRow label={label}>
-      <input
-        type="date"
+    <PropRow label={label} stacked={stacked}>
+      <DateInput
+        label={label}
         disabled={disabled}
-        aria-label={label}
         value={value}
-        onChange={(e) => {
-          setValue(e.target.value);
-          autosave.now(e.target.value);
+        onChange={(next) => {
+          setValue(next);
+          autosave.now(next);
         }}
-        className={`${EDITABLE} ${value === '' ? 'text-neutral-400' : ''}`}
       />
     </PropRow>
   );

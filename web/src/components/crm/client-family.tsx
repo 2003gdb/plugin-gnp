@@ -1,15 +1,21 @@
 'use client';
 
 // Perfil → Familia: the people of the client's group, so César sees at a glance who has no policy with
-// him yet. Each relative opens to a few fields, most of them one click. The same people show in Grupo.
+// him yet. Each relative opens to a few fields, most of them one click. "+ Otro" adds anyone else.
 import type { JSX } from 'react';
+import { mexicoToday } from '@/lib/crm/carrier-status';
+import { clientAge } from '@/lib/crm/client-age';
 import { fieldDef, RELATIONSHIPS } from '@/lib/crm/portfolio-fields';
 import type { FamilyMember, Portfolio } from '@/lib/crm/portfolio-types';
+import { AgeField } from './age-field';
 import { useContactEditing, type RowTarget } from './contact-editing';
+import { FamilyActions, type FamilyAction } from './family-actions';
 import { AddRelative, FamilySuggestions } from './family-add';
-import { ChevronIcon } from './icons';
+import { FIELD_GRID } from './controls/form-section';
+import { StarIcon, UserIcon } from './icons';
 import { FieldRow } from './portfolio/edit-field';
-import { ChoiceProp, PropSection } from './props';
+import { PortfolioSection } from './portfolio/section';
+import { ChoiceProp } from './props';
 
 const GENDERS = [
   ['femenino', '♀ Mujer'],
@@ -34,9 +40,10 @@ function PolicyBadge({ policy }: { policy: string | null }): JSX.Element {
 }
 
 function summary(m: FamilyMember): string {
+  const age = clientAge(m, mexicoToday());
   return [
     label(RELATIONSHIPS, m.relationship),
-    m.age === null ? null : `${String(m.age)} años`,
+    age === null ? null : `${String(age)} años`,
     m.gender === 'femenino' ? '♀' : m.gender === 'masculino' ? '♂' : null,
     m.drives === true ? 'maneja' : null,
     m.phone,
@@ -53,10 +60,24 @@ function Text(props: {
   const def = fieldDef('contact', props.field);
   if (def === undefined) return null;
   const row: Record<string, unknown> = props.member;
-  return <FieldRow def={def} value={row[props.field]} target={props.target} />;
+  return <FieldRow def={def} value={row[props.field]} target={props.target} stacked />;
 }
 
-function Relative({ member }: { member: FamilyMember }): JSX.Element {
+const nameOf = (m: { name: string }): string => (m.name === '' ? 'Sin nombre' : m.name);
+
+function Relative({
+  member,
+  main,
+  actions,
+  viewAs,
+  onDone,
+}: {
+  member: FamilyMember;
+  main: boolean;
+  actions: readonly FamilyAction[];
+  viewAs: string | undefined;
+  onDone: () => void;
+}): JSX.Element {
   const editing = useContactEditing();
   const target: RowTarget = { entity: 'contact', id: member.id, updatedAt: member.updated_at };
   const choice = (c: { field: string; title: string; options: Options; value: string }) => (
@@ -64,6 +85,7 @@ function Relative({ member }: { member: FamilyMember }): JSX.Element {
       label={c.title}
       value={c.value}
       options={c.options}
+      stacked
       disabled={editing.blocked}
       commit={(next) => editing.saveRow(target, c.field, next)}
     />
@@ -71,18 +93,13 @@ function Relative({ member }: { member: FamilyMember }): JSX.Element {
   const ask = (field: 'drives' | 'other_insurance' | 'economic_dependent', title: string) =>
     choice({ field, title, options: YES_NO, value: yesNo(member[field]) });
   return (
-    <details className="group rounded-lg border border-neutral-200/80">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1 truncate">
-          <span className="font-medium">{member.name === '' ? 'Sin nombre' : member.name}</span>
-          <span className="ml-2 text-neutral-500">{summary(member)}</span>
-        </span>
-        <PolicyBadge policy={member.policy} />
-        <span className="text-neutral-300 transition-transform group-open:rotate-90">
-          <ChevronIcon />
-        </span>
-      </summary>
-      <div className="space-y-0.5 px-3 pb-3">
+    <PortfolioSection
+      icon={main ? <StarIcon /> : <UserIcon />}
+      title={nameOf(member)}
+      meta={[main ? 'principal' : '', summary(member)].filter((x) => x !== '').join(' · ')}
+      badge={<PolicyBadge policy={member.policy} />}
+    >
+      <div className={FIELD_GRID}>
         <Text field="name" member={member} target={target} />
         {choice({
           field: 'relationship',
@@ -90,7 +107,7 @@ function Relative({ member }: { member: FamilyMember }): JSX.Element {
           options: RELATIONSHIPS,
           value: member.relationship ?? '',
         })}
-        <Text field="age" member={member} target={target} />
+        <AgeField person={member} target={target} />
         <Text field="phone" member={member} target={target} />
         {choice({ field: 'gender', title: 'Género', options: GENDERS, value: member.gender ?? '' })}
         {ask('drives', '¿Maneja?')}
@@ -106,7 +123,10 @@ function Relative({ member }: { member: FamilyMember }): JSX.Element {
           value: String(member.direct_contact),
         })}
       </div>
-    </details>
+      <div className="mt-3 border-t border-neutral-100 pt-2">
+        <FamilyActions policyFor={member.id} actions={actions} viewAs={viewAs} onDone={onDone} />
+      </div>
+    </PortfolioSection>
   );
 }
 
@@ -118,23 +138,58 @@ export function Family(props: {
   const { person, group } = props.portfolio;
   const common = { personId: person.id, viewAs: props.viewAs, onDone: props.onDone };
   return (
-    <PropSection title="Familia">
-      <div className="space-y-2">
-        <FamilySuggestions {...common} />
-        {group.main === null ? null : (
-          <div className="flex items-center gap-2 px-3 py-2 text-sm">
-            <span className="min-w-0 flex-1 truncate">
-              <span className="font-medium">★ {group.main.name}</span>
-              <span className="ml-2 text-neutral-500">principal</span>
-            </span>
-            <PolicyBadge policy={group.main.policy} />
-          </div>
-        )}
-        {group.members.map((m) => (
-          <Relative key={m.id} member={m} />
-        ))}
-        <AddRelative {...common} />
-      </div>
-    </PropSection>
+    <div className="space-y-2">
+      <FamilySuggestions {...common} />
+      {group.main === null ? null : (
+        <Relative
+          member={group.main}
+          main
+          viewAs={props.viewAs}
+          onDone={props.onDone}
+          actions={[
+            {
+              kind: 'main',
+              label: 'Cambiar principal',
+              ask: `¿${nameOf(person)} pasa a ser principal en lugar de ${nameOf(group.main)}?`,
+              op: 'make_main',
+              contactId: person.id,
+            },
+            {
+              kind: 'remove',
+              label: 'Quitar',
+              ask: `¿Quitar a ${nameOf(person)} de la familia de ${nameOf(group.main)}?`,
+              op: 'remove',
+              contactId: person.id,
+            },
+          ]}
+        />
+      )}
+      {group.members.map((m) => (
+        <Relative
+          key={m.id}
+          member={m}
+          main={false}
+          viewAs={props.viewAs}
+          onDone={props.onDone}
+          actions={[
+            {
+              kind: 'main',
+              label: 'Hacer principal',
+              ask: `¿${nameOf(m)} pasa a ser principal de la familia?`,
+              op: 'make_main',
+              contactId: m.id,
+            },
+            {
+              kind: 'remove',
+              label: 'Quitar',
+              ask: `¿Quitar a ${nameOf(m)} de la familia?`,
+              op: 'remove',
+              contactId: m.id,
+            },
+          ]}
+        />
+      ))}
+      <AddRelative {...common} />
+    </div>
   );
 }

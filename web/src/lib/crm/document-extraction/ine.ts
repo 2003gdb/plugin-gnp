@@ -1,6 +1,7 @@
 // Reads the person from the OCR text of an INE (front, back or both pasted together). The front gives
 // name and address by their printed labels; the back's machine-readable zone and the CURP confirm the
 // name, birth date and sex. Elector key, CIC/OCR numbers, section and validity are never read out (X21).
+import { placeLine, streetLine } from './address-lines';
 import { curpBirthDate, curpGender, findCurp } from './curp';
 import { readMrz, type MrzRead } from './mrz';
 import { fold, isoDate, lines, titleCase } from './text';
@@ -8,42 +9,6 @@ import { read, type PersonField, type ReadFields, type ReadValue } from './types
 
 const LABELS =
   /^(NOMBRE|DOMICILIO|CLAVE|CURP|FECHA|SEXO|SECCION|ANO DE|AÑO DE|VIGENCIA|EDAD|ESTADO \d|MUNICIPIO \d|LOCALIDAD|EMISION|INSTITUTO|CREDENCIAL|MEXICO)\b/u;
-
-const STATE_ABBREVIATIONS: Readonly<Record<string, string>> = {
-  AGS: 'Aguascalientes',
-  BC: 'Baja California',
-  BCS: 'Baja California Sur',
-  CAMP: 'Campeche',
-  CHIS: 'Chiapas',
-  CHIH: 'Chihuahua',
-  CDMX: 'Ciudad de México',
-  DF: 'Ciudad de México',
-  COAH: 'Coahuila',
-  COL: 'Colima',
-  DGO: 'Durango',
-  GTO: 'Guanajuato',
-  GRO: 'Guerrero',
-  HGO: 'Hidalgo',
-  JAL: 'Jalisco',
-  MEX: 'Estado de México',
-  MICH: 'Michoacán',
-  MOR: 'Morelos',
-  NAY: 'Nayarit',
-  NL: 'Nuevo León',
-  OAX: 'Oaxaca',
-  PUE: 'Puebla',
-  QRO: 'Querétaro',
-  QROO: 'Quintana Roo',
-  SLP: 'San Luis Potosí',
-  SIN: 'Sinaloa',
-  SON: 'Sonora',
-  TAB: 'Tabasco',
-  TAMPS: 'Tamaulipas',
-  TLAX: 'Tlaxcala',
-  VER: 'Veracruz',
-  YUC: 'Yucatán',
-  ZAC: 'Zacatecas',
-};
 
 /** Labels and values printed in the column beside the name (OCR joins them to the same line). */
 const BESIDE = /\s*\b(?:SEXO|FECHA DE NACIMIENTO|FECHA|EDAD)\b.*$|\s*\b\d{2}\/\d{2}\/\d{4}\b/gu;
@@ -80,34 +45,8 @@ function frontName(all: readonly string[]): Fields {
   };
 }
 
-const STREET = /^(.*?)\s+(\d+[A-Z]?|S\/?N)(?:\s+(?:INT|DEPTO|DEP)\.?\s*([A-Z0-9-]+))?$/u;
 const COLONY =
   /^(?:COL(?:ONIA)?\.?|FRACC(?:IONAMIENTO)?\.?|BARRIO|BO\.?|U\.? ?HAB\.?)?\s*(.*?)\s*(\d{5})$/u;
-
-function streetLine(line: string): Fields {
-  const m = STREET.exec(line);
-  if (m === null) return { street: read(titleCase(line), false) };
-  const out: Fields = {
-    street: read(titleCase(m[1] ?? ''), true),
-    ext_number: read(m[2] ?? '', true),
-  };
-  return m[3] === undefined ? out : { ...out, int_number: read(m[3], true) };
-}
-
-function placeLine(line: string): Fields {
-  const [municipality, state] = line.split(',').map((part) => part.replace(/\.$/u, '').trim());
-  const out: Fields =
-    municipality === undefined || municipality === ''
-      ? {}
-      : { municipality: read(titleCase(municipality), true) };
-  if (state === undefined || state === '') return out;
-  const full = STATE_ABBREVIATIONS[state.replace(/\./gu, '')];
-  return {
-    ...out,
-    state: read(full ?? titleCase(state), full !== undefined),
-    country: read('México', true),
-  };
-}
 
 function frontAddress(all: readonly string[]): Fields {
   const [street, colony, place] = block(all, /^DOMICILIO\b/u, 3);

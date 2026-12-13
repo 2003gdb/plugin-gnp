@@ -4,6 +4,7 @@
 // (opens ClientDrawer), status/reason pill, and compact right contact controls.
 import type { JSX } from 'react';
 import type { Tab } from '@/lib/crm/list-query';
+import { REJECTED_PAYMENT_LABEL } from '../policy-state-pill';
 import { AttentionInfo } from './attention-info';
 import { RowContactActions, type PhoneSavedPayload } from './attention-row-actions';
 import {
@@ -158,8 +159,10 @@ function ClientNameCell(props: {
 }
 
 function StatusTag({ entry }: { readonly entry: QueueEntry }): JSX.Element {
+  const { category, shortTag } = entry.item;
   if (entry.status === 'contactado') {
-    const reason = originalReasonLabel(entry.item);
+    const reason =
+      category === 'rechazo' ? REJECTED_PAYMENT_LABEL : originalReasonLabel(entry.item);
     return (
       <AttentionInfo label={`Contactado · ${reason}`} text={followupStatusInfo(entry)}>
         <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-sky-50 py-0.5 pr-2 pl-1.5 text-[11.5px] font-medium text-sky-800 ring-1 ring-inset ring-sky-200/80 tabular-nums">
@@ -175,7 +178,13 @@ function StatusTag({ entry }: { readonly entry: QueueEntry }): JSX.Element {
     : entry.item.tone === 'red'
       ? 'bg-red-500'
       : 'bg-amber-500';
-  const text = isDone ? 'Atendido' : entry.item.shortTag;
+  const text = isDone
+    ? 'Atendido'
+    : category === 'rechazo'
+      ? REJECTED_PAYMENT_LABEL
+      : category === 'cancelacion'
+        ? 'Cancelada'
+        : shortTag;
   return (
     <AttentionInfo label={text} text={followupStatusInfo(entry)}>
       <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-neutral-100 py-0.5 pr-2 pl-1.5 text-[11.5px] font-medium text-neutral-600 tabular-nums">
