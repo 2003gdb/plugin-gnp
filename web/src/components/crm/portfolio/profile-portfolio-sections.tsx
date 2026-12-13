@@ -9,7 +9,7 @@ import { mexicoToday } from '@/lib/crm/carrier-status';
 import { orText, type Portfolio } from '@/lib/crm/portfolio-types';
 import { findDuplicateVehicleGroups, vehicleInsuranceStatus } from '@/lib/crm/vehicle-status';
 import { Pill } from '../avatar';
-import { CarIcon, GroupIcon, HomeIcon, UserIcon } from '../icons';
+import { CarIcon, GroupIcon, PinIcon, UserIcon } from '../icons';
 import { PropSection } from '../props';
 import { AddForms } from './add-forms';
 import { GroupActions } from './group-actions';
@@ -58,7 +58,7 @@ export function ProfilePortfolioSections(props: {
             />
           </PortfolioSection>
           <PortfolioSection
-            icon={<HomeIcon />}
+            icon={<PinIcon />}
             title="Domicilio"
             meta={person.postal_code ?? undefined}
           >

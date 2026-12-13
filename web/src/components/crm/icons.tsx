@@ -26,10 +26,10 @@ export const UserIcon = (): JSX.Element => (
   </Icon>
 );
 
-export const HomeIcon = (): JSX.Element => (
+export const PinIcon = (): JSX.Element => (
   <Icon>
-    <path d="M3 11 12 4l9 7" />
-    <path d="M5 10v10h14V10" />
+    <path d="M19 10c0 5.5-7 11-7 11s-7-5.5-7-11a7 7 0 0 1 14 0Z" />
+    <circle cx="12" cy="10" r="2.5" />
   </Icon>
 );
 
