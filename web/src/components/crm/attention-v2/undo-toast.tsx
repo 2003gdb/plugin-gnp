@@ -1,7 +1,7 @@
 'use client';
 
 // Floating bottom-center undo toast (5s timer) for Momento 2 follow-up completions and notifications.
-import type { JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 
 export const UNDO_TOAST_MS = 5000;
 
@@ -61,6 +61,33 @@ export function createUndoToastController(deps: {
   }
 
   return { show, runUndo, dispose: clearTimer };
+}
+
+export function useUndoToast(timeoutMs = UNDO_TOAST_MS): {
+  readonly notice: ToastNotice | null;
+  readonly show: (message: string, undo?: () => void) => void;
+  readonly runUndo: () => void;
+} {
+  const [notice, setNotice] = useState<ToastNotice | null>(null);
+  const [controller] = useState(() =>
+    createUndoToastController({
+      onChange: setNotice,
+      timeoutMs,
+      schedule: (callback, delayMs) => window.setTimeout(callback, delayMs),
+      cancel: (timerId) => {
+        window.clearTimeout(timerId);
+      },
+    }),
+  );
+
+  useEffect(
+    () => () => {
+      controller.dispose();
+    },
+    [controller],
+  );
+
+  return { notice, show: controller.show, runUndo: controller.runUndo };
 }
 
 export function UndoToast({

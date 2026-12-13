@@ -47,10 +47,10 @@ describe('buildReceiptHistory', () => {
       }),
     ]);
     expect(rows.map((r) => [r.kind, r.folioLabel])).toEqual([
-      ['rechazado', 'Recibo …100003'],
-      ['proximo', 'Recibo …100004'],
-      ['pagado', 'Recibo …100002'],
-      ['pagado', 'Recibo …100001'],
+      ['rechazado', 'Recibo 0000100003'],
+      ['proximo', 'Recibo 0000100004'],
+      ['pagado', 'Recibo 0000100002'],
+      ['pagado', 'Recibo 0000100001'],
     ]);
     expect(rows[0]?.amountLabel).toBe('$1,433.53');
   });

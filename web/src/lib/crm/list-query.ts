@@ -89,7 +89,7 @@ export function listHref(
     ['ramo', query.line],
     ['vista', query.view],
     ['cliente', cliente],
-    ['tab', tab === 'datos' ? null : tab],
+    ['tab', tab === 'datos' && panelTab(query, undefined) === 'datos' ? null : tab],
   ];
   const params = new URLSearchParams();
   for (const [key, value] of entries) {
@@ -155,6 +155,8 @@ export const ATTENTION_QUERY: ListQuery = {
   attention: 'todas',
 };
 
-/** The panel tab to open: the one in the URL; on "Por atender", Pólizas (`cotizacion`). */
+/** Use the explicit tab from the URL or the default for the current list. */
 export const panelTab = (query: ListQuery, raw: string | string[] | undefined): Tab =>
-  raw === undefined && query.attention !== null ? 'cotizacion' : parseTab(raw);
+  raw === undefined && (query.attention !== null || query.view === 'polizas')
+    ? 'cotizacion'
+    : parseTab(raw);

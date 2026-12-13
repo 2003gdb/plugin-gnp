@@ -4,7 +4,8 @@
 // reused across Perfil (Persona, Domicilio, Grupo, Autos) and Pólizas.
 import { useState } from 'react';
 import type { JSX, ReactNode } from 'react';
-import { FIELDS, isMore, type Entity } from '@/lib/crm/portfolio-fields';
+import { FIELDS, isLong, isMore, type Entity } from '@/lib/crm/portfolio-fields';
+import { FIELD_GRID } from '../controls/form-section';
 import { ChevronIcon, IconButton, MoreIcon } from '../icons';
 import { FieldRow } from './edit-field';
 export { vehicleLabel } from './vehicle-label';
@@ -12,28 +13,36 @@ export { vehicleLabel } from './vehicle-label';
 export type PortfolioRow = Record<string, unknown> & { id: string; updated_at: string };
 
 export function PortfolioSection(props: {
-  icon: ReactNode;
+  icon?: ReactNode;
   title: string;
   meta?: ReactNode;
+  subtitle?: ReactNode;
   badge?: ReactNode;
   children: ReactNode;
 }): JSX.Element {
   return (
-    <details className="group rounded-lg border border-neutral-200/80">
-      <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
-        <span className="text-neutral-400">{props.icon}</span>
-        <span className="min-w-0 flex-1 truncate">
-          <span className="font-medium">{props.title}</span>
-          {props.meta === undefined ? null : (
-            <span className="ml-2 text-neutral-500">{props.meta}</span>
+    <details className="group rounded-lg border border-neutral-200/80 bg-white transition-colors">
+      <summary className="flex cursor-pointer list-none items-center gap-2.5 px-3 py-2.5 text-sm hover:bg-neutral-50/70 [&::-webkit-details-marker]:hidden">
+        {props.icon === undefined ? null : (
+          <span className="shrink-0 text-neutral-500">{props.icon}</span>
+        )}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate">
+            <span className="font-semibold text-neutral-900">{props.title}</span>
+            {props.meta === undefined ? null : (
+              <span className="ml-2 text-neutral-500">{props.meta}</span>
+            )}
+          </span>
+          {props.subtitle === undefined ? null : (
+            <span className="mt-0.5 block truncate text-xs text-neutral-500">{props.subtitle}</span>
           )}
         </span>
         {props.badge === undefined ? null : <span className="shrink-0">{props.badge}</span>}
-        <span className="text-neutral-300 transition-transform group-open:rotate-90">
+        <span className="shrink-0 text-neutral-300 transition-transform duration-150 group-open:rotate-90">
           <ChevronIcon />
         </span>
       </summary>
-      <div className="space-y-0.5 px-3 pb-3">{props.children}</div>
+      <div className="@container border-t border-neutral-100 px-3.5 pt-3 pb-4">{props.children}</div>
     </details>
   );
 }
@@ -59,10 +68,14 @@ export function PortfolioFields(props: {
   const hasMore = props.showAll !== true && (defs.some(isMore) || props.more !== undefined);
   return (
     <>
-      {shown.map((def) => (
-        <FieldRow key={def.field} def={def} value={props.row[def.field]} target={target} />
-      ))}
-      {expanded ? props.more : null}
+      <div className={FIELD_GRID}>
+        {shown.map((def) => (
+          <div key={def.field} className={`min-w-0 ${isLong(def) ? 'col-span-full' : ''}`}>
+            <FieldRow def={def} value={props.row[def.field]} target={target} stacked />
+          </div>
+        ))}
+        {expanded ? props.more : null}
+      </div>
       {hasMore ? (
         <IconButton
           label={open ? 'Menos campos' : 'Más campos'}
@@ -81,7 +94,7 @@ export function PortfolioKeyValues({
   title,
   value,
 }: {
-  title: string;
+  title?: string;
   value: unknown;
 }): JSX.Element | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -89,11 +102,16 @@ export function PortfolioKeyValues({
   if (entries.length === 0) return null;
   return (
     <div className="pt-2">
-      <p className="label-caps pb-1 font-medium text-neutral-400">{title}</p>
+      {title === undefined ? null : (
+        <p className="pb-1 text-xs font-semibold text-neutral-700">{title}</p>
+      )}
       <dl className="text-[13px]">
         {entries.map(([k, v]) => (
-          <div key={k} className="grid grid-cols-[112px_minmax(0,1fr)] gap-2 py-1">
-            <dt className="text-neutral-500">{k}</dt>
+          <div
+            key={k}
+            className="grid gap-x-4 gap-y-0.5 py-1 @min-[28rem]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+          >
+            <dt className="wrap-break-word text-neutral-600">{k}</dt>
             <dd className="break-words">{typeof v === 'string' ? v : JSON.stringify(v)}</dd>
           </div>
         ))}

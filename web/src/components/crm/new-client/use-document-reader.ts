@@ -1,63 +1,73 @@
 'use client';
 
-// Reads the INE and the policy on this device, one file at a time. The text stays in memory only while
-// the dialog is open; files are never kept, uploaded or logged.
 import { useEffect, useRef, useState } from 'react';
+import { ineRejection, ineSides, type IneSide } from '@/lib/crm/document-extraction/ine-side';
 import { readFileText, releaseOcr, type TextResult } from '@/lib/crm/document-extraction/ocr';
 
-export type Slot = 'ine' | 'poliza';
+export type Slot = 'ine' | 'poliza' | 'tarjeta' | 'factura' | 'domicilio';
+
+export interface SelectedDocument {
+  readonly id: string;
+  readonly slot: Slot;
+  readonly file: File;
+  /** Only for the INE: the sides this file shows. */
+  readonly sides?: readonly IneSide[];
+}
 
 export interface SlotState {
   readonly status: 'vacio' | 'leyendo' | 'listo' | 'error';
-  /** 0..1 while reading. */
   readonly progress: number;
   readonly message: string;
 }
 
-const MAX_BYTES = 20 * 1024 * 1024;
 const EMPTY: SlotState = { status: 'vacio', progress: 0, message: '' };
+const INITIAL = { ine: EMPTY, poliza: EMPTY, tarjeta: EMPTY, factura: EMPTY, domicilio: EMPTY };
+const MAX_BYTES = 20 * 1024 * 1024;
 
-const FILE_ERROR: Record<Extract<TextResult, { ok: false }>['error'] | 'grande', string> = {
-  'pdf-sin-texto': 'Este PDF es una imagen escaneada. Sube una foto.',
-  tipo: 'Sube una foto o un PDF.',
-  lectura: 'No se pudo leer. Prueba con otra foto.',
-  grande: 'El archivo pesa más de 20 MB.',
+const READ_ERROR: Record<Extract<TextResult, { ok: false }>['error'], string> = {
+  'pdf-sin-texto': 'PDF escaneado. Puedes capturar los datos a mano.',
+  tipo: 'Puedes capturar los datos a mano.',
+  lectura: 'No se pudo leer. Puedes capturar los datos a mano.',
 };
 
 type OnText = (slot: Slot, text: string) => number;
 
-function done(found: number, failed: string | undefined): SlotState {
-  if (found > 0)
-    return {
-      status: 'listo',
-      progress: 1,
-      message: `${String(found)} ${found === 1 ? 'dato leído' : 'datos leídos'}${failed === undefined ? '' : `. ${failed}`}`,
-    };
-  return {
-    status: 'error',
-    progress: 0,
-    message: failed ?? 'No encontramos datos. Usa una foto completa y nítida, o llena a mano.',
-  };
-}
-
-/**
- * The slot's texts with the latest upload first: the readers take the first match, so a new INE wins
- * over the one it replaces. Earlier uploads stay (the back of the INE is often a separate photo).
- */
-export function newestFirst(kept: readonly string[], latest: readonly string[]): string[] {
+export function newestFirst<T>(kept: readonly T[], latest: readonly T[]): T[] {
   return [...latest, ...kept];
 }
 
 export interface DocumentReader {
   readonly slots: Readonly<Record<Slot, SlotState>>;
   readonly busy: boolean;
-  /** Queues the files: one OCR worker, one reading at a time. */
+  readonly files: readonly SelectedDocument[];
   readonly read: (slot: Slot, files: readonly File[]) => void;
+  readonly remove: (id: string) => void;
+}
+
+function fileError(file: File): string | undefined {
+  if (file.size === 0) return 'El archivo está vacío.';
+  if (file.size > MAX_BYTES) return 'El archivo pesa más de 20 MB.';
+  if (file.type !== 'application/pdf' && !/^image\/(?:jpeg|png|webp|heic|heif)$/u.test(file.type))
+    return 'Elige una foto JPG, PNG, WebP, HEIC o un PDF.';
+  return undefined;
+}
+
+/** An INE keeps only its front and back, each once: the sides a reading shows, or why it is refused. */
+function checkIne(
+  result: TextResult,
+  taken: readonly IneSide[],
+): { sides: IneSide[] } | { problem: string } {
+  if (!result.ok) return { problem: READ_ERROR[result.error] };
+  const sides = ineSides(result.text, new Date());
+  const problem = ineRejection(sides, taken);
+  return problem === undefined ? { sides } : { problem };
 }
 
 export function useDocumentReader(onText: OnText): DocumentReader {
-  const [slots, setSlots] = useState<Record<Slot, SlotState>>({ ine: EMPTY, poliza: EMPTY });
-  const texts = useRef<Record<Slot, string[]>>({ ine: [], poliza: [] });
+  const [slots, setSlots] = useState<Record<Slot, SlotState>>(INITIAL);
+  const [files, setFiles] = useState<readonly SelectedDocument[]>([]);
+  const kept = useRef<SelectedDocument[]>([]);
+  const readings = useRef(new Map<string, TextResult>());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const alive = useRef(true);
   const handler = useRef(onText);
@@ -66,45 +76,94 @@ export function useDocumentReader(onText: OnText): DocumentReader {
   });
   useEffect(() => {
     alive.current = true;
-    const kept = texts.current;
+    const results = readings.current;
     return () => {
       alive.current = false;
-      kept.ine = [];
-      kept.poliza = [];
+      kept.current = [];
+      results.clear();
       void releaseOcr();
     };
   }, []);
 
-  function update(slot: Slot, next: SlotState): void {
-    if (alive.current) setSlots((current) => ({ ...current, [slot]: next }));
+  function update(slot: Slot, state: SlotState): void {
+    if (alive.current) setSlots((current) => ({ ...current, [slot]: state }));
   }
 
-  async function readAll(slot: Slot, files: readonly File[]): Promise<void> {
-    let failed: string | undefined;
-    const latest: string[] = [];
-    for (const [i, file] of files.entries()) {
-      const progress = (share: number): void => {
-        update(slot, { status: 'leyendo', progress: (i + share) / files.length, message: '' });
-      };
-      progress(0);
-      const result: TextResult | { ok: false; error: 'grande' } =
-        file.size > MAX_BYTES ? { ok: false, error: 'grande' } : await readFileText(file, progress);
-      if (!alive.current) return;
-      if (result.ok) latest.push(result.text);
-      else failed = FILE_ERROR[result.error];
+  function publish(slot: Slot, error?: string): void {
+    const selected = kept.current.filter((item) => item.slot === slot);
+    const texts: string[] = [];
+    for (const { id, file } of selected) {
+      const result = readings.current.get(id);
+      if (result?.ok === true) texts.push(result.text);
+      if (result?.ok === false) error ??= `${file.name}: ${READ_ERROR[result.error]}`;
     }
-    const all = newestFirst(texts.current[slot], latest);
-    texts.current[slot] = all;
-    update(slot, done(all.length === 0 ? 0 : handler.current(slot, all.join('\n')), failed));
+    const found = handler.current(slot, texts.join('\n'));
+    if (selected.length === 0 && error === undefined) { update(slot, EMPTY); return; }
+    const count =
+      found > 0 ? `${String(found)} ${found === 1 ? 'dato leído' : 'datos leídos'}` : '';
+    const message =
+      [count, error].filter(Boolean).join('. ') || 'Captura a mano los datos que falten.';
+    update(slot, { status: error === undefined ? 'listo' : 'error', message, progress: 1 });
+  }
+
+  async function readAll(slot: Slot, selection: readonly File[]): Promise<void> {
+    let error: string | undefined;
+    const latest: SelectedDocument[] = [];
+    for (const [i, file] of selection.entries()) {
+      if (!alive.current) return;
+      const invalid = fileError(file);
+      if (invalid !== undefined) {
+        error = `${file.name}: ${invalid}`;
+        continue;
+      }
+      const id = crypto.randomUUID();
+      const progress = (part: number): void => { update(slot, { status: 'leyendo', progress: (i + part) / selection.length, message: '' }); };
+      progress(0);
+      const result = await readFileText(file, progress);
+      if (!alive.current) return;
+      let sides: IneSide[] | undefined;
+      if (slot === 'ine') {
+        const taken = [...latest, ...kept.current].flatMap((item) => item.sides ?? []);
+        const checked = checkIne(result, taken);
+        if ('problem' in checked) {
+          error = `${file.name}: ${checked.problem}`;
+          continue;
+        }
+        sides = checked.sides;
+      }
+      latest.push({ file, slot, id, ...(sides === undefined ? {} : { sides }) });
+      readings.current.set(id, result);
+    }
+    if (!alive.current) return;
+    kept.current = newestFirst(kept.current, latest);
+    setFiles(kept.current);
+    publish(slot, error);
   }
 
   return {
     slots,
-    busy: slots.ine.status === 'leyendo' || slots.poliza.status === 'leyendo',
-    read: (slot, files) => {
-      if (files.length === 0) return;
+    files,
+    busy: Object.values(slots).some((state) => state.status === 'leyendo'),
+    read: (slot, selection) => {
+      if (selection.length === 0) return;
       update(slot, { status: 'leyendo', progress: 0, message: '' });
-      queue.current = queue.current.then(() => readAll(slot, files));
+      queue.current = queue.current
+        .then(() => readAll(slot, selection))
+        .catch(() => {
+          update(slot, {
+            status: 'error',
+            progress: 0,
+            message: 'No se pudo agregar el archivo. Vuelve a seleccionarlo.',
+          });
+        });
+    },
+    remove: (id) => {
+      const removed = kept.current.find((item) => item.id === id);
+      if (removed === undefined) return;
+      kept.current = kept.current.filter((item) => item.id !== id);
+      readings.current.delete(id);
+      setFiles(kept.current);
+      publish(removed.slot);
     },
   };
 }

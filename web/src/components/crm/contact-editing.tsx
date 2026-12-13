@@ -2,7 +2,7 @@
 // Every edit in the client panel goes through here: one queue and one updated_at stamp per row, so a
 // profile, commercial or quote field of the same person never overwrites another. Saved values patch the
 // cached client, so the panel opens again with them.
-import { createContext, use, useEffect, useRef, useState } from 'react';
+import { createContext, use, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { editFieldAction } from '@/app/(app)/clientes/portfolio-actions';
 import { updateContactField } from '@/app/actions/crm';
@@ -10,8 +10,16 @@ import type { ClientDetail } from '@/lib/crm/clients-data';
 import type { ClientField } from '@/lib/crm/field';
 import { fieldDef, parseFieldValue, type Entity } from '@/lib/crm/portfolio-fields';
 import { patchPortfolio } from '@/lib/crm/portfolio-types';
+import { UndoToast, useUndoToast } from './attention-v2/undo-toast';
 import { createContactEditor } from './contact-editor';
 import { ReloadIcon } from './icons';
+import {
+  createPolicyEditHistory,
+  policyEditKey,
+  type PolicyEdit,
+  type SavedPolicyEdit,
+} from './policy-edit-history';
+import { useSave } from './save-status';
 
 type Result = { ok: true } | { ok: false; error: string };
 type Editor = ReturnType<typeof createContactEditor>;
@@ -30,6 +38,8 @@ interface Editing {
   /** A save failed in a way only a reload fixes. */
   readonly blocked: boolean;
   readonly reload: () => void;
+  readonly showToast: ReturnType<typeof useUndoToast>['show'];
+  readonly restoredPolicyFields: ReadonlyMap<string, number>;
   save(field: ClientField, value: unknown, patch: Partial<ClientDetail>): Promise<Result>;
   /** A profile or quote field: the agent, or an admin in "ver como". */
   saveRow(target: RowTarget, field: string, raw: string): Promise<Result>;
@@ -38,6 +48,17 @@ const EditingContext = createContext<Editing | null>(null);
 
 const COMMERCIAL: ReadonlySet<string> = new Set(['name', 'lines']);
 const NAME_PARTS: ReadonlySet<string> = new Set(['first_names', 'last_name_1', 'last_name_2']);
+
+function readPolicyField(detail: ClientDetail, edit: PolicyEdit): string | undefined {
+  const policy: Record<string, unknown> | undefined = detail.portfolio?.policies.find(
+    (row) => row.id === edit.target.id,
+  );
+  const value = policy?.[edit.field];
+  if (value === null) return '';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return undefined;
+}
 
 function rowCommit(target: Pick<RowTarget, 'entity' | 'id'>, viewAs: string | undefined) {
   return (input: { field: string; value: unknown; expectedUpdatedAt: string }) =>
@@ -135,6 +156,12 @@ export function ContactEditing({
   children: ReactNode;
 }): JSX.Element {
   const [blocked, setBlocked] = useState(false);
+  const [policyHistory] = useState(createPolicyEditHistory);
+  const [restoredPolicyFields, setRestoredPolicyFields] = useState<ReadonlyMap<string, number>>(
+    () => new Map(),
+  );
+  const toast = useUndoToast(8000);
+  const reportSave = useSave();
   const latest = useRef({ detail, onChange });
   useEffect(() => {
     latest.current = { detail, onChange };
@@ -159,7 +186,7 @@ export function ContactEditing({
     else if (result.code !== 'invalid') setBlocked(true);
     return result;
   }
-  async function saveRow(target: RowTarget, field: string, raw: string): Promise<Result> {
+  async function persistRow({ target, field, raw }: PolicyEdit): Promise<Result> {
     if (blocked) return { ok: false, error: 'Recarga la ficha para seguir guardando.' };
     const result = await editorFor(target).save({ field, value: raw });
     if (!result.ok) {
@@ -174,10 +201,88 @@ export function ContactEditing({
     if (patch !== null) publish(patch);
     return { ok: true };
   }
+
+  const policyIO = {
+    read: (edit: PolicyEdit) => readPolicyField(latest.current.detail, edit),
+    write: persistRow,
+  };
+
+  function undoPolicyEdit(expected?: SavedPolicyEdit): void {
+    void reportSave(() =>
+      policyHistory.undo(
+        policyIO,
+        (change) => {
+          const key = policyEditKey(change.target.id, change.field);
+          setRestoredPolicyFields((fields) => new Map(fields).set(key, (fields.get(key) ?? 0) + 1));
+          toast.show('Cambio deshecho');
+        },
+        expected,
+      ),
+    );
+  }
+
+  const handlePolicyUndo = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      event.defaultPrevented ||
+      event.altKey ||
+      event.shiftKey ||
+      event.repeat ||
+      (!event.ctrlKey && !event.metaKey) ||
+      event.key.toLowerCase() !== 'z' ||
+      !policyHistory.canUndo() ||
+      blocked
+    )
+      return;
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      target.closest('input, textarea, [contenteditable="true"]') !== null &&
+      target.dataset['policyEditDirty'] !== 'false'
+    )
+      return;
+    event.preventDefault();
+    undoPolicyEdit();
+  });
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      handlePolicyUndo(event);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  function saveRow(target: RowTarget, field: string, raw: string): Promise<Result> {
+    const def = target.entity === 'policy' ? fieldDef('policy', field) : undefined;
+    const parsed = def === undefined ? undefined : parseFieldValue(def, raw);
+    if (parsed?.ok !== true) return persistRow({ target, field, raw });
+    const normalized = typeof parsed.value === 'object' ? raw : String(parsed.value);
+    const value = parsed.value === null ? '' : normalized;
+    return policyHistory.save({ target, field, raw: value }, policyIO, (change) => {
+      toast.show('Cambio guardado', () => {
+        undoPolicyEdit(change);
+      });
+    });
+  }
+
   return (
-    <EditingContext value={{ readOnly, disabled, blocked, reload: onReload, save, saveRow }}>
+    <EditingContext
+      value={{
+        readOnly,
+        disabled,
+        blocked,
+        reload: onReload,
+        save,
+        saveRow,
+        showToast: toast.show,
+        restoredPolicyFields,
+      }}
+    >
       {blocked ? <Blocked onReload={onReload} /> : null}
       {children}
+      <UndoToast notice={toast.notice} onUndo={toast.runUndo} />
     </EditingContext>
   );
 }

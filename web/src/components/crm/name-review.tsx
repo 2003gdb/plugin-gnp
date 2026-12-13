@@ -5,6 +5,9 @@ import { confirmContactNameAction } from '@/app/(app)/clientes/portfolio-actions
 import type { ClientDetail } from '@/lib/crm/clients-data';
 import { suggestNameParts } from '@/lib/crm/name-suggestion';
 import { useContactEditing } from './contact-editing';
+import { Button } from './controls/button';
+import { PropRow } from './controls/field';
+import { TextInput } from './controls/text-input';
 
 const labels = ['Nombre(s)', 'Apellido paterno', 'Apellido materno'] as const;
 
@@ -41,16 +44,15 @@ export function NameReview({ detail }: { detail: ClientDetail }): JSX.Element {
       className="space-y-3"
     >
       {labels.map((label, index) => (
-        <label key={label} className="block space-y-1 text-sm">
-          <span>{label}</span>
-          <input
-            className="block w-full rounded-md border border-neutral-300 px-2 py-1"
-            value={parts[index]}
+        <PropRow key={label} label={label} stacked>
+          <TextInput
+            label={label}
+            placeholder="—"
+            value={parts[index] ?? ''}
             maxLength={80}
             required={index === 0}
             disabled={saving}
-            onChange={(event) => {
-              const value = event.target.value;
+            onChange={(value) => {
               setParts((previous) => {
                 const updated: typeof previous = [...previous];
                 updated[index] = value;
@@ -58,20 +60,16 @@ export function NameReview({ detail }: { detail: ClientDetail }): JSX.Element {
               });
             }}
           />
-        </label>
+        </PropRow>
       ))}
       {error === '' ? null : (
         <p role="alert" className="text-sm text-red-700">
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={saving}
-        className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm font-medium disabled:opacity-50"
-      >
+      <Button type="submit" variant="primary" disabled={saving}>
         {saving ? 'Guardando…' : 'Confirmar nombre'}
-      </button>
+      </Button>
     </form>
   );
 }

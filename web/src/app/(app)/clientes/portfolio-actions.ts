@@ -108,36 +108,6 @@ export async function editFieldAction(input: {
   return saved;
 }
 
-export async function groupAction(input: {
-  op: 'add' | 'remove' | 'make_main';
-  contactId: string;
-  mainId?: string;
-  agentId?: string;
-}): Promise<ActionResult> {
-  const who = await actorFor(input.agentId, 'write');
-  if (who === null) return DENIED;
-  if (!isUuid(input.contactId) || (input.mainId !== undefined && !isUuid(input.mainId)))
-    return { ok: false, error: 'Persona no válida.' };
-  const { error } = await nullableRpc(createAdminClient(), 'set_group', {
-    p_agent: who.agent,
-    p_actor: who.actor,
-    p_op: input.op,
-    p_contact: input.contactId,
-    // The database function has no defaults: "remove" and "make_main" send no main.
-    p_main: input.mainId ?? null,
-  });
-  if (error !== null) {
-    logger.error('group_change_failed', { op: input.op, code: error.code });
-    return {
-      ok: false,
-      error: error.message.includes('main person')
-        ? 'Esa persona ya encabeza un grupo.'
-        : FAILED_TEXT,
-    };
-  }
-  return { ok: true };
-}
-
 const KIND_ENTITY = { person: 'contact', vehicle: 'vehicle', policy: 'policy' } as const;
 type Kind = keyof typeof KIND_ENTITY;
 

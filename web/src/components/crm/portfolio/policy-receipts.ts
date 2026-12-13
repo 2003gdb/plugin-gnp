@@ -103,13 +103,11 @@ export function buildReceiptHistory(
       : b.sortDate.localeCompare(a.sortDate);
   });
   return decorated.map(({ r, kind }) => {
-    const folio = r.externalFolio;
-    const folioLabel = folio.length > 6 ? `Recibo …${folio.slice(-6)}` : `Recibo ${folio}`;
     return {
       key: `${r.reportKind}:${r.externalFolio}`,
       kind,
       badge: KIND_BADGE[kind],
-      folioLabel,
+      folioLabel: `Recibo ${r.externalFolio}`,
       dateLabel: receiptDateLabel(r, kind),
       amountLabel: formatCentavos(r.amountCentavos, r.currency),
     };
@@ -139,14 +137,19 @@ export function nextUpcomingReceipt(receipts: readonly PolicyCarrierReceipt[] | 
   };
 }
 
+export const PAYMENT_CHANNELS = [
+  ['bank_debit', 'Domiciliada'],
+  ['agent_collection', 'Cobro manual'],
+] as const;
+
 /** Human-readable payment channel + frequency summary, e.g. "Domiciliada · Mensual". */
 export function paymentSummaryLabel(
   channel: string | null | undefined,
   frequency: string | null | undefined,
 ): string | null {
   const parts: string[] = [];
-  if (channel === 'bank_debit') parts.push('Domiciliada');
-  else if (channel === 'agent_collection') parts.push('Cobro manual');
+  const channelLabel = PAYMENT_CHANNELS.find(([value]) => value === channel)?.[1];
+  if (channelLabel !== undefined) parts.push(channelLabel);
   const freq = frequency?.trim() ?? '';
   if (freq !== '') {
     parts.push(freq.charAt(0).toUpperCase() + freq.slice(1).toLowerCase());

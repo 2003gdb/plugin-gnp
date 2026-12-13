@@ -2,104 +2,87 @@
 
 // One field of a person, car or policy: it looks like text, a click edits it and it saves by itself.
 // Every change still lands in field_changes (who, when, old value).
-import type { JSX } from 'react';
-import { isLong, parseFieldValue, showValue, type FieldDef } from '@/lib/crm/portfolio-fields';
+import { useState, type JSX } from 'react';
+import type { FieldDef } from '@/lib/crm/portfolio-fields';
 import { useContactEditing, type RowTarget } from '../contact-editing';
-import { DateProp, SelectProp, TextProp } from '../props';
+import {
+  FieldControl,
+  inputText,
+  settledText,
+  type ChangeKind,
+} from '../controls/field-control';
+import { policyEditKey } from '../policy-edit-history';
+import { useAutosave } from '../use-autosave';
+import { PAYMENT_CHANNELS } from './policy-receipts';
 
-const asInput = (value: unknown): string =>
-  typeof value === 'string'
-    ? value
-    : typeof value === 'number' || typeof value === 'boolean'
-      ? String(value)
-      : '';
+export { shownNumber } from '../controls/field-control';
 
-/** A typed number as it reads once saved ("1000" → "$1,000.00"); text it can't parse stays as typed. */
-export function shownNumber(def: FieldDef, raw: string): string {
-  const parsed = parseFieldValue(def, raw);
-  return parsed.ok ? showValue(def, parsed.value) : raw;
-}
+const channelLabel = (value: string): string =>
+  PAYMENT_CHANNELS.find(([code]) => code === value.trim())?.[1] ?? value;
+const channelCode = (label: string): string =>
+  PAYMENT_CHANNELS.find(([, text]) => text.toLowerCase() === label.trim().toLowerCase())?.[0] ??
+  label;
 
 export function FieldRow(props: {
   def: FieldDef;
   value: unknown;
   target: RowTarget;
   suggestions?: readonly string[];
+  stacked?: boolean;
 }): JSX.Element {
   const { def, value, target } = props;
   const editing = useContactEditing();
-  const commit = (raw: string) => editing.saveRow(target, def.field, raw);
-  if (def.kind === 'date')
-    return (
-      <DateProp
-        label={def.label}
-        value={typeof value === 'string' ? value : null}
-        disabled={editing.blocked}
-        commit={commit}
-      />
-    );
-  if (def.kind === 'select' || def.kind === 'bool')
-    return (
-      <SelectProp
-        label={def.label}
-        value={asInput(value)}
-        options={[
-          { value: '', label: '—' },
-          ...(def.options ?? []).map(([v, label]) => ({ value: v, label })),
-        ]}
-        disabled={editing.blocked}
-        commit={commit}
-      />
-    );
+  const revision =
+    target.entity === 'policy'
+      ? editing.restoredPolicyFields.get(policyEditKey(target.id, def.field))
+      : undefined;
   return (
-    <TextProp
-      label={def.label}
-      // Money reads as money ($13,176.23); the parser takes it back as a number.
-      value={def.kind === 'number' ? showValue(def, value) : asInput(value)}
-      placeholder="—"
-      maxLength={def.max ?? 200}
-      multiline={isLong(def)}
+    <AutosaveField
+      key={revision}
+      def={def}
+      initial={def.field === 'payment_channel' ? channelLabel(inputText(def, value)) : inputText(def, value)}
       disabled={editing.blocked}
-      commit={commit}
-      {...(def.kind === 'number' ? { format: (raw: string) => shownNumber(def, raw) } : {})}
-      {...(props.suggestions === undefined ? {} : { suggestions: props.suggestions })}
+      stacked={props.stacked}
+      suggestions={
+        def.field === 'payment_channel' ? PAYMENT_CHANNELS.map(([, label]) => label) : props.suggestions
+      }
+      commit={(raw) =>
+        editing.saveRow(target, def.field, def.field === 'payment_channel' ? channelCode(raw) : raw)
+      }
     />
   );
 }
 
-/** A plain input for the add forms (new car, new policy). */
-export function FieldInput(props: {
+/** The field with its own text, saving by itself: typing after a moment, a choice at once. */
+function AutosaveField(props: {
   def: FieldDef;
-  value: string;
-  onChange: (v: string) => void;
+  initial: string;
+  disabled: boolean;
+  stacked: boolean | undefined;
+  suggestions: readonly string[] | undefined;
+  commit: (raw: string) => Promise<{ ok: true } | { ok: false; error: string }>;
 }): JSX.Element {
-  const cls = 'w-full rounded-md border border-neutral-300 px-3 py-2 text-sm';
-  if (props.def.kind === 'select' || props.def.kind === 'bool')
-    return (
-      <select
-        className={cls}
-        value={props.value}
-        onChange={(e) => {
-          props.onChange(e.target.value);
-        }}
-      >
-        <option value="">—</option>
-        {props.def.options?.map(([v, label]) => (
-          <option key={v} value={v}>
-            {label}
-          </option>
-        ))}
-      </select>
-    );
+  const { def } = props;
+  const [value, setValue] = useState(props.initial);
+  const autosave = useAutosave(props.commit);
+  const settle = (raw: string): string =>
+    def.field === 'payment_channel' ? channelLabel(raw) : settledText(def, raw);
   return (
-    <input
-      className={cls}
-      type={props.def.kind === 'date' ? 'date' : 'text'}
-      inputMode={props.def.kind === 'number' ? 'decimal' : undefined}
-      maxLength={props.def.max}
-      value={props.value}
-      onChange={(e) => {
-        props.onChange(e.target.value);
+    <FieldControl
+      def={def}
+      value={value}
+      stacked={props.stacked}
+      disabled={props.disabled}
+      suggestions={props.suggestions}
+      dirty={props.stacked === true ? value !== props.initial : undefined}
+      onChange={(next: string, kind: ChangeKind) => {
+        setValue(next);
+        if (kind === 'pick') autosave.now(next);
+        else autosave.schedule(next);
+      }}
+      onBlur={() => {
+        autosave.flush();
+        setValue(settle(value));
       }}
     />
   );

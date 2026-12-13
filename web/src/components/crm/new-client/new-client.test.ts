@@ -80,7 +80,7 @@ function props(overrides: Partial<ReviewProps> = {}): ReviewProps {
 describe('review step', () => {
   it('shows the card sections, a required phone with +52 and Confirmar', () => {
     const html = renderToStaticMarkup(createElement(ReviewStep, props()));
-    for (const text of ['Persona', 'Contacto', 'Domicilio', 'Póliza', 'Confirmar', 'Teléfono'])
+    for (const text of ['Persona', 'Contacto', 'Domicilio', 'Datos de la póliza', 'Vigencia', 'Confirmar', 'Teléfono'])
       expect(html).toContain(text);
     expect(html).toContain('value="52"');
     expect(html).toMatch(/type="tel"[^>]*required/u);
@@ -108,7 +108,7 @@ describe('review step', () => {
     const chosen = renderToStaticMarkup(
       createElement(ReviewStep, props({ matches: [match], existing: match })),
     );
-    expect(chosen).toContain('Solo se llenan sus datos vacíos');
+    expect(chosen).toContain('Se guardará en la ficha de');
     expect(chosen).not.toMatch(/type="tel"[^>]*required/u);
   });
 });

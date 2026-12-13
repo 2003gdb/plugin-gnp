@@ -123,12 +123,15 @@ describe('pólizas view', () => {
       '/clientes?ramo=vida&vista=polizas',
     );
   });
-  it('includes a non-default tab in listHref and omits datos', () => {
+  it('keeps explicit tabs and omits Perfil only when the clients list defaults to it', () => {
     expect(
       listHref({ ...parseListQuery({}), view: 'polizas' }, { cliente: 'c1', tab: 'cotizacion' }),
     ).toBe('/clientes?vista=polizas&cliente=c1&tab=cotizacion');
     expect(listHref(parseListQuery({}), { cliente: 'c1', tab: 'datos' })).toBe(
       '/clientes?cliente=c1',
+    );
+    expect(listHref(parseListQuery({ vista: 'polizas' }), { cliente: 'c1', tab: 'datos' })).toBe(
+      '/clientes?vista=polizas&cliente=c1&tab=datos',
     );
   });
 });
@@ -144,8 +147,14 @@ describe('parseTab', () => {
 });
 
 describe('panelTab', () => {
-  it('opens Pólizas by default on Por atender when no tab is in the URL', () => {
+  it('opens Perfil from Clientes and Pólizas from the other lists by default', () => {
+    expect(panelTab(parseListQuery({}), undefined)).toBe('datos');
+    expect(panelTab(parseListQuery({ vista: 'polizas' }), undefined)).toBe('cotizacion');
     expect(panelTab(ATTENTION_QUERY, undefined)).toBe('cotizacion');
+  });
+
+  it('honors an explicitly selected tab', () => {
+    expect(panelTab(parseListQuery({ vista: 'polizas' }), 'datos')).toBe('datos');
     expect(panelTab(ATTENTION_QUERY, 'whatsapp')).toBe('whatsapp');
   });
 });

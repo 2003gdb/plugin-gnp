@@ -1,15 +1,17 @@
 'use client';
 
 // Perfil → Familia: the people of the client's group, so César sees at a glance who has no policy with
-// him yet. Each relative opens to a few fields, most of them one click. The same people show in Grupo.
+// him yet. Each relative opens to a few fields, most of them one click. "+ Otro" adds anyone else.
 import type { JSX } from 'react';
 import { fieldDef, RELATIONSHIPS } from '@/lib/crm/portfolio-fields';
 import type { FamilyMember, Portfolio } from '@/lib/crm/portfolio-types';
 import { useContactEditing, type RowTarget } from './contact-editing';
 import { AddRelative, FamilySuggestions } from './family-add';
-import { ChevronIcon } from './icons';
+import { FIELD_GRID } from './controls/form-section';
+import { UserIcon } from './icons';
 import { FieldRow } from './portfolio/edit-field';
-import { ChoiceProp, PropSection } from './props';
+import { PortfolioSection } from './portfolio/section';
+import { ChoiceProp } from './props';
 
 const GENDERS = [
   ['femenino', '♀ Mujer'],
@@ -53,7 +55,7 @@ function Text(props: {
   const def = fieldDef('contact', props.field);
   if (def === undefined) return null;
   const row: Record<string, unknown> = props.member;
-  return <FieldRow def={def} value={row[props.field]} target={props.target} />;
+  return <FieldRow def={def} value={row[props.field]} target={props.target} stacked />;
 }
 
 function Relative({ member }: { member: FamilyMember }): JSX.Element {
@@ -64,6 +66,7 @@ function Relative({ member }: { member: FamilyMember }): JSX.Element {
       label={c.title}
       value={c.value}
       options={c.options}
+      stacked
       disabled={editing.blocked}
       commit={(next) => editing.saveRow(target, c.field, next)}
     />
@@ -71,18 +74,13 @@ function Relative({ member }: { member: FamilyMember }): JSX.Element {
   const ask = (field: 'drives' | 'other_insurance' | 'economic_dependent', title: string) =>
     choice({ field, title, options: YES_NO, value: yesNo(member[field]) });
   return (
-    <details className="group rounded-lg border border-neutral-200/80">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 flex-1 truncate">
-          <span className="font-medium">{member.name === '' ? 'Sin nombre' : member.name}</span>
-          <span className="ml-2 text-neutral-500">{summary(member)}</span>
-        </span>
-        <PolicyBadge policy={member.policy} />
-        <span className="text-neutral-300 transition-transform group-open:rotate-90">
-          <ChevronIcon />
-        </span>
-      </summary>
-      <div className="space-y-0.5 px-3 pb-3">
+    <PortfolioSection
+      icon={<UserIcon />}
+      title={member.name === '' ? 'Sin nombre' : member.name}
+      meta={summary(member)}
+      badge={<PolicyBadge policy={member.policy} />}
+    >
+      <div className={FIELD_GRID}>
         <Text field="name" member={member} target={target} />
         {choice({
           field: 'relationship',
@@ -106,7 +104,7 @@ function Relative({ member }: { member: FamilyMember }): JSX.Element {
           value: String(member.direct_contact),
         })}
       </div>
-    </details>
+    </PortfolioSection>
   );
 }
 
@@ -118,23 +116,21 @@ export function Family(props: {
   const { person, group } = props.portfolio;
   const common = { personId: person.id, viewAs: props.viewAs, onDone: props.onDone };
   return (
-    <PropSection title="Familia">
-      <div className="space-y-2">
-        <FamilySuggestions {...common} />
-        {group.main === null ? null : (
-          <div className="flex items-center gap-2 px-3 py-2 text-sm">
-            <span className="min-w-0 flex-1 truncate">
-              <span className="font-medium">★ {group.main.name}</span>
-              <span className="ml-2 text-neutral-500">principal</span>
-            </span>
-            <PolicyBadge policy={group.main.policy} />
-          </div>
-        )}
-        {group.members.map((m) => (
-          <Relative key={m.id} member={m} />
-        ))}
-        <AddRelative {...common} />
-      </div>
-    </PropSection>
+    <div className="space-y-2">
+      <FamilySuggestions {...common} />
+      {group.main === null ? null : (
+        <div className="flex items-center gap-2 px-3 py-2 text-sm">
+          <span className="min-w-0 flex-1 truncate">
+            <span className="font-medium">★ {group.main.name}</span>
+            <span className="ml-2 text-neutral-500">principal</span>
+          </span>
+          <PolicyBadge policy={group.main.policy} />
+        </div>
+      )}
+      {group.members.map((m) => (
+        <Relative key={m.id} member={m} />
+      ))}
+      <AddRelative {...common} />
+    </div>
   );
 }

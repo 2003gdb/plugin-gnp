@@ -33,7 +33,15 @@ export const POLICY_FIELDS = [
   'payment_frequency',
   'total_premium',
 ] as const;
-export const VEHICLE_FIELDS = ['brand', 'description', 'model_year', 'vin', 'plates'] as const;
+export const VEHICLE_FIELDS = [
+  'vin',
+  'engine_number',
+  'plates',
+  'model_year',
+  'brand',
+  'version',
+  'description',
+] as const;
 export const MAX_POLICIES = 5;
 /** portfolio_create_client rejects more cars than this in one call. */
 export const MAX_VEHICLES = 3;
@@ -42,7 +50,20 @@ const values = z.record(z.string(), z.string().max(300));
 export const newClientDraftSchema = z.object({
   person: values,
   phone: z.object({ countryCode: z.string().max(5), number: z.string().max(30) }),
-  policies: z.array(z.object({ fields: values, vehicle: values })).max(MAX_POLICIES),
+  policies: z
+    .array(
+      z.object({
+        fields: values,
+        vehicle: values,
+        standaloneVehicle: z.boolean().optional(),
+        existingVehicleId: z.uuid().optional(),
+        vehicleUpdatedAt: z.string().max(64).optional(),
+        existingPolicyId: z.uuid().optional(),
+        policyUpdatedAt: z.string().max(64).optional(),
+      }),
+    )
+    .max(MAX_POLICIES),
+  contactUpdatedAt: z.string().max(64).optional(),
   existingContactId: z.uuid().optional(),
 });
 export type NewClientDraft = z.infer<typeof newClientDraftSchema>;
@@ -97,7 +118,7 @@ function person(draft: NewClientDraft): Typed {
   const fields = typed('contact', PERSON_FIELDS, draft.person);
   if (!fields.ok) return fields;
   const phone = toE164(draft.phone.countryCode, draft.phone.number);
-  // Completing an existing client: the phone is optional, it only fills an empty one.
+  // The phone is optional when reviewing an existing client.
   if (!phone.ok && (draft.existingContactId === undefined || draft.phone.number.trim() !== ''))
     return { ok: false, error: phone.error };
   const named =
@@ -108,20 +129,15 @@ function person(draft: NewClientDraft): Typed {
 }
 
 type DraftPolicy = NewClientDraft['policies'][number];
-type Entry =
-  | { ok: true; policy: Record<string, Json>; car: Record<string, Json> | null }
-  | { ok: false; error: string };
-
-/** One policy of the draft and its car (only an auto policy keeps a car). */
-function policyEntry(item: DraftPolicy, position: number): Entry {
-  const policy = typed('policy', POLICY_FIELDS, item.fields);
-  if (!policy.ok) return policy;
-  if (policy.fields['insurer'] === undefined)
-    return { ok: false, error: `Póliza ${String(position)}: escribe la aseguradora.` };
-  const car = typed('vehicle', VEHICLE_FIELDS, item.vehicle);
-  if (!car.ok) return car;
-  const hasCar = policy.fields['line'] === 'autos' && Object.keys(car.fields).length > 0;
-  return { ok: true, policy: policy.fields, car: hasCar ? car.fields : null };
+/** A vehicle may be registered before the client has an auto policy. */
+function vehicleEntry(item: DraftPolicy): Typed {
+  const fields = typed('vehicle', VEHICLE_FIELDS, item.vehicle);
+  if (!fields.ok) return fields;
+  if (item.existingVehicleId !== undefined) {
+    fields.fields['existing_vehicle'] = item.existingVehicleId;
+    fields.fields['expected_updated_at'] = item.vehicleUpdatedAt ?? null;
+  }
+  return fields;
 }
 
 /** The draft as the database call's input, or the first problem in words the agent understands. */
@@ -130,18 +146,38 @@ export function parseNewClient(draft: NewClientDraft): ParsedNewClient {
   if (!who.ok) return who;
   const vehicles: Json[] = [];
   const policies: Json[] = [];
+  const targets: Record<string, Json> = {};
   for (const [i, item] of draft.policies.entries()) {
-    if (!isFilled(item.fields) && !isFilled(item.vehicle)) continue;
-    const entry = policyEntry(item, i + 1);
-    if (!entry.ok) return entry;
-    if (entry.car !== null) vehicles.push(entry.car);
+    const hasPolicy = isFilled(item.fields);
+    const isAuto = item.fields['line'] === 'autos';
+    let vehicleIndex: number | undefined;
+    if (!hasPolicy || isAuto || item.standaloneVehicle === true) {
+      const car = vehicleEntry(item);
+      if (!car.ok) return car;
+      if (Object.keys(car.fields).length > 0) {
+        vehicleIndex = vehicles.length;
+        vehicles.push(car.fields);
+        if (i === 0) targets['document_vehicle_index'] = vehicleIndex;
+      }
+    }
     if (vehicles.length > MAX_VEHICLES)
       return { ok: false, error: `Máximo ${String(MAX_VEHICLES)} carros por alta.` };
-    policies.push(
-      entry.car === null ? entry.policy : { ...entry.policy, vehicle_index: vehicles.length - 1 },
-    );
+    if (!hasPolicy) continue;
+    const policy = typed('policy', POLICY_FIELDS, item.fields);
+    if (!policy.ok) return policy;
+    if (policy.fields['insurer'] === undefined)
+      return { ok: false, error: `Póliza ${String(i + 1)}: escribe la aseguradora.` };
+    if (item.existingPolicyId !== undefined) {
+      policy.fields['existing_policy'] = item.existingPolicyId;
+      policy.fields['expected_updated_at'] = item.policyUpdatedAt ?? null;
+    }
+    if (isAuto && vehicleIndex !== undefined) policy.fields['vehicle_index'] = vehicleIndex;
+    if (i === 0) targets['document_policy_index'] = policies.length;
+    policies.push(policy.fields);
   }
-  const input: Record<string, Json> = { person: who.fields, vehicles, policies };
+  const input: Record<string, Json> = { person: who.fields, vehicles, policies, ...targets };
   if (draft.existingContactId !== undefined) input['existing_contact'] = draft.existingContactId;
+  if (draft.contactUpdatedAt !== undefined)
+    input['expected_contact_updated_at'] = draft.contactUpdatedAt;
   return { ok: true, input };
 }

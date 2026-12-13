@@ -169,6 +169,7 @@ export const FIELDS: readonly FieldDef[] = [
     ['vin', 'Número de serie', 'text', 30],
     ['plates', 'Placas', 'text', 15],
     ['engine_number', 'Número de motor', 'text', 40],
+    ['version', 'Versión', 'text', 120],
     ['brand', 'Marca', 'text', 60],
     ['sub_brand', 'Submarca', 'text', 80],
     ['description', 'Descripción', 'text', 200],
@@ -329,7 +330,7 @@ export function parseFieldValue(def: FieldDef, raw: string): Parsed {
   return v === '' ? { ok: true, value: null } : PARSERS[def.kind](def, v);
 }
 
-const isMoney = (def: FieldDef): boolean =>
+export const isMoney = (def: FieldDef): boolean =>
   def.kind === 'number' && def.section === 'Pagos' && def.field !== 'payments_count';
 
 function optionLabel(def: FieldDef, value: unknown): string {

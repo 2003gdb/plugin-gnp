@@ -75,6 +75,55 @@ export function realPlateKey(raw: string | null | undefined): string | null {
   return norm;
 }
 
+export interface TextDiffSegment {
+  readonly text: string;
+  readonly diff: boolean;
+}
+
+/** Splits `value` into matching and differing segments relative to `compareTo` so 1-2 char VIN typos stand out. */
+export function diffTextSegments(value: string, compareTo: string): TextDiffSegment[] {
+  if (value === '' || compareTo === '' || value === compareTo) {
+    return value === '' ? [] : [{ text: value, diff: false }];
+  }
+  const segments: TextDiffSegment[] = [];
+  const push = (text: string, diff: boolean): void => {
+    if (text === '') return;
+    const last = segments[segments.length - 1];
+    if (last?.diff === diff) {
+      segments[segments.length - 1] = { text: last.text + text, diff };
+    } else {
+      segments.push({ text, diff });
+    }
+  };
+  if (value.length === compareTo.length) {
+    for (let i = 0; i < value.length; i += 1) {
+      const ch = value[i] ?? '';
+      push(ch, ch !== compareTo[i]);
+    }
+    return segments;
+  }
+  let prefix = 0;
+  while (
+    prefix < value.length &&
+    prefix < compareTo.length &&
+    value[prefix] === compareTo[prefix]
+  ) {
+    prefix += 1;
+  }
+  let suffix = 0;
+  while (
+    suffix < value.length - prefix &&
+    suffix < compareTo.length - prefix &&
+    value[value.length - 1 - suffix] === compareTo[compareTo.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+  push(value.slice(0, prefix), false);
+  push(value.slice(prefix, value.length - suffix), true);
+  push(value.slice(value.length - suffix), false);
+  return segments;
+}
+
 /** Bounded Levenshtein distance (returns maxDist + 1 early if exceeded) for catching 1-2 char VIN typos. */
 export function boundedEditDistance(a: string, b: string, maxDist: number): number {
   if (a === b) return 0;

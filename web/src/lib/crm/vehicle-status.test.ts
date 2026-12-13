@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PolicyView, VehicleView } from './portfolio-types';
 import {
   boundedEditDistance,
+  diffTextSegments,
   findDuplicateVehicleGroups,
   realPlateKey,
   vehicleInsuranceStatus,
@@ -157,5 +158,19 @@ describe('findDuplicateVehicleGroups', () => {
     const matched = findDuplicateVehicleGroups([typoNewCar1, typoNewCar2], [], TODAY);
     expect(matched).toHaveLength(1);
     expect(matched[0]?.reason).toBe('similar_vin');
+  });
+
+  it('highlights differing characters in similar VINs so typos stand out on the alert', () => {
+    expect(diffTextSegments('3GMCJ7CE4HL248459', '36NCJ7CE4HL248459')).toEqual([
+      { text: '3', diff: false },
+      { text: 'GM', diff: true },
+      { text: 'CJ7CE4HL248459', diff: false },
+    ]);
+    expect(diffTextSegments('36NCJ7CE4HL248459', '3GMCJ7CE4HL248459')).toEqual([
+      { text: '3', diff: false },
+      { text: '6N', diff: true },
+      { text: 'CJ7CE4HL248459', diff: false },
+    ]);
+    expect(diffTextSegments('SAME', 'SAME')).toEqual([{ text: 'SAME', diff: false }]);
   });
 });

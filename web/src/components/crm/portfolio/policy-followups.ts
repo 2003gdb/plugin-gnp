@@ -9,6 +9,21 @@ export interface ClientFollowupPartition {
   readonly unlinked: readonly QueueEntry[];
 }
 
+export function cancelledPolicyPriority(
+  policy: Pick<PolicyView, 'carrier_receipts'>,
+  entries: readonly QueueEntry[],
+): number {
+  const priorities = { pendiente: 0, contactado: 1, atendido: 2 } as const;
+  const receiptEntries = entries.filter((entry) => entry.item.externalFolio !== null);
+  const trackedFolios = new Set(receiptEntries.map((entry) => entry.item.externalFolio));
+  const untrackedPending = policy.carrier_receipts?.some(
+    (receipt) =>
+      receipt.reportKind === 'pending_receipts' && !trackedFolios.has(receipt.externalFolio),
+  );
+  if (untrackedPending === true) return 0;
+  return receiptEntries.reduce((rank, entry) => Math.min(rank, priorities[entry.status]), 3);
+}
+
 export function partitionClientFollowups(
   entries: readonly QueueEntry[],
   clientId: string,

@@ -17,6 +17,9 @@ import {
   type Suggestion,
 } from '@/app/(app)/clientes/profile-actions';
 import { RELATIONSHIPS } from '@/lib/crm/portfolio-fields';
+import { Button } from './controls/button';
+import { ControlBox } from './controls/field';
+import { TextInput } from './controls/text-input';
 import { CheckIcon, CloseIcon, IconButton, PlusIcon } from './icons';
 
 export interface FamilyProps {
@@ -174,22 +177,25 @@ function NameBox(props: FamilyProps & { relationship: string; onClose: () => voi
   return (
     <div className="space-y-2 rounded-lg border border-neutral-200/80 p-2">
       <div className="flex items-center gap-1">
-        <input
-          autoFocus
-          aria-label="Nombre"
-          placeholder="Nombre"
-          maxLength={80}
-          value={name}
-          className="min-w-0 flex-1 rounded-md border border-neutral-300 px-2.5 py-1.5 text-sm"
-          onChange={(e) => {
-            setName(e.target.value);
-            void searchPeopleAction({ q: e.target.value, ...agent }).then(setFound);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') create();
-            if (e.key === 'Escape') props.onClose();
-          }}
-        />
+        <div className="min-w-0 flex-1">
+          <ControlBox>
+            <TextInput
+              autoFocus
+              label="Nombre"
+              placeholder="Nombre"
+              maxLength={80}
+              value={name}
+              onChange={(next) => {
+                setName(next);
+                void searchPeopleAction({ q: next, ...agent }).then(setFound);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') create();
+                if (e.key === 'Escape') props.onClose();
+              }}
+            />
+          </ControlBox>
+        </div>
         <IconButton label="Agregar" disabled={pending} onClick={create}>
           <CheckIcon />
         </IconButton>
@@ -222,17 +228,16 @@ export function AddRelative(props: FamilyProps): JSX.Element {
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1">
         {RELATIONSHIPS.map(([value, label]) => (
-          <button
+          <Button
             key={value}
-            type="button"
-            className="press inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm text-neutral-600 hover:bg-neutral-100"
+            variant="ghost"
+            icon={<PlusIcon />}
             onClick={() => {
               setAdding(value);
             }}
           >
-            <PlusIcon />
             {label}
-          </button>
+          </Button>
         ))}
       </div>
       {adding === null ? null : (

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AttentionTaskItem } from '@/lib/crm/attention-queue';
 import type { QueueEntry } from '../attention-v2/helpers';
-import { partitionClientFollowups } from './policy-followups';
+import { cancelledPolicyPriority, partitionClientFollowups } from './policy-followups';
 
 function makeEntry(overrides: Partial<AttentionTaskItem> = {}): QueueEntry {
   const item: AttentionTaskItem = {
@@ -95,5 +95,20 @@ describe('partitionClientFollowups', () => {
       'renovacion:000200:2026-12-20',
     ]);
     expect(result.unlinked.map((e) => e.item.itemKey)).toEqual(['bot:conv-1']);
+  });
+});
+
+describe('cancelled policy ordering', () => {
+  it('prioritizes the most urgent receipt follow-up and ignores unrelated policy follow-ups', () => {
+    const policy = { carrier_receipts: [] };
+    const pending = makeEntry();
+    const contacted = makeEntry({ followupStatus: 'contactado' });
+    const attended = makeEntry({ followupStatus: 'atendido' });
+    const other = makeEntry({ externalFolio: null, category: 'cancelacion' });
+    expect(cancelledPolicyPriority(policy, [attended, pending])).toBe(0);
+    expect(cancelledPolicyPriority(policy, [attended, contacted])).toBe(1);
+    expect(cancelledPolicyPriority(policy, [attended])).toBe(2);
+    expect(cancelledPolicyPriority(policy, [other])).toBe(3);
+    expect(cancelledPolicyPriority(policy, [])).toBe(3);
   });
 });

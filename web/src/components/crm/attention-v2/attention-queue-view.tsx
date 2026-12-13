@@ -17,7 +17,7 @@ import {
   type QueueEntry,
   type UrgentProgress,
 } from './helpers';
-import { createUndoToastController, UndoToast, type ToastNotice } from './undo-toast';
+import { UndoToast, useUndoToast } from './undo-toast';
 import { useQueueToggle } from './use-queue-toggle';
 
 interface Props {
@@ -32,32 +32,6 @@ interface Props {
   readonly onPrefetchClient: (contactId: string) => void;
   readonly onOpenUpload?: (() => void) | undefined;
   readonly onUrgentCountChange?: ((count: number) => void) | undefined;
-}
-
-function useUndoToast(): {
-  readonly notice: ToastNotice | null;
-  readonly show: (message: string, undo?: () => void) => void;
-  readonly runUndo: () => void;
-} {
-  const [notice, setNotice] = useState<ToastNotice | null>(null);
-  const [controller] = useState(() =>
-    createUndoToastController({
-      onChange: setNotice,
-      schedule: (callback, delayMs) => window.setTimeout(callback, delayMs),
-      cancel: (timerId) => {
-        window.clearTimeout(timerId);
-      },
-    }),
-  );
-
-  useEffect(
-    () => () => {
-      controller.dispose();
-    },
-    [controller],
-  );
-
-  return { notice, show: controller.show, runUndo: controller.runUndo };
 }
 
 function EmptyQueueState(props: {
