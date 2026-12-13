@@ -26,7 +26,11 @@ export interface AttentionRowProps {
   readonly readOnly: boolean;
   readonly casePath: string;
   readonly onToggle: (entry: QueueEntry) => void;
-  readonly onOpenClient: (contactId: string, preferredTab?: Tab) => void;
+  readonly onOpenClient: (
+    contactId: string,
+    preferredTab?: Tab,
+    policy?: { id: string | null; number: string | null; cancellation: boolean },
+  ) => void;
   readonly onPrefetchClient: (contactId: string) => void;
   readonly onCue: (itemKey: string) => void;
   readonly onStartEditPhone: (itemKey: string) => void;
@@ -109,7 +113,11 @@ function ClientNameCell(props: {
   readonly detailLabel: string | null;
   readonly struck: boolean;
   readonly casePath: string;
-  readonly onOpenClient: (contactId: string, preferredTab?: Tab) => void;
+  readonly onOpenClient: (
+    contactId: string,
+    preferredTab?: Tab,
+    policy?: { id: string | null; number: string | null; cancellation: boolean },
+  ) => void;
   readonly onPrefetchClient: (contactId: string) => void;
 }): JSX.Element {
   const { item } = props.entry;
@@ -134,7 +142,11 @@ function ClientNameCell(props: {
       <button
         type="button"
         onClick={() => {
-          props.onOpenClient(contactId, 'cotizacion');
+          props.onOpenClient(contactId, 'cotizacion', {
+            id: item.policyId,
+            number: item.policyNumber ?? null,
+            cancellation: item.category === 'cancelacion',
+          });
         }}
         onPointerEnter={() => {
           props.onPrefetchClient(contactId);

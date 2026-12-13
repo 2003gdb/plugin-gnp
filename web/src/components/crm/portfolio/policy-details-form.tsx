@@ -112,6 +112,7 @@ export function PolicyDetailsForm({
   reviewId,
   reviewNotes,
   cancelled,
+  openCancellation,
   documents,
   agentId,
 }: {
@@ -120,6 +121,7 @@ export function PolicyDetailsForm({
   reviewId: string;
   reviewNotes: ReadonlyMap<string, readonly string[]>;
   cancelled: boolean;
+  openCancellation?: boolean | undefined;
   documents?: readonly ClientDocumentView[] | undefined;
   agentId?: string | undefined;
 }): JSX.Element {
@@ -128,7 +130,7 @@ export function PolicyDetailsForm({
   const receiptHistory = buildReceiptHistory(policy.carrier_receipts);
   const hasExcelExtras =
     hasKeyValues(policy.agent_info) || hasKeyValues(policy.extra) || importNotes !== undefined;
-  const [tab, setTab] = useState<DetailTabId | null>(null);
+  const [tab, setTab] = useState<DetailTabId | null>(openCancellation === true ? 'poliza' : null);
   const tabsPrefix = useId();
   const flagged = !cancelled && reviewNotes.size > 0;
   const notesByTab = new Map<DetailTabId, string[]>();

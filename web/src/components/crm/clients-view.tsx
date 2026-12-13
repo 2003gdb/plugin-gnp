@@ -1,5 +1,13 @@
 'use client';
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import type { JSX } from 'react';
 import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
@@ -99,6 +107,11 @@ function useContactDetails(props: Props) {
 }
 function usePanelNavigation(initial: string | null, show: (id: string | null) => void) {
   const [id, setId] = useState(initial);
+  const [policyTarget, setPolicyTarget] = useState<{
+    id: string | null;
+    number: string | null;
+    cancellation: boolean;
+  }>();
   const [preferredTab, setPreferredTab] = useState<Tab | undefined>(undefined);
   const select = useCallback(
     (next: string | null): void => {
@@ -119,7 +132,12 @@ function usePanelNavigation(initial: string | null, show: (id: string | null) =>
       window.removeEventListener('popstate', pop);
     };
   }, [select]);
-  function open(next: string, tab?: Tab): void {
+  function open(
+    next: string,
+    tab?: Tab,
+    policy?: { id: string | null; number: string | null; cancellation: boolean },
+  ): void {
+    setPolicyTarget(policy);
     setPreferredTab(tab);
     if (next === id) return;
     window.history.pushState(null, '', urlWithClient(next, tab));
@@ -127,10 +145,11 @@ function usePanelNavigation(initial: string | null, show: (id: string | null) =>
   }
   function close(): void {
     setPreferredTab(undefined);
+    setPolicyTarget(undefined);
     window.history.pushState(null, '', urlWithClient(null));
     select(null);
   }
-  return { id, preferredTab, open, close };
+  return { id, preferredTab, policyTarget, open, close };
 }
 function useClientRows(props: Props) {
   const { cache, query } = props;
@@ -190,6 +209,8 @@ function useClientRows(props: Props) {
 }
 
 export function ClientsView(props: Props): JSX.Element {
+  const router = useRouter();
+  const hiddenCancellations = useRef<QueueEntry[]>([]);
   const details = useContactDetails(props);
   const panel = usePanelNavigation(props.initialId, details.show);
   const { sentinel, ...list } = useClientRows(props);
@@ -197,6 +218,38 @@ export function ClientsView(props: Props): JSX.Element {
   const defaultTab = panelTab(props.query, undefined);
   function change(patch: Partial<ClientDetail>): void {
     if (panel.id === null) return;
+    const previous = details.detail?.portfolio?.policies ?? [];
+    const next = patch.portfolio?.policies ?? [];
+    for (const policy of next) {
+      const old = previous.find((item) => item.id === policy.id);
+      if (old === undefined || old.cancelled === policy.cancelled) continue;
+      const matches = (entry: QueueEntry): boolean =>
+        entry.item.category === 'cancelacion' &&
+        (entry.item.policyId === policy.id ||
+          (entry.item.policyId === null &&
+            policy.policy_number !== null &&
+            entry.item.policyNumber === policy.policy_number));
+      if (policy.cancelled) {
+        const removed = (props.queueEntries ?? []).filter(matches);
+        hiddenCancellations.current = [
+          ...hiddenCancellations.current.filter((entry) => !matches(entry)),
+          ...removed,
+        ];
+        props.setQueueEntries?.((entries) => entries.filter((entry) => !matches(entry)));
+      } else {
+        const restored = hiddenCancellations.current.filter(matches);
+        if (restored.length === 0) router.refresh();
+        hiddenCancellations.current = hiddenCancellations.current.filter(
+          (entry) => !matches(entry),
+        );
+        props.setQueueEntries?.((entries) => [
+          ...entries,
+          ...restored.filter(
+            (item) => !entries.some((entry) => entry.item.itemKey === item.item.itemKey),
+          ),
+        ]);
+      }
+    }
     details.change(panel.id, patch);
     if (details.detail?.id === panel.id) list.replace({ ...details.detail, ...patch });
   }
@@ -304,11 +357,12 @@ function SelectedClient({
     <>
       {panel.id === null || summary === undefined ? null : (
         <ClientDrawer
-          key={panel.id}
+          key={JSON.stringify([panel.id, panel.policyTarget])}
           summary={summary}
           revision={details.revision}
           detail={details.detail?.id === panel.id ? details.detail : undefined}
           error={details.error}
+          policyTarget={panel.policyTarget}
           initialTab={openingTab(props, panel.id, panel.preferredTab)}
           hasBotEngine={props.attentionQueue.hasBotEngine}
           queueEntries={props.queueEntries}
