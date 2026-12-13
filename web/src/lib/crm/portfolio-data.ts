@@ -6,8 +6,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database';
 import { logger } from '@/platform/logger';
 import { mexicoToday } from './carrier-status';
+import { isDocumentKind } from './client-documents';
 import {
   currentInsurer,
+  type ClientDocumentView,
   type GroupView,
   type PersonView,
   type Portfolio,
@@ -179,6 +181,25 @@ async function readChanges(db: Db, agentId: string, ids: string[]): Promise<Port
   return must(res, 'changes');
 }
 
+async function readDocuments(
+  db: Db,
+  agentId: string,
+  contactId: string,
+): Promise<ClientDocumentView[]> {
+  const res = await db
+    .from('client_documents')
+    .select('id, contact_id, vehicle_id, policy_id, kind, file_name, mime_type, size_bytes, created_at')
+    .eq('agent_id', agentId)
+    .eq('contact_id', contactId)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  const docs: ClientDocumentView[] = [];
+  for (const row of must(res, 'documents')) {
+    if (isDocumentKind(row.kind)) docs.push({ ...row, kind: row.kind });
+  }
+  return docs;
+}
+
 export async function loadPortfolio(
   db: Db,
   agentId: string,
@@ -197,9 +218,10 @@ export async function loadPortfolio(
   const peopleIds =
     person.group_main_id === null ? [person.id, ...group.members.map((m) => m.id)] : [person.id];
   const { rows, roles } = await readPolicies(db, agentId, peopleIds);
-  const [vehicles, peopleInfo] = await Promise.all([
+  const [vehicles, peopleInfo, documents] = await Promise.all([
     readVehicles(db, agentId, { rows, peopleIds }),
     readPeopleInfo(db, agentId, roles),
+    readDocuments(db, agentId, person.id),
   ]);
   const policies: PolicyView[] = rows.map((p) => ({
     ...p,
@@ -220,5 +242,5 @@ export async function loadPortfolio(
     ...vehicles.map((v) => v.id),
     ...rows.map((p) => p.id),
   ]);
-  return { person, group, vehicles, policies, changes };
+  return { person, group, vehicles, policies, changes, documents };
 }

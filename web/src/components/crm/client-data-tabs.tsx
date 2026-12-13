@@ -14,7 +14,8 @@ import { ClientNotes } from './client-notes';
 import type { RowTarget } from './contact-editing';
 import { FIELD_GRID } from './controls/form-section';
 import { SectionTabs, type SectionTab } from './controls/section-tabs';
-import { CarIcon, GroupIcon, PinIcon, UserIcon } from './icons';
+import { CarIcon, GroupIcon, PinIcon, PolicyIcon, UserIcon } from './icons';
+import { ClientDocumentsPanel } from './portfolio/client-documents';
 import { FieldRow } from './portfolio/edit-field';
 import { AddressFields, VehiclesPanel } from './portfolio/profile-portfolio-sections';
 import { PortfolioFields } from './portfolio/section';
@@ -22,12 +23,13 @@ import { PortfolioFields } from './portfolio/section';
 const PROFILE = FIELDS.filter((f) => f.section === 'Perfil' && f.field !== 'notes');
 const NAME_FIELDS = ['first_names', 'last_name_1', 'last_name_2'] as const;
 
-type TabId = 'cliente' | 'domicilio' | 'autos' | 'familia';
+type TabId = 'cliente' | 'domicilio' | 'autos' | 'documentos' | 'familia';
 
 const TABS: readonly SectionTab<TabId>[] = [
   { id: 'cliente', label: 'Cliente', Icon: UserIcon },
   { id: 'domicilio', label: 'Domicilio', Icon: PinIcon },
   { id: 'autos', label: 'Autos', Icon: CarIcon },
+  { id: 'documentos', label: 'Documentos', Icon: PolicyIcon },
   { id: 'familia', label: 'Familia', Icon: GroupIcon },
 ];
 
@@ -100,6 +102,8 @@ export function ProfileTabs(props: Props): JSX.Element {
           <AddressFields person={props.portfolio.person} />
         ) : tab === 'autos' ? (
           <VehiclesPanel portfolio={props.portfolio} {...common} />
+        ) : tab === 'documentos' ? (
+          <ClientDocumentsPanel portfolio={props.portfolio} {...common} />
         ) : (
           <Family portfolio={props.portfolio} viewAs={props.agentId} onDone={props.onReload} />
         )

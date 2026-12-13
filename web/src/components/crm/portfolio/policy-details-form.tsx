@@ -1,9 +1,10 @@
 import { useId, useState, type JSX, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { fieldDef } from '@/lib/crm/portfolio-fields';
-import type { PolicyView } from '@/lib/crm/portfolio-types';
+import type { ClientDocumentView, PolicyView } from '@/lib/crm/portfolio-types';
 import { ListIcon } from '../icons';
 import { FIELD_GRID, FormSection } from '../controls/form-section';
+import { AttachedDocuments } from './attached-documents';
 import { FieldRow } from './edit-field';
 import {
   DETAIL_TAB_SECTIONS,
@@ -111,12 +112,16 @@ export function PolicyDetailsForm({
   reviewId,
   reviewNotes,
   cancelled,
+  documents,
+  agentId,
 }: {
   policy: PolicyView;
   people: ReactNode;
   reviewId: string;
   reviewNotes: ReadonlyMap<string, readonly string[]>;
   cancelled: boolean;
+  documents?: readonly ClientDocumentView[] | undefined;
+  agentId?: string | undefined;
 }): JSX.Element {
   const target = { entity: 'policy' as const, id: policy.id, updatedAt: policy.updated_at };
   const importNotes = reviewNotes.get('import');
@@ -215,7 +220,12 @@ export function PolicyDetailsForm({
                 {sectionsOf(id).map(({ title, Icon, fields }) => (
                   <FormSection key={title} title={title} Icon={Icon}>
                     <div className={FIELD_GRID}>{fields.map(renderField)}</div>
-                    {title === 'Datos de la póliza' ? people : null}
+                    {title === 'Datos de la póliza' ? (
+                      <>
+                        {people}
+                        <AttachedDocuments documents={documents ?? []} agentId={agentId} />
+                      </>
+                    ) : null}
                     {title === 'Datos complementarios' && policy.renewal_policy_number !== null ? (
                       <PortfolioKeyValues
                         value={{ 'Póliza de renovación': policy.renewal_policy_number }}

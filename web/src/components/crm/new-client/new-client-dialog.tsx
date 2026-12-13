@@ -1,12 +1,25 @@
 'use client';
 
-// "+ Nuevo cliente": documents first (or by hand), then the review, then one save. Closing the dialog
-// drops the draft, the read text and the OCR worker; nothing is stored on the device.
+// "+ Nuevo cliente" and existing-client uploads: documents first (or by hand), then the review,
+// then one save. Closing the dialog drops the draft and OCR worker without uploading anything;
+// confirming uploads the originals privately and saves everything together.
 import { useRef, useState, type JSX, type ReactNode } from 'react';
-import { createClientAction } from '@/app/(app)/clientes/new-client-actions';
+import {
+  cleanupUploadedDocumentsAction,
+  createClientAction,
+  prepareDocumentUploadsAction,
+} from '@/app/(app)/clientes/new-client-actions';
+import {
+  CLIENT_DOCUMENTS_BUCKET,
+  isAllowedDocumentMime,
+  sanitizeDocumentName,
+  type DocumentUploadRequest,
+  type UploadedDocument,
+} from '@/lib/crm/client-documents';
 import { parseNewClient, type ExistingClient } from '@/lib/crm/new-client';
 import { listPaths } from '@/lib/crm/list-query';
 import type { Portfolio } from '@/lib/crm/portfolio-types';
+import { createClient } from '@/lib/supabase/client';
 import { createClientCache } from '../client-cache';
 import { Button } from '../controls/button';
 import { ChevronIcon, CloseIcon, IconButton } from '../icons';
@@ -15,7 +28,7 @@ import { lookupQuery } from './draft';
 import { DocumentStep } from './document-step';
 import { ReviewStep } from './review-step';
 import { useClientDraft, type ClientDraft } from './use-client-draft';
-import { useDocumentReader } from './use-document-reader';
+import { useDocumentReader, type SelectedDocument } from './use-document-reader';
 import { useExistingClients } from './use-existing-clients';
 
 interface Props {
@@ -26,9 +39,55 @@ interface Props {
   onCreated: (id: string) => void;
 }
 
+async function uploadOriginals(
+  files: readonly SelectedDocument[],
+  viewAs: string | undefined,
+): Promise<{ ok: true; documents: UploadedDocument[] } | { ok: false; error: string }> {
+  if (files.length === 0) return { ok: true, documents: [] };
+  const requests: DocumentUploadRequest[] = [];
+  for (const item of files) {
+    if (!isAllowedDocumentMime(item.file.type)) {
+      return { ok: false, error: 'Alguno de los archivos no tiene un formato permitido.' };
+    }
+    requests.push({
+      kind: item.slot,
+      name: sanitizeDocumentName(item.file.name),
+      mime: item.file.type,
+      size: item.file.size,
+    });
+  }
+  const prepared = await prepareDocumentUploadsAction(requests, viewAs);
+  if (!prepared.ok) return prepared;
+  if (prepared.uploads.length !== files.length) {
+    return { ok: false, error: 'No se pudo preparar la subida de archivos. Intenta de nuevo.' };
+  }
+  const storage = createClient().storage.from(CLIENT_DOCUMENTS_BUCKET);
+  const uploadedPaths: string[] = [];
+  const documents: UploadedDocument[] = [];
+  for (const [index, item] of files.entries()) {
+    const target = prepared.uploads[index];
+    const req = requests[index];
+    if (target === undefined || req === undefined) continue;
+    const { error } = await storage.uploadToSignedUrl(target.path, target.token, item.file, {
+      contentType: req.mime,
+    });
+    if (error !== null) {
+      await cleanupUploadedDocumentsAction(uploadedPaths, viewAs).catch(() => undefined);
+      return {
+        ok: false,
+        error: 'No se pudieron subir los archivos originales. Revisa tu conexión e intenta de nuevo.',
+      };
+    }
+    uploadedPaths.push(target.path);
+    documents.push({ ...req, path: target.path });
+  }
+  return { ok: true, documents };
+}
+
 function useSave(
   props: Props,
   draft: ClientDraft,
+  files: readonly SelectedDocument[],
 ): {
   saving: boolean;
   error: string | undefined;
@@ -48,7 +107,16 @@ function useSave(
     setSaving(true);
     setError(undefined);
     try {
-      const result = await createClientAction(draft.state.draft, props.viewAs);
+      const uploaded = await uploadOriginals(files, props.viewAs);
+      if (!uploaded.ok) {
+        setError(uploaded.error);
+        return;
+      }
+      const payload =
+        uploaded.documents.length === 0
+          ? draft.state.draft
+          : { ...draft.state.draft, documents: uploaded.documents };
+      const result = await createClientAction(payload, props.viewAs);
       if (result.ok) props.onCreated(result.id);
       else setError(result.error);
     } catch {
@@ -95,7 +163,7 @@ export function NewClientDialog(props: Props): JSX.Element {
       setLoadingMatch(false);
     }
   }
-  const saver = useSave(props, draft);
+  const saver = useSave(props, draft, reader.files);
   const matches = useExistingClients(lookupQuery(draft.state.draft), {
     enabled: step === 'revision' && existing === undefined,
     saving: saver.saving,
@@ -106,7 +174,7 @@ export function NewClientDialog(props: Props): JSX.Element {
   };
   return (
     <DialogFrame
-      title={props.portfolio === undefined ? 'Nuevo cliente' : props.policyOnly ? 'Subir póliza' : 'Subir documentos'}
+      title={props.portfolio === undefined ? 'Nuevo cliente' : props.policyOnly === true ? 'Subir póliza' : 'Subir documentos'}
       saving={saver.saving} onClose={props.onClose}
     >
       {step === 'documentos' ? (

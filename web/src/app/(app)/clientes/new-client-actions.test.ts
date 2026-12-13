@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExistingQuery, NewClientDraft } from '@/lib/crm/new-client';
 import { logger } from '@/platform/logger';
 import type { Database } from '@/types/database';
-import { createClientAction, findExistingClientsAction } from './new-client-actions';
+import {
+  cleanupUploadedDocumentsAction,
+  createClientAction,
+  findExistingClientsAction,
+  prepareDocumentUploadsAction,
+} from './new-client-actions';
 
 const boundary = vi.hoisted(() => ({ actor: vi.fn(), service: vi.fn() }));
 vi.mock('server-only', () => ({}));
@@ -184,8 +189,10 @@ describe('createClientAction', () => {
 
   it.each([
     ['23514', 'Revisa los datos marcados.'],
-    ['22023', 'Revisa los datos: falta un dato obligatorio o hay demasiados carros o pólizas.'],
+    ['22023', 'Revisa los datos: falta un dato obligatorio o se excedió el límite permitido.'],
+    ['40001', 'Los datos cambiaron mientras revisabas. Cierra y vuelve a abrir la ficha.'],
     ['P0001', 'Ese cliente ya no está en tu lista. Búscalo de nuevo.'],
+    ['P0002', 'Un auto o póliza de la ficha cambió. Cierra y vuelve a intentarlo.'],
     ['57014', 'No se pudo guardar. Intenta de nuevo.'],
   ])('maps database error %s to words the agent understands', async (code, error) => {
     fixture({ rpc: { error: code } });
@@ -196,6 +203,72 @@ describe('createClientAction', () => {
   it('saves the draft and logs ids only', async () => {
     fixture({ rpc: { rows: CLIENT } });
     expect(await createClientAction(draft)).toEqual({ ok: true, id: CLIENT });
-    expect(logged).toEqual([['client_created', { agent: AGENT, actor: AGENT, completed: false }]]);
+    expect(logged).toEqual([
+      ['client_created', { agent: AGENT, actor: AGENT, completed: false, documents: 0 }],
+    ]);
+  });
+
+  it('rejects documents outside the agent folder and cleans up uploaded files when RPC fails', async () => {
+    const otherAgent = '20000000-0000-4000-8000-000000000099';
+    const fileId = '20000000-0000-4000-8000-000000000008';
+    const remove = vi.fn().mockResolvedValue({ data: [], error: null });
+    const exists = vi.fn().mockResolvedValue({ data: true, error: null });
+    const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: '40001' } });
+    boundary.service.mockReturnValue({
+      rpc,
+      storage: { from: () => ({ exists, remove }) },
+    });
+
+    const bad = await createClientAction({
+      ...draft,
+      documents: [
+        {
+          kind: 'ine',
+          path: `${otherAgent}/${fileId}.jpg`,
+          name: 'ine.jpg',
+          mime: 'image/jpeg',
+          size: 512,
+        },
+      ],
+    });
+    expect(bad).toEqual({ ok: false, error: 'Los documentos no corresponden a tu cuenta.' });
+    expect(rpc).not.toHaveBeenCalled();
+
+    const ownPath = `${AGENT}/${fileId}.jpg`;
+    const failed = await createClientAction({
+      ...draft,
+      documents: [
+        { kind: 'ine', path: ownPath, name: 'ine.jpg', mime: 'image/jpeg', size: 512 },
+      ],
+    });
+    expect(failed.ok).toBe(false);
+    expect(exists).toHaveBeenCalledWith(ownPath);
+    expect(remove).toHaveBeenCalledWith([ownPath]);
+  });
+});
+
+describe('document upload preparation and cleanup', () => {
+  it('issues signed upload tokens inside the agent folder and ignores foreign paths on cleanup', async () => {
+    const createSignedUploadUrl = vi.fn().mockImplementation((path: string) =>
+      Promise.resolve({ data: { path, token: 'tok-1' }, error: null }),
+    );
+    const remove = vi.fn().mockResolvedValue({ data: [], error: null });
+    boundary.service.mockReturnValue({
+      storage: { from: () => ({ createSignedUploadUrl, remove }) },
+    });
+
+    const res = await prepareDocumentUploadsAction([
+      { kind: 'tarjeta', name: 'tarjeta.jpg', mime: 'image/jpeg', size: 1024 },
+    ]);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.uploads).toHaveLength(1);
+      expect(res.uploads[0]?.path).toMatch(new RegExp(`^${AGENT}/.*\\.jpg$`));
+      expect(res.uploads[0]?.token).toBe('tok-1');
+    }
+
+    const ownPath = `${AGENT}/20000000-0000-4000-8000-000000000007.pdf`;
+    await cleanupUploadedDocumentsAction([ownPath, 'other/path.pdf']);
+    expect(remove).toHaveBeenCalledWith([ownPath]);
   });
 });

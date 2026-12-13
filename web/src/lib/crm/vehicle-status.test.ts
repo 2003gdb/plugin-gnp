@@ -20,6 +20,7 @@ function makeVehicle(overrides: Partial<VehicleView> = {}): VehicleView {
     engine_number: null,
     brand: 'CHEVROLET',
     sub_brand: null,
+    version: null,
     description: 'TRAX LS 5V STD.',
     model_year: 2017,
     vehicle_type: 'automovil',

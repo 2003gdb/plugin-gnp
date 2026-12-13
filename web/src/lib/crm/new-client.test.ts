@@ -124,6 +124,44 @@ describe('parseNewClient', () => {
     const noCar = { fields: { line: 'autos', insurer: 'GNP' }, vehicle: {} };
     expect(parseNewClient({ ...base, policies: [...cars(3), noCar] }).ok).toBe(true);
   });
+
+  it('allows registering a standalone car with version before any policy, and includes documents', () => {
+    const agent = '20000000-0000-4000-8000-000000000001';
+    const file = '20000000-0000-4000-8000-000000000009';
+    const parsed = parseNewClient({
+      ...base,
+      policies: [
+        {
+          fields: {},
+          vehicle: { brand: 'Nissan', version: 'Advance CVT', plates: 'ABC123A', model_year: '2023' },
+          standaloneVehicle: true,
+        },
+      ],
+      documents: [
+        {
+          kind: 'tarjeta',
+          path: `${agent}/${file}.jpg`,
+          name: 'tarjeta.jpg',
+          mime: 'image/jpeg',
+          size: 2048,
+        },
+      ],
+    });
+    expect(parsed.ok && parsed.input).toMatchObject({
+      vehicles: [{ brand: 'Nissan', version: 'Advance CVT', plates: 'ABC123A', model_year: 2023 }],
+      policies: [],
+      document_vehicle_index: 0,
+      documents: [
+        {
+          kind: 'tarjeta',
+          path: `${agent}/${file}.jpg`,
+          name: 'tarjeta.jpg',
+          mime: 'image/jpeg',
+          size: 2048,
+        },
+      ],
+    });
+  });
 });
 
 describe('existingQuerySchema', () => {

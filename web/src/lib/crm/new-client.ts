@@ -2,6 +2,11 @@
 // portfolio_create_client call. Shared by the screen and the server; the server validates it again.
 import { z } from 'zod';
 import type { Json } from '@/types/database';
+import {
+  MAX_DOCUMENTS_PER_SAVE,
+  sanitizeDocumentName,
+  uploadedDocumentSchema,
+} from './client-documents';
 import { toE164 } from './document-extraction/phone';
 import { fieldDef, parseFieldValue, type Entity } from './portfolio-fields';
 
@@ -65,6 +70,7 @@ export const newClientDraftSchema = z.object({
     .max(MAX_POLICIES),
   contactUpdatedAt: z.string().max(64).optional(),
   existingContactId: z.uuid().optional(),
+  documents: z.array(uploadedDocumentSchema).max(MAX_DOCUMENTS_PER_SAVE).optional(),
 });
 export type NewClientDraft = z.infer<typeof newClientDraftSchema>;
 
@@ -179,5 +185,14 @@ export function parseNewClient(draft: NewClientDraft): ParsedNewClient {
   if (draft.existingContactId !== undefined) input['existing_contact'] = draft.existingContactId;
   if (draft.contactUpdatedAt !== undefined)
     input['expected_contact_updated_at'] = draft.contactUpdatedAt;
+  if (draft.documents !== undefined && draft.documents.length > 0) {
+    input['documents'] = draft.documents.map((doc) => ({
+      kind: doc.kind,
+      path: doc.path,
+      name: sanitizeDocumentName(doc.name),
+      mime: doc.mime,
+      size: doc.size,
+    }));
+  }
   return { ok: true, input };
 }

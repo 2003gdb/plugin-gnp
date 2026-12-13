@@ -280,8 +280,16 @@ function ExistingBanner(props: ReviewProps): JSX.Element | null {
 }
 
 function ConfirmBar(props: ReviewProps): JSX.Element {
+  const fileCount = props.uploadedSlots?.length ?? 0;
   return (
     <div className="sticky bottom-0 -mx-5 space-y-2 border-t border-neutral-200 bg-white px-5 py-3">
+      {fileCount > 0 ? (
+        <p className="text-xs text-neutral-500">
+          {fileCount === 1
+            ? 'Se guardará 1 archivo original en la ficha.'
+            : `Se guardarán ${String(fileCount)} archivos originales en la ficha.`}
+        </p>
+      ) : null}
       {props.error === undefined ? null : (
         <p role="alert" className="text-sm text-red-700">
           {props.error}

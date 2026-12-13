@@ -1,5 +1,6 @@
 // The client panel's view of one person: their group, cars, policies and recent edits.
 import type { Database } from '@/types/database';
+import type { DocumentKind } from './client-documents';
 import type { PortfolioState } from './carrier-status';
 
 type Tables = Database['public']['Tables'];
@@ -65,12 +66,24 @@ export interface ChangeView {
   readonly changed_by: string | null;
   readonly changed_at: string;
 }
+export interface ClientDocumentView {
+  readonly id: string;
+  readonly contact_id: string;
+  readonly vehicle_id: string | null;
+  readonly policy_id: string | null;
+  readonly kind: DocumentKind;
+  readonly file_name: string;
+  readonly mime_type: string;
+  readonly size_bytes: number;
+  readonly created_at: string;
+}
 export interface Portfolio {
   readonly person: PersonView;
   readonly group: GroupView;
   readonly vehicles: VehicleView[];
   readonly policies: PolicyView[];
   readonly changes: ChangeView[];
+  readonly documents?: readonly ClientDocumentView[];
 }
 
 /** The text, or the fallback when it is empty. */

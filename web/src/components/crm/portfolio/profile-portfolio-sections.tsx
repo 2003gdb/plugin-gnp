@@ -8,6 +8,7 @@ import { orText, type PersonView, type Portfolio } from '@/lib/crm/portfolio-typ
 import { findDuplicateVehicleGroups, vehicleInsuranceStatus } from '@/lib/crm/vehicle-status';
 import { Pill } from '../avatar';
 import { AddCar } from './add-forms';
+import { AttachedDocuments } from './attached-documents';
 import { PortfolioFields, PortfolioSection, vehicleLabel } from './section';
 import { VehicleDuplicateMergeList } from './vehicle-duplicate-merge';
 
@@ -66,6 +67,10 @@ export function VehiclesPanel(props: {
                 exclude={DERIVED_VEHICLE_FIELDS}
                 row={v}
                 showAll
+              />
+              <AttachedDocuments
+                documents={(props.portfolio.documents ?? []).filter((doc) => doc.vehicle_id === v.id)}
+                agentId={props.agentId}
               />
             </PortfolioSection>
           );

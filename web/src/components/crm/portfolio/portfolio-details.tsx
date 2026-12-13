@@ -5,7 +5,12 @@
 import { useId, type JSX } from 'react';
 import { classifyPolicy, mexicoToday } from '@/lib/crm/carrier-status';
 import { formatPolicyNumber } from '@/lib/crm/policy-number';
-import { orText, type PolicyView, type Portfolio } from '@/lib/crm/portfolio-types';
+import {
+  orText,
+  type ClientDocumentView,
+  type PolicyView,
+  type Portfolio,
+} from '@/lib/crm/portfolio-types';
 import { LINES } from '@/types';
 import { AttentionInfo } from '../attention-v2/attention-info';
 import {
@@ -132,6 +137,7 @@ function PolicyRowItem(props: {
   readonly carName: string | undefined;
   readonly today: string;
   readonly followups: readonly QueueEntry[];
+  readonly documents: readonly ClientDocumentView[];
   readonly agentId: string | undefined;
   readonly onFollowupChange: (patch: FollowupStatusPatch) => void;
   readonly showToast: UndoToastController['show'];
@@ -265,6 +271,8 @@ function PolicyRowItem(props: {
         cancelled={cancelled}
         reviewId={reviewId}
         reviewNotes={reviewNotes}
+        documents={props.documents}
+        agentId={props.agentId}
         people={
           p.people.length === 0 ? null : (
             <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 border-t border-neutral-200/70 px-2 pt-2.5 @min-[28rem]:grid-cols-2">
@@ -370,6 +378,7 @@ export function PortfolioDetails(props: {
         carName={policy.vehicle_id === null ? undefined : carName.get(policy.vehicle_id)}
         today={today}
         followups={byPolicyId.get(policy.id) ?? []}
+        documents={(props.portfolio.documents ?? []).filter((doc) => doc.policy_id === policy.id)}
         agentId={props.agentId}
         onFollowupChange={onFollowupChange}
         showToast={showToast}
