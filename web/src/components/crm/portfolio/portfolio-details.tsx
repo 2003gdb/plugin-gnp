@@ -2,7 +2,7 @@
 
 // "Pólizas" tab inside the client drawer: clean 3-layer policy cards with insurer/ramo/number/copy,
 // carrier-derived Estado, receipt history in the payment area and inline policy details.
-import { useId, type JSX } from 'react';
+import { useEffect, useId, useRef, type JSX } from 'react';
 import { classifyPolicy, mexicoToday } from '@/lib/crm/carrier-status';
 import { formatPolicyNumber } from '@/lib/crm/policy-number';
 import {
@@ -134,6 +134,8 @@ function GenderIcon({ gender }: { readonly gender: string | null | undefined }):
 function PolicyRowItem(props: {
   readonly policy: PolicyView;
   readonly personId: string;
+  readonly focused?: boolean | undefined;
+  readonly openCancellation?: boolean | undefined;
   readonly carName: string | undefined;
   readonly today: string;
   readonly followups: readonly QueueEntry[];
@@ -143,6 +145,10 @@ function PolicyRowItem(props: {
   readonly showToast: UndoToastController['show'];
 }): JSX.Element {
   const p = props.policy;
+  const cardRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (props.focused === true) cardRef.current?.scrollIntoView({ block: 'start' });
+  }, [props.focused]);
   const number = p.policy_number === null ? null : formatPolicyNumber(p.policy_number);
   const stateInput = resolvePolicyStateInput(p, props.today);
   const state = policyStatePill(stateInput);
@@ -160,7 +166,7 @@ function PolicyRowItem(props: {
   const hasFollowups = props.followups.length > 0;
 
   return (
-    <article className="rounded-lg border border-neutral-200/80 bg-white">
+    <article ref={cardRef} className="scroll-mt-3 rounded-lg border border-neutral-200/80 bg-white">
       {otherHolder !== null ? (
         <div className="flex items-center gap-1.5 rounded-t-lg border-b border-neutral-100 bg-neutral-50/70 px-3.5 py-1.5 text-xs text-neutral-600">
           <GenderIcon gender={otherHolder.gender} />
@@ -268,6 +274,7 @@ function PolicyRowItem(props: {
       {/* Closed tabs; each opens its own panel (100% of existing fields preserved) */}
       <PolicyDetailsForm
         policy={p}
+        openCancellation={props.openCancellation}
         cancelled={cancelled}
         reviewId={reviewId}
         reviewNotes={reviewNotes}
@@ -333,6 +340,8 @@ export function UnlinkedFollowupsSection(props: {
 
 export function PortfolioDetails(props: {
   readonly portfolio: Portfolio;
+  readonly policyTarget?:
+    { id: string | null; number: string | null; cancellation: boolean } | undefined;
   readonly queueEntries?: readonly QueueEntry[] | undefined;
   readonly agentId?: string | undefined;
   readonly onDone: () => void;
@@ -375,6 +384,16 @@ export function PortfolioDetails(props: {
         key={policy.id}
         policy={policy}
         personId={person.id}
+        focused={
+          props.policyTarget !== undefined &&
+          (props.policyTarget.id === policy.id ||
+            (props.policyTarget.id === null && props.policyTarget.number === policy.policy_number))
+        }
+        openCancellation={
+          props.policyTarget?.cancellation === true &&
+          (props.policyTarget.id === policy.id ||
+            (props.policyTarget.id === null && props.policyTarget.number === policy.policy_number))
+        }
         carName={policy.vehicle_id === null ? undefined : carName.get(policy.vehicle_id)}
         today={today}
         followups={byPolicyId.get(policy.id) ?? []}

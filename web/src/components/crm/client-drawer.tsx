@@ -25,6 +25,7 @@ interface Props {
   revision: number;
   error: string | undefined;
   initialTab: Tab;
+  policyTarget?: { id: string | null; number: string | null; cancellation: boolean } | undefined;
   hasBotEngine: boolean;
   queueEntries?: readonly QueueEntry[] | undefined;
   onFollowupChange?: ((patch: FollowupStatusPatch) => void) | undefined;
@@ -174,6 +175,7 @@ function DrawerContent(
               />
             ) : (
               <PortfolioDetails
+                policyTarget={props.policyTarget}
                 portfolio={props.detail.portfolio}
                 queueEntries={props.queueEntries}
                 agentId={props.viewAs}

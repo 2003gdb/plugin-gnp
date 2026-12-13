@@ -498,6 +498,7 @@ function collectCancellationCandidates(input: {
   const cancelledPolicyNumbers = new Set<string>();
   for (const [policyNumber, info] of cancelByPolicy) {
     cancelledPolicyNumbers.add(policyNumber);
+    if (input.index.policyByNumber.get(policyNumber)?.cancelled === true) continue;
     const target = resolvePolicyTarget({
       policy: input.index.policyByNumber.get(policyNumber),
       index: input.index,
