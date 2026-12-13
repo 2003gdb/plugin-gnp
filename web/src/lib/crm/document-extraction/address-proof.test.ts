@@ -32,6 +32,22 @@ describe('proof of address', () => {
       state: { value: 'Sonora' },
     });
   });
+  it('does not read a bank statement heading as the state', () => {
+    expect(readAddressProof('ESTADO DE CUENTA\nNúmero de cuenta: 123456789\n')).toEqual({});
+  });
+  it('reads the service address on a utility bill without copying the company letterhead', () => {
+    expect(
+      readAddressProof(
+        'Comisión Federal de Electricidad\nAv. Norte 1, C.P. 06000\nCLIENTE DE PRUEBA\nROBLE 202\nCENTRO C.P. 76000\nQUERETARO, QRO.\nNO. DE SERVICIO: 777777',
+      ),
+    ).toMatchObject({
+      street: { value: 'Roble' },
+      ext_number: { value: '202' },
+      colony: { value: 'Centro' },
+      postal_code: { value: '76000' },
+      state: { value: 'Querétaro' },
+    });
+  });
   it('leaves the address blank when only the fiscal address appears', () => {
     expect(
       readAddressProof('RFC del emisor: XAX\nDomicilio fiscal: Calle Mayor 34\nC.P. 01100'),

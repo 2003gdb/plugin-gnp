@@ -152,19 +152,22 @@ interface DetailReceiver {
   value(detail: ClientDetail | undefined): void;
   error(message: string | undefined): void;
 }
+type DetailLoad = 'cached' | 'refresh' | 'after-save';
+
 /** One selected contact owns the result: older successes and failures cannot replace it. */
 export function createDetailLoader(
   cache: ClientCache,
   receive: DetailReceiver,
-): { select(id: string | null, fresh?: boolean): Promise<boolean> } {
+): { select(id: string | null, mode?: DetailLoad): Promise<boolean> } {
   let generation = 0;
-  async function select(id: string | null, fresh = false): Promise<boolean> {
+  async function select(id: string | null, mode: DetailLoad = 'cached'): Promise<boolean> {
     const token = ++generation;
     receive.error(undefined);
-    receive.value(id === null ? undefined : cache.get(id));
+    // After a save, opening a second upload against the old portfolio would miss the new policy.
+    receive.value(id === null || mode === 'after-save' ? undefined : cache.get(id));
     if (id === null) return false;
     try {
-      const detail = await cache.load(id, fresh);
+      const detail = await cache.load(id, mode !== 'cached');
       if (token !== generation) return false;
       receive.value(detail);
       return true;

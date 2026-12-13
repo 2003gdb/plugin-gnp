@@ -2,12 +2,13 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { read } from '@/lib/crm/document-extraction/types';
-import { MAX_POLICIES } from '@/lib/crm/new-client';
+import { MAX_POLICIES, parseNewClient } from '@/lib/crm/new-client';
 import {
   addPolicy,
   edit,
   initialDraft,
   lookupQuery,
+  selectVehicle,
   withDocument,
   withPerson,
   withPolicy,
@@ -46,6 +47,115 @@ describe('new client draft', () => {
     expect(state.draft.policies[0]).toEqual({
       fields: { line: 'autos', insurer: 'Quálitas' },
       vehicle: { vin: '1M8GDM9AXKP042788' },
+    });
+  });
+
+  it('prefers the proof of address regardless of upload order and restores the INE on removal', () => {
+    let state = withDocument(initialDraft(), 'domicilio', {
+      person: { street: read('Calle Nueva', true) },
+    });
+    state = withPerson(state, { street: read('Calle Anterior', true) });
+    expect(state.draft.person['street']).toBe('Calle Nueva');
+    expect(state.alternatives['person.street']?.map((option) => option.source)).toEqual([
+      'Comprobante',
+      'INE',
+    ]);
+    expect(withDocument(state, 'domicilio', undefined).draft.person['street']).toBe(
+      'Calle Anterior',
+    );
+    state = edit(state, { target: person, field: 'street' }, 'Domicilio confirmado');
+    expect(withDocument(state, 'domicilio', undefined).draft.person['street']).toBe(
+      'Domicilio confirmado',
+    );
+  });
+
+  it('matches a policy within the client and reconciles the associated vehicle with its registration', () => {
+    const updated_at = '2026-12-12T18:00:00Z';
+    const state = initialDraft({
+      person: { id: 'client', updated_at, street: 'Calle registrada' },
+      policies: [
+        {
+          id: 'policy',
+          updated_at,
+          insurer: 'GNP',
+          policy_number: 'A01',
+          vehicle_id: 'car',
+          line: 'autos',
+          package: 'Limitada',
+          people: [{ contact_id: 'client', role: 'contratante', name: 'Ana' }],
+        },
+      ],
+      vehicles: [
+        { id: 'car', updated_at, vin: null, plates: 'ABC123', version: 'Base' },
+        { id: 'other', updated_at, vin: null, plates: 'XYZ456', version: 'Plus' },
+      ],
+    });
+    let draft = withPolicy(state, {
+      policy: {
+        insurer: read('gnp', true),
+        policy_number: read('a01', true),
+        package: read('Amplia', true),
+      },
+      vehicle: { version: read('Deportivo', true) },
+    });
+    draft = withDocument(draft, 'tarjeta', { vehicle: { version: read('Sport', true) } });
+    expect(draft.alternatives['fields.0.package']?.map((opt) => opt.value)).toEqual([
+      'Amplia',
+      'Limitada',
+    ]);
+    expect(draft.alternatives['vehicle.0.version']?.map((opt) => opt.value)).toEqual([
+      'Sport',
+      'Deportivo',
+      'Base',
+    ]);
+    expect(draft.draft.policies[0]).toMatchObject({
+      existingPolicyId: 'policy',
+      existingVehicleId: 'car',
+      vehicle: { version: 'Sport' },
+    });
+    expect(parseNewClient(draft.draft)).toMatchObject({
+      ok: true,
+      input: {
+        expected_contact_updated_at: updated_at,
+        document_policy_index: 0,
+        document_vehicle_index: 0,
+        policies: [
+          { existing_policy: 'policy', vehicle_index: 0, expected_updated_at: updated_at },
+        ],
+        vehicles: [{ existing_vehicle: 'car', expected_updated_at: updated_at }],
+      },
+    });
+    const other = selectVehicle(draft, 0, 'other');
+    expect(other.alternatives['vehicle.0.version']?.map((opt) => opt.value)).toEqual([
+      'Sport',
+      'Deportivo',
+      'Plus',
+    ]);
+    expect(selectVehicle(other, 0, '').draft.policies[0]?.existingVehicleId).toBeUndefined();
+  });
+
+  it('keeps an independently documented vehicle with a non-auto policy without linking the two', () => {
+    let state = initialDraft({
+      person: { id: 'client', updated_at: 'now' },
+      policies: [],
+      vehicles: [],
+    });
+    state = withPolicy(state, {
+      policy: { line: read('vida', true), insurer: read('AXA', true) },
+      vehicle: {},
+    });
+    state = withDocument(state, 'factura', {
+      vehicle: { engine_number: read('X1252', true), version: read('Premium', true) },
+    });
+    const saved = parseNewClient(state.draft);
+    expect(saved.ok && saved.input['vehicles']).toEqual([
+      { engine_number: 'X1252', version: 'Premium' },
+    ]);
+    expect(saved.ok && saved.input['policies']).toEqual([{ line: 'vida', insurer: 'AXA' }]);
+    state = withDocument(state, 'poliza', undefined);
+    expect(parseNewClient(state.draft)).toMatchObject({
+      ok: true,
+      input: { vehicles: [{ version: 'Premium' }], policies: [] },
     });
   });
 
@@ -88,7 +198,15 @@ function props(overrides: Partial<ReviewProps> = {}): ReviewProps {
 describe('review step', () => {
   it('shows the card sections, a required phone with +52 and Confirmar', () => {
     const html = renderToStaticMarkup(createElement(ReviewStep, props()));
-    for (const text of ['Persona', 'Contacto', 'Domicilio', 'Datos de la póliza', 'Vigencia', 'Confirmar', 'Teléfono'])
+    for (const text of [
+      'Persona',
+      'Contacto',
+      'Domicilio',
+      'Datos de la póliza',
+      'Vigencia',
+      'Confirmar',
+      'Teléfono',
+    ])
       expect(html).toContain(text);
     expect(html).toContain('value="52"');
     expect(html).toMatch(/type="tel"[^>]*required/u);

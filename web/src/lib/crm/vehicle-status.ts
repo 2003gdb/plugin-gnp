@@ -34,6 +34,7 @@ export const MERGEABLE_VEHICLE_FIELDS = [
   ['engine_number', 'Número de motor'],
   ['brand', 'Marca'],
   ['sub_brand', 'Submarca'],
+  ['version', 'Versión'],
   ['description', 'Descripción'],
   ['model_year', 'Modelo (año)'],
   ['vehicle_type', 'Tipo de vehículo'],

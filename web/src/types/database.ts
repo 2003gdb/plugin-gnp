@@ -490,6 +490,9 @@ isOneToOne: true
 "apply_carrier_upload_batch":
 { Args: { "p_actor": string,"p_agent": string,"p_files": Json }; Returns: Json
                            },
+"claim_discarded_client_uploads":
+{ Args: { "p_agent": string,"p_paths": string[] }; Returns: string[]
+                           },
 "confirm_policy_term":
 { Args: { "p_actor": string,"p_agent": string,"p_evidence_ref": string,"p_expected_updated_at": string,"p_policy": string }; Returns: string
                            },

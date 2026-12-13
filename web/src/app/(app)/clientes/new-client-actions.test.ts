@@ -208,15 +208,29 @@ describe('createClientAction', () => {
     ]);
   });
 
-  it('rejects documents outside the agent folder and cleans up uploaded files when RPC fails', async () => {
+  it('uses the same confirmation key on retry and signals when bytes must be sent again', async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: null, error: { code: 'CD404' } })
+      .mockResolvedValueOnce({ data: CLIENT, error: null });
+    boundary.service.mockReturnValue({ rpc });
+    expect(await createClientAction(draft, undefined, CLIENT)).toMatchObject({
+      ok: false,
+      retryUpload: true,
+    });
+    expect(await createClientAction(draft, undefined, CLIENT)).toEqual({ ok: true, id: CLIENT });
+    expect(rpc.mock.calls[0]).toEqual(rpc.mock.calls[1]);
+    expect(rpc.mock.calls[0]?.[1]).toMatchObject({ p_input: { request_id: CLIENT } });
+  });
+
+  it('rejects foreign paths and retains originals when a confirmation fails', async () => {
     const otherAgent = '20000000-0000-4000-8000-000000000099';
     const fileId = '20000000-0000-4000-8000-000000000008';
     const remove = vi.fn().mockResolvedValue({ data: [], error: null });
-    const exists = vi.fn().mockResolvedValue({ data: true, error: null });
     const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: '40001' } });
     boundary.service.mockReturnValue({
       rpc,
-      storage: { from: () => ({ exists, remove }) },
+      storage: { from: () => ({ remove }) },
     });
 
     const bad = await createClientAction({
@@ -237,23 +251,28 @@ describe('createClientAction', () => {
     const ownPath = `${AGENT}/${fileId}.jpg`;
     const failed = await createClientAction({
       ...draft,
-      documents: [
-        { kind: 'ine', path: ownPath, name: 'ine.jpg', mime: 'image/jpeg', size: 512 },
-      ],
+      documents: [{ kind: 'ine', path: ownPath, name: 'ine.jpg', mime: 'image/jpeg', size: 512 }],
     });
     expect(failed.ok).toBe(false);
-    expect(exists).toHaveBeenCalledWith(ownPath);
-    expect(remove).toHaveBeenCalledWith([ownPath]);
+    expect(remove).not.toHaveBeenCalled();
   });
 });
 
 describe('document upload preparation and cleanup', () => {
   it('issues signed upload tokens inside the agent folder and ignores foreign paths on cleanup', async () => {
-    const createSignedUploadUrl = vi.fn().mockImplementation((path: string) =>
-      Promise.resolve({ data: { path, token: 'tok-1' }, error: null }),
-    );
+    const createSignedUploadUrl = vi
+      .fn()
+      .mockImplementation((path: string) =>
+        Promise.resolve({ data: { path, token: 'tok-1' }, error: null }),
+      );
     const remove = vi.fn().mockResolvedValue({ data: [], error: null });
+    const rpc = vi
+      .fn()
+      .mockImplementation((_name: string, args: { p_paths: string[] }) =>
+        Promise.resolve({ data: args.p_paths, error: null }),
+      );
     boundary.service.mockReturnValue({
+      rpc,
       storage: { from: () => ({ createSignedUploadUrl, remove }) },
     });
 
@@ -269,6 +288,20 @@ describe('document upload preparation and cleanup', () => {
 
     const ownPath = `${AGENT}/20000000-0000-4000-8000-000000000007.pdf`;
     await cleanupUploadedDocumentsAction([ownPath, 'other/path.pdf']);
+    expect(rpc).toHaveBeenCalledWith('claim_discarded_client_uploads', {
+      p_agent: AGENT,
+      p_paths: [ownPath],
+    });
     expect(remove).toHaveBeenCalledWith([ownPath]);
+  });
+
+  it('never deletes paths already attached to a client record', async () => {
+    const remove = vi.fn();
+    boundary.service.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({ data: [], error: null }),
+      storage: { from: () => ({ remove }) },
+    });
+    await cleanupUploadedDocumentsAction([`${AGENT}/20000000-0000-4000-8000-000000000007.pdf`]);
+    expect(remove).not.toHaveBeenCalled();
   });
 });
