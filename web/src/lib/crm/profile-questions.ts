@@ -58,6 +58,8 @@ export const PROFILE_QUESTIONS: readonly FieldDef[] = [
 /** Follow-up answers ("Estado actual", "¿Cuál?") show only when the answer before asks for them. */
 const FOLLOW_UPS: Readonly<Record<string, (row: Readonly<Record<string, unknown>>) => boolean>> = {
   conditions_status: (row) => row['conditions'] === true,
+  pep_agency: (row) => row['pep'] === true,
+  pep_role: (row) => row['pep'] === true,
   medical_service_other: (row) => row['medical_service'] === 'otro',
   retirement_other: (row) => row['retirement'] === 'otro',
 };

@@ -33,6 +33,34 @@ export const PinIcon = (): JSX.Element => (
   </Icon>
 );
 
+export const IdCardIcon = (): JSX.Element => (
+  <Icon>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <circle cx="9" cy="11" r="2" />
+    <path d="M6.5 16c.5-1.5 1.5-2 2.5-2s2 .5 2.5 2M14 10h4M14 13h3" />
+  </Icon>
+);
+
+export const HeartPulseIcon = (): JSX.Element => (
+  <Icon>
+    <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />
+    <path d="M6 12h3l1.5-2.5 2 4L14 12h2" />
+  </Icon>
+);
+
+export const ReceiptIcon = (): JSX.Element => (
+  <Icon>
+    <path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z" />
+    <path d="M9 8h6M9 12h6" />
+  </Icon>
+);
+
+export const LandmarkIcon = (): JSX.Element => (
+  <Icon>
+    <path d="M3 9 12 4l9 5M5 9v9M9.5 9v9M14.5 9v9M19 9v9M3 21h18" />
+  </Icon>
+);
+
 export const PhoneIcon = (): JSX.Element => (
   <Icon>
     <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />

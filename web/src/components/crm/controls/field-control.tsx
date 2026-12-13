@@ -11,6 +11,8 @@ import {
   showValue,
   type FieldDef,
 } from '@/lib/crm/portfolio-fields';
+import { choiceLabel } from '@/lib/crm/common-options';
+import { ChoiceInput } from './choice-input';
 import { DateInput } from './date-input';
 import { ControlBox, PropRow } from './field';
 import { SelectInput } from './select-input';
@@ -59,6 +61,8 @@ export function FieldControl(props: {
   bare?: boolean | undefined;
   disabled?: boolean | undefined;
   suggestions?: readonly string[] | undefined;
+  /** Common answers of a text field: shown as a drop-down with "Otro" to write another. */
+  choices?: readonly string[] | undefined;
   dirty?: boolean | undefined;
 }): JSX.Element {
   const { def, value } = props;
@@ -89,6 +93,19 @@ export function FieldControl(props: {
           ...(def.options ?? []).map(([option, label]) => ({ value: option, label })),
         ]}
         onChange={pick}
+      />,
+    );
+  if (props.choices !== undefined && def.kind === 'text')
+    return frame(
+      <ChoiceInput
+        label={def.label}
+        value={value}
+        choices={props.choices}
+        labelOf={(choice) => choiceLabel(def.field, choice)}
+        disabled={props.disabled}
+        dirty={props.dirty}
+        onChange={props.onChange}
+        onBlur={props.onBlur}
       />,
     );
   const money = isMoney(def);
