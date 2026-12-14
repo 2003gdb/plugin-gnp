@@ -122,6 +122,10 @@ Reglas:
    - nombre con `�` → no crea contacto por coincidencia de nombre; queda para “Unir en uno”;
    - nunca sobrescribe campos del agente (regla actual).
 9. Después de limpiar duplicados: índice único en pólizas `(agent_id, insurer_key, policy_key)`.
+   Hecho en `20261213130000_policy_unique_key`: en cada grupo queda la póliza más vieja; toma de las otras
+   los campos vacíos, la cancelación, notas, seguimientos, documentos y roles que le falten. Los contactos
+   no se borran (se juntan con "Unir en uno"). Capturar a mano un número repetido muestra
+   "Ya tienes una póliza con ese número en esa aseguradora".
 10. Piloto `gnp_observation_*` (0 filas): se borra en una migración posterior, ya probada la nueva carga.
 
 ## 6. Ruta, Por atender y UI
