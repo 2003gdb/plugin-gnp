@@ -6,7 +6,7 @@ import type {
   AttentionTaskItem,
   FollowupStatus,
 } from '@/lib/crm/attention-queue';
-import type { ClientRow } from '@/lib/crm/clients-data';
+import type { ClientRow } from '@/lib/crm/client-types';
 
 export type AttentionSubFilter =
   'all' | 'rechazo' | 'renovacion' | 'cobranza' | 'cancelacion' | 'bot';

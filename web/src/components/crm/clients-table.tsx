@@ -4,7 +4,7 @@
 // state and number live in the Pólizas tab; everything else is in the panel that opens on click. A row is
 // a real link (cmd+click opens a tab) but a plain click opens the panel at once, and hovering prefetches.
 import type { JSX, MouseEvent, ReactNode } from 'react';
-import type { ClientRow } from '@/lib/crm/clients-data';
+import type { ClientRow } from '@/lib/crm/client-types';
 import { INCOME_RANGES } from '@/lib/crm/profile-questions';
 import { Avatar } from './avatar';
 import { contactPhone, formatPhone } from './format';

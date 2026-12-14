@@ -35,6 +35,7 @@ function policy(overrides: Partial<PolicyStatusInput> = {}): PolicyStatusInput {
 
 function receipt(overrides: Partial<ReceiptObservationSummary> = {}): ReceiptObservationSummary {
   return {
+    carrier: 'gnp',
     policy_number: '00001000000001',
     external_folio: '100000000001',
     report_kind: 'pending_receipts',
@@ -50,6 +51,7 @@ function receipt(overrides: Partial<ReceiptObservationSummary> = {}): ReceiptObs
 
 function renewal(overrides: Partial<RenewalObservationSummary> = {}): RenewalObservationSummary {
   return {
+    carrier: 'gnp',
     policy_number: '00001000000001',
     renewal_status: 'por_renovar',
     end_on: '2026-12-20',
@@ -230,7 +232,7 @@ describe('honest 4-state policy classification', () => {
         observed_at: '2026-12-05T10:00:00Z',
       }),
     ]);
-    expect(latest.get('100000000001')?.report_kind).toBe('paid_receipts');
+    expect(latest.get('gnp|100000000001')?.report_kind).toBe('paid_receipts');
   });
 });
 

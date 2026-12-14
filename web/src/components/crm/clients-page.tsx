@@ -3,7 +3,7 @@
 import { useCallback, useState, type Dispatch, type JSX, type SetStateAction } from 'react';
 import type { Attention } from '@/lib/crm/attention';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
-import type { ClientDetail, ClientPage } from '@/lib/crm/clients-data';
+import type { ClientDetail, ClientPage } from '@/lib/crm/client-types';
 import { isFiltered, listHref, listPaths, type ListQuery, type Tab } from '@/lib/crm/list-query';
 import {
   applyFollowupStatus,

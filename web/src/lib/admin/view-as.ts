@@ -10,15 +10,10 @@ import {
   loadCarrierPolicySnapshot,
   toBotCaseRows,
 } from '@/lib/crm/attention-queue-data';
-import {
-  contactLinks,
-  EMPTY_CONTACT_LINKS,
-  queryClientRecord,
-  queryClients,
-  queryInsurers,
-  type ClientDetail,
-  type ClientPage,
-} from '@/lib/crm/clients-data';
+import { queryClientRecord } from '@/lib/crm/client-detail-data';
+import { contactLinks } from '@/lib/crm/client-links';
+import { EMPTY_CONTACT_LINKS, type ClientDetail, type ClientPage } from '@/lib/crm/client-types';
+import { queryClients, queryInsurers } from '@/lib/crm/clients-data';
 import { EMPTY_ATTENTION, loadAttention, type Attention } from '@/lib/crm/attention';
 import type { AttentionFilter, ListQuery } from '@/lib/crm/list-query';
 import { createAdminClient } from '@/lib/supabase/admin';

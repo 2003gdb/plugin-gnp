@@ -40,6 +40,22 @@ describe('policyStatePill', () => {
       policyStateInfo({ state: 'cancelada', urgencyDays: null, urgencyReason: 'Cancelada' }),
     ).toContain('cancelación');
     expect(
+      policyStateInfo({
+        state: 'cancelada',
+        urgencyDays: null,
+        urgencyReason: 'Cancelada',
+        reasonDetail: 'Cancelada por falta de pago',
+      }),
+    ).toBe('Cancelada por falta de pago.');
+    expect(
+      policyStateInfo({
+        state: 'cancelada',
+        urgencyDays: null,
+        urgencyReason: 'Cancelada',
+        reasonDetail: 'Cancelada',
+      }),
+    ).toContain('cancelación');
+    expect(
       policyStateInfo({ state: 'por_renovar', urgencyDays: 5, urgencyReason: 'Renueva en 5d' }),
     ).toContain('vence');
     expect(policyStateInfo({ state: 'bien', urgencyDays: 120, urgencyReason: null })).toContain(

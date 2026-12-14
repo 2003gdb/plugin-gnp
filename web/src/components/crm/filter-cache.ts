@@ -1,5 +1,5 @@
 import type { Attention } from '@/lib/crm/attention';
-import type { ClientPage, ClientRow } from '@/lib/crm/clients-data';
+import type { ClientPage, ClientRow } from '@/lib/crm/client-types';
 import type { Reason } from '@/lib/crm/attention-reasons';
 import { ATTENTION_QUERY, listHref, type ListQuery } from '@/lib/crm/list-query';
 import { filterPolicyRows } from '@/lib/crm/policies-list';

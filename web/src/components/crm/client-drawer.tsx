@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 import { createPortal } from 'react-dom';
-import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
+import type { ClientDetail, ClientRow } from '@/lib/crm/client-types';
 import type { Tab } from '@/lib/crm/list-query';
 import type { FollowupStatusPatch, QueueEntry } from './attention-v2/helpers';
 import { Avatar } from './avatar';
@@ -13,7 +13,8 @@ import { ClientHistory } from './client-history';
 import { ContactPanels } from './contact-panels';
 import { useModalDialog } from './drawer-focus';
 import { contactPhone, formatPhone } from './format';
-import { PortfolioDetails, UnlinkedFollowupsSection } from './portfolio/portfolio-details';
+import { PortfolioDetails } from './portfolio/portfolio-details';
+import { UnlinkedFollowupsSection } from './portfolio/unlinked-followups';
 import { partitionClientFollowups } from './portfolio/policy-followups';
 import { SaveError, SaveIndicator, SaveStatusProvider } from './save-status';
 import { WhatsAppTab } from './whatsapp/whatsapp-tab';

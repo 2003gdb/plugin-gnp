@@ -4,7 +4,7 @@
 // uses its result. One request per client at a time; edits patch the cached copy.
 import { z } from 'zod';
 import { PORTFOLIO_STATES } from '@/lib/crm/carrier-status';
-import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
+import type { ClientDetail, ClientRow } from '@/lib/crm/client-types';
 import type { FilterPage } from './filter-cache';
 import { REASONS } from '@/lib/crm/attention-reasons';
 import type { Portfolio } from '@/lib/crm/portfolio-types';

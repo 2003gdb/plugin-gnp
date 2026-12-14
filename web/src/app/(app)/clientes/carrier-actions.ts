@@ -1,10 +1,10 @@
 'use server';
 
-// Server actions for Momento 2 carrier tracking: upload rollback, follow-up snooze toggles,
+// Server actions for carrier tracking: upload undo, follow-up snooze toggles,
 // and inline E.164 phone capture. Logs carry only operational codes and IDs, never PII.
 import { uuidSchema } from '@insurance-agent-platform/contracts';
 import { z } from 'zod';
-import { normalizePhoneE164, toWhatsAppUrlDigits } from '@/lib/carrier-import/phone';
+import { normalizePhoneE164, toWhatsAppUrlDigits } from '@/lib/carrier-import/core/phone';
 import { actorFor } from '@/lib/crm/portfolio-actor';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { nullableRpc } from '@/lib/supabase/nullable-rpc';
@@ -13,9 +13,10 @@ import { logger } from '@/platform/logger';
 const uploadIdsSchema = z.array(uuidSchema).min(1).max(20);
 
 const rollbackRpcSchema = z.object({
-  rolled_back_count: z.number().int().nonnegative(),
-  deleted_policies: z.literal(0),
-  deleted_contacts: z.literal(0),
+  rolled_back: z.boolean(),
+  upload_id: z.string(),
+  deleted_policies: z.number().int().nonnegative(),
+  deleted_contacts: z.number().int().nonnegative(),
 });
 
 export type RollbackUploadsResult =
@@ -31,43 +32,60 @@ export type RollbackUploadsResult =
       readonly error: string;
     };
 
-/** Withdraws staged reports from review in a single agent-scoped operation. */
+/**
+ * Undoes uploads one by one with `rollback_carrier_upload` (one RPC per upload id).
+ * Safe to retry: an upload already undone answers `rolled_back: false`.
+ */
 export async function rollbackCarrierUploadsAction(
   uploadIds: string[],
   agentId?: string,
 ): Promise<RollbackUploadsResult> {
   const who = await actorFor(agentId, 'write');
   if (who === null || who.agent !== who.actor) {
-    return { ok: false, code: 'denied', error: 'No tienes permiso para retirar esta carga.' };
+    return { ok: false, code: 'denied', error: 'No tienes permiso para deshacer esta carga.' };
   }
   const parsedIds = uploadIdsSchema.safeParse(uploadIds);
   if (!parsedIds.success) {
     return { ok: false, code: 'invalid', error: 'Carga no válida.' };
   }
 
-  const { data, error } = await createAdminClient().rpc('withdraw_gnp_carrier_upload_batch', {
-    p_agent: who.agent,
-    p_actor: who.actor,
-    p_upload_ids: parsedIds.data,
-  });
-  const result = rollbackRpcSchema.safeParse(data);
-  if (error !== null || !result.success) {
-    logger.error('carrier_upload_withdraw_failed', { agent: who.agent, code: error?.code });
+  const db = createAdminClient();
+  let rolledBackCount = 0;
+  let deletedPolicies = 0;
+  let deletedContacts = 0;
+  let failed = 0;
+  for (const uploadId of parsedIds.data) {
+    const { data, error } = await db.rpc('rollback_carrier_upload', {
+      p_agent: who.agent,
+      p_actor: who.actor,
+      p_upload_id: uploadId,
+    });
+    const result = rollbackRpcSchema.safeParse(data);
+    if (error !== null || !result.success) {
+      logger.error('carrier_upload_rollback_failed', { agent: who.agent, code: error?.code });
+      failed += 1;
+      continue;
+    }
+    if (result.data.rolled_back) rolledBackCount += 1;
+    deletedPolicies += result.data.deleted_policies;
+    deletedContacts += result.data.deleted_contacts;
+  }
+  if (failed > 0) {
     return {
       ok: false,
       code: 'error',
-      error: 'No se pudieron retirar los reportes. Intenta de nuevo.',
+      error: 'No se pudo deshacer la carga. Intenta de nuevo.',
     };
   }
 
-  const rolledBackCount = result.data.rolled_back_count;
-  logger.info('carrier_uploads_withdrawn', {
+  logger.info('carrier_uploads_rolled_back', {
     agent: who.agent,
     actor: who.actor,
     rolledBackCount,
+    deletedPolicies,
+    deletedContacts,
   });
-
-  return { ok: true, rolledBackCount, deletedPolicies: 0, deletedContacts: 0 };
+  return { ok: true, rolledBackCount, deletedPolicies, deletedContacts };
 }
 
 const followupStatusEnum = z.enum(['pendiente', 'contactado', 'atendido']);

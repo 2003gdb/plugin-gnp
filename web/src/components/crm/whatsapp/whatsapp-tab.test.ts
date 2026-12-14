@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { ContactLinks } from '@/lib/crm/clients-data';
+import type { ContactLinks } from '@/lib/crm/client-types';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/app/actions/whatsapp-tab', () => ({
