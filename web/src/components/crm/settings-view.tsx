@@ -1,15 +1,10 @@
 import Link from 'next/link';
 import type { JSX, ReactNode } from 'react';
-import { portalSessionFor } from '@/lib/admin/view-as-portal';
-import { readAssistantSettings } from '@/lib/engine-portal/controls';
 import {
-  hasConfiguredWhatsapp,
   whatsappCrmStatus,
   type StoredWhatsappConnection,
   type WhatsappCrmConnection,
 } from '@/lib/whatsapp/crm-status';
-import { mayRoleSend } from '@insurance-agent-platform/contracts';
-import { LiveEngineSettings } from './live-engine-settings';
 import { AgentNameForm } from './settings-forms';
 
 // Shared settings for the agent and the read-only admin view.
@@ -22,26 +17,6 @@ function Section({ title, children }: { title: string; children: ReactNode }): J
         {children}
       </div>
     </section>
-  );
-}
-
-async function EngineSettings({ viewAs }: { viewAs: string | undefined }): Promise<JSX.Element> {
-  const session = await portalSessionFor(viewAs);
-  const settings = session.ok
-    ? await readAssistantSettings(session.value.client, session.value.tenantId)
-    : session;
-  return (
-    <div className="px-4 py-3">
-      <LiveEngineSettings
-        initial={settings}
-        viewAs={viewAs}
-        canControl={
-          session.ok &&
-          session.value.actionsConfigured &&
-          mayRoleSend(session.value.role, 'set_assistant_enabled')
-        }
-      />
-    </div>
   );
 }
 
@@ -88,12 +63,6 @@ export function SettingsView(props: {
       <h1 className="text-[22px] font-semibold">Ajustes</h1>
 
       <WhatsAppSettings connection={props.connection} own={own} />
-
-      {hasConfiguredWhatsapp(props.connection) ? (
-        <Section title="Asistente">
-          <EngineSettings viewAs={props.viewAs} />
-        </Section>
-      ) : null}
 
       <Section title="Tu perfil">
         <AgentNameForm name={props.name} readOnly={!own} />
