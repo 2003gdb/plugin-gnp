@@ -10,6 +10,7 @@ import type { AttentionInfo } from './attention-reasons';
 import {
   buildAttentionQueue,
   type AttentionQueue,
+  type BuildAttentionQueueInput,
   type QueueBotCaseRow,
   type QueueContactRow,
   type QueueFollowupRow,
@@ -413,6 +414,18 @@ export async function loadAttentionQueue(
     readonly today?: string | undefined;
   },
 ): Promise<AttentionQueue> {
+  return buildAttentionQueue({
+    today: options?.today,
+    ...(await loadAttentionInputs(agentId)),
+    hasBotEngine: options?.hasBotEngine ?? false,
+    botCases: options?.botCases,
+  });
+}
+
+/** The carrier and portfolio rows the attention queue is built from (also read by Finanzas). */
+export async function loadAttentionInputs(
+  agentId: string,
+): Promise<Omit<BuildAttentionQueueInput, 'today' | 'hasBotEngine' | 'botCases'>> {
   const db = createAdminClient();
   const uploads = await fetchActiveUploads(db, agentId);
   const ids = uploads?.ids ?? new Set<string>();
@@ -421,14 +434,5 @@ export async function loadAttentionQueue(
     fetchActiveRenewals(db, agentId, { uploadIds: ids }),
     fetchPortfolioTables(db, agentId, uploads !== null),
   ]);
-
-  return buildAttentionQueue({
-    today: options?.today,
-    uploads: uploads?.rows ?? [],
-    receipts,
-    renewals,
-    ...portfolio,
-    hasBotEngine: options?.hasBotEngine ?? false,
-    botCases: options?.botCases,
-  });
+  return { uploads: uploads?.rows ?? [], receipts, renewals, ...portfolio };
 }
