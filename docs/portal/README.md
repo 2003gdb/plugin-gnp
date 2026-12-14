@@ -24,6 +24,7 @@
 | [`jotform.md`](jotform.md) | Prueba: un agente de Jotform tiene el número de WhatsApp y el bot del portal contesta a través de él |
 | [`connection-attempts.md`](connection-attempts.md) | Qué pasó en cada intento real de conectar un número: 2 intentos, 0 conexiones |
 | [`connection-options.md`](connection-options.md) | Caminos posibles para conectar WhatsApp, comparados. Ninguno elegido |
+| [`carriers/subir-reportes.md`](carriers/subir-reportes.md) | Qué reportes sube el agente y cada cuándo (Quálitas y GNP), para explicarlo rápido (2026-12-14) |
 | [`carriers/gnp.md`](carriers/gnp.md) | GNP: solo deja bajar el último mes; pagados y cancelados se suben cada mes o se pierden (2026-12-14) |
 | [`carriers/qualitas.md`](carriers/qualitas.md) | Portal de Quálitas: qué reportes exportar, sus columnas y trampas al leerlos (2026-12-13) |
 | [`carriers/latino.md`](carriers/latino.md) | Portal de Latino: menú revisado; sin datos todavía (agente nuevo) |
