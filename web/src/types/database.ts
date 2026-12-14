@@ -37,16 +37,42 @@ export type Database = {
                   Relationships: [
                     
                   ]
-                },"carrier_receipt_observations": {
+                },"carrier_policy_observations": {
                   Row: {
-                    "agent_id": string,"amount_centavos": number,"cancelled_on": string | null,"carrier": string,"carrier_status": string | null,"channel": string,"client_name": string,"client_name_key": string,"currency": string,"external_folio": string,"id": string,"is_additional_contribution": boolean,"line": string | null,"observed_at": string,"paid_on": string | null,"period_end": string | null,"period_start": string | null,"policy_number": string,"raw_carrier_status": string | null,"receipt_type": string | null,"report_kind": string,"source_row_number": number,"upload_id": string
+                    "agent_id": string,"cancelled_on": string | null,"carrier": string,"cause_code": string | null,"cause_text": string | null,"client_name": string,"client_name_key": string,"currency": string,"extra": NonNullable<Json>,"id": string,"observed_at": string,"payment_frequency": string | null,"policy_number": string,"premium_centavos": number | null,"report_kind": string,"source_row_number": number,"upload_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"amount_centavos": number,"cancelled_on"?: string | null,"carrier": string,"carrier_status"?: string | null,"channel": string,"client_name": string,"client_name_key": string,"currency"?: string,"external_folio": string,"id"?: string,"is_additional_contribution"?: boolean,"line"?: string | null,"observed_at"?: string,"paid_on"?: string | null,"period_end"?: string | null,"period_start"?: string | null,"policy_number": string,"raw_carrier_status"?: string | null,"receipt_type"?: string | null,"report_kind": string,"source_row_number": number,"upload_id": string
+                    "agent_id": string,"cancelled_on"?: string | null,"carrier": string,"cause_code"?: string | null,"cause_text"?: string | null,"client_name": string,"client_name_key": string,"currency"?: string,"extra"?: NonNullable<Json>,"id"?: string,"observed_at"?: string,"payment_frequency"?: string | null,"policy_number": string,"premium_centavos"?: number | null,"report_kind"?: string,"source_row_number": number,"upload_id": string
                   }
                   Update: {
-                    "agent_id"?: string,"amount_centavos"?: number,"cancelled_on"?: string | null,"carrier"?: string,"carrier_status"?: string | null,"channel"?: string,"client_name"?: string,"client_name_key"?: string,"currency"?: string,"external_folio"?: string,"id"?: string,"is_additional_contribution"?: boolean,"line"?: string | null,"observed_at"?: string,"paid_on"?: string | null,"period_end"?: string | null,"period_start"?: string | null,"policy_number"?: string,"raw_carrier_status"?: string | null,"receipt_type"?: string | null,"report_kind"?: string,"source_row_number"?: number,"upload_id"?: string
+                    "agent_id"?: string,"cancelled_on"?: string | null,"carrier"?: string,"cause_code"?: string | null,"cause_text"?: string | null,"client_name"?: string,"client_name_key"?: string,"currency"?: string,"extra"?: NonNullable<Json>,"id"?: string,"observed_at"?: string,"payment_frequency"?: string | null,"policy_number"?: string,"premium_centavos"?: number | null,"report_kind"?: string,"source_row_number"?: number,"upload_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "carrier_policy_observations_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "carrier_policy_observations_agent_id_upload_id_fkey"
+      columns: ["agent_id","upload_id"]
+isOneToOne: false
+      referencedRelation: "carrier_uploads"
+      referencedColumns: ["agent_id","id"]
+    }
+                  ]
+                },"carrier_receipt_observations": {
+                  Row: {
+                    "agent_id": string,"amount_centavos": number,"cancelled_on": string | null,"carrier": string,"carrier_status": string | null,"channel": string,"client_name": string,"client_name_key": string,"currency": string,"external_folio": string,"extra": NonNullable<Json>,"id": string,"is_additional_contribution": boolean,"line": string | null,"observed_at": string,"paid_on": string | null,"period_end": string | null,"period_start": string | null,"policy_number": string,"raw_carrier_status": string | null,"receipt_type": string | null,"report_kind": string,"source_row_number": number,"upload_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"amount_centavos": number,"cancelled_on"?: string | null,"carrier": string,"carrier_status"?: string | null,"channel": string,"client_name": string,"client_name_key": string,"currency"?: string,"external_folio": string,"extra"?: NonNullable<Json>,"id"?: string,"is_additional_contribution"?: boolean,"line"?: string | null,"observed_at"?: string,"paid_on"?: string | null,"period_end"?: string | null,"period_start"?: string | null,"policy_number": string,"raw_carrier_status"?: string | null,"receipt_type"?: string | null,"report_kind": string,"source_row_number": number,"upload_id": string
+                  }
+                  Update: {
+                    "agent_id"?: string,"amount_centavos"?: number,"cancelled_on"?: string | null,"carrier"?: string,"carrier_status"?: string | null,"channel"?: string,"client_name"?: string,"client_name_key"?: string,"currency"?: string,"external_folio"?: string,"extra"?: NonNullable<Json>,"id"?: string,"is_additional_contribution"?: boolean,"line"?: string | null,"observed_at"?: string,"paid_on"?: string | null,"period_end"?: string | null,"period_start"?: string | null,"policy_number"?: string,"raw_carrier_status"?: string | null,"receipt_type"?: string | null,"report_kind"?: string,"source_row_number"?: number,"upload_id"?: string
                   }
                   Relationships: [
                     {
@@ -65,14 +91,14 @@ isOneToOne: false
                   ]
                 },"carrier_renewal_observations": {
                   Row: {
-                    "agent_id": string,"carrier": string,"channel": string,"client_name": string,"client_name_key": string,"end_on": string,"id": string,"line": string,"low_mileage_badge": string | null,"new_premium_centavos": number | null,"observed_at": string,"payment_frequency": string | null,"policy_number": string,"policy_version": string | null,"previous_premium_centavos": number | null,"rejection_reason": string | null,"renewal_status": string,"renewed_policy_number": string | null,"source_row_number": number,"start_on": string,"upload_id": string,"vehicle_description": string | null
+                    "agent_id": string,"carrier": string,"channel": string,"client_name": string,"client_name_key": string,"end_on": string,"extra": NonNullable<Json>,"id": string,"line": string,"low_mileage_badge": string | null,"new_premium_centavos": number | null,"observed_at": string,"payment_frequency": string | null,"policy_number": string,"policy_version": string | null,"previous_premium_centavos": number | null,"raw_carrier_status": string | null,"rejection_reason": string | null,"renewal_status": string,"renewed_policy_number": string | null,"source_row_number": number,"start_on": string | null,"upload_id": string,"vehicle_description": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"carrier": string,"channel": string,"client_name": string,"client_name_key": string,"end_on": string,"id"?: string,"line"?: string,"low_mileage_badge"?: string | null,"new_premium_centavos"?: number | null,"observed_at"?: string,"payment_frequency"?: string | null,"policy_number": string,"policy_version"?: string | null,"previous_premium_centavos"?: number | null,"rejection_reason"?: string | null,"renewal_status": string,"renewed_policy_number"?: string | null,"source_row_number": number,"start_on": string,"upload_id": string,"vehicle_description"?: string | null
+                    "agent_id": string,"carrier": string,"channel": string,"client_name": string,"client_name_key": string,"end_on": string,"extra"?: NonNullable<Json>,"id"?: string,"line"?: string,"low_mileage_badge"?: string | null,"new_premium_centavos"?: number | null,"observed_at"?: string,"payment_frequency"?: string | null,"policy_number": string,"policy_version"?: string | null,"previous_premium_centavos"?: number | null,"raw_carrier_status"?: string | null,"rejection_reason"?: string | null,"renewal_status": string,"renewed_policy_number"?: string | null,"source_row_number": number,"start_on"?: string | null,"upload_id": string,"vehicle_description"?: string | null
                   }
                   Update: {
-                    "agent_id"?: string,"carrier"?: string,"channel"?: string,"client_name"?: string,"client_name_key"?: string,"end_on"?: string,"id"?: string,"line"?: string,"low_mileage_badge"?: string | null,"new_premium_centavos"?: number | null,"observed_at"?: string,"payment_frequency"?: string | null,"policy_number"?: string,"policy_version"?: string | null,"previous_premium_centavos"?: number | null,"rejection_reason"?: string | null,"renewal_status"?: string,"renewed_policy_number"?: string | null,"source_row_number"?: number,"start_on"?: string,"upload_id"?: string,"vehicle_description"?: string | null
+                    "agent_id"?: string,"carrier"?: string,"channel"?: string,"client_name"?: string,"client_name_key"?: string,"end_on"?: string,"extra"?: NonNullable<Json>,"id"?: string,"line"?: string,"low_mileage_badge"?: string | null,"new_premium_centavos"?: number | null,"observed_at"?: string,"payment_frequency"?: string | null,"policy_number"?: string,"policy_version"?: string | null,"previous_premium_centavos"?: number | null,"raw_carrier_status"?: string | null,"rejection_reason"?: string | null,"renewal_status"?: string,"renewed_policy_number"?: string | null,"source_row_number"?: number,"start_on"?: string | null,"upload_id"?: string,"vehicle_description"?: string | null
                   }
                   Relationships: [
                     {
@@ -91,14 +117,14 @@ isOneToOne: false
                   ]
                 },"carrier_uploads": {
                   Row: {
-                    "agent_id": string,"carrier": string,"counts": NonNullable<Json>,"detection_mode": string,"file_name": string | null,"file_sha256": string,"guardrails": (string)[],"header_signature": string,"id": string,"report_kind": string,"rolled_back_at": string | null,"row_errors": NonNullable<Json>,"uploaded_at": string
+                    "agent_id": string,"carrier": string,"counts": NonNullable<Json>,"detection_mode": string,"file_name": string | null,"file_sha256": string,"guardrails": (string)[],"header_signature": string,"id": string,"report_kind": string,"rolled_back_at": string | null,"row_errors": NonNullable<Json>,"source_report": string | null,"uploaded_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"carrier": string,"counts"?: NonNullable<Json>,"detection_mode": string,"file_name"?: string | null,"file_sha256": string,"guardrails"?: (string)[],"header_signature": string,"id"?: string,"report_kind": string,"rolled_back_at"?: string | null,"row_errors"?: NonNullable<Json>,"uploaded_at"?: string
+                    "agent_id": string,"carrier": string,"counts"?: NonNullable<Json>,"detection_mode": string,"file_name"?: string | null,"file_sha256": string,"guardrails"?: (string)[],"header_signature": string,"id"?: string,"report_kind": string,"rolled_back_at"?: string | null,"row_errors"?: NonNullable<Json>,"source_report"?: string | null,"uploaded_at"?: string
                   }
                   Update: {
-                    "agent_id"?: string,"carrier"?: string,"counts"?: NonNullable<Json>,"detection_mode"?: string,"file_name"?: string | null,"file_sha256"?: string,"guardrails"?: (string)[],"header_signature"?: string,"id"?: string,"report_kind"?: string,"rolled_back_at"?: string | null,"row_errors"?: NonNullable<Json>,"uploaded_at"?: string
+                    "agent_id"?: string,"carrier"?: string,"counts"?: NonNullable<Json>,"detection_mode"?: string,"file_name"?: string | null,"file_sha256"?: string,"guardrails"?: (string)[],"header_signature"?: string,"id"?: string,"report_kind"?: string,"rolled_back_at"?: string | null,"row_errors"?: NonNullable<Json>,"source_report"?: string | null,"uploaded_at"?: string
                   }
                   Relationships: [
                     {
@@ -532,6 +558,12 @@ isOneToOne: true
 "rollback_portfolio":
 { Args: { "p_agent": string,"p_batch": string }; Returns: Json
                            },
+"insurer_key":
+{ Args: { "name": string }; Returns: string
+                           },
+"policy_number_key":
+{ Args: { "number": string }; Returns: string
+                           },
 "search_norm":
 { Args: { "t": string }; Returns: string
                            },
@@ -682,3 +714,18 @@ export const Constants = {
           }
         }
 } as const
+
+/** `apply_carrier_upload` result (one file). The generated RPC type stays `Json`; cast to this. */
+export interface ApplyCarrierUploadResult {
+  upload_id: string
+  already_imported: boolean
+  counts?: { observations: number; new_contacts: number; new_policies: number; updated_policies: number }
+}
+
+/** `rollback_carrier_upload` result. */
+export interface RollbackCarrierUploadResult {
+  rolled_back: boolean
+  upload_id: string
+  deleted_policies: number
+  deleted_contacts: number
+}

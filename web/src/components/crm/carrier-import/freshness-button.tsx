@@ -22,23 +22,28 @@ export function UploadFreshnessButton({
   readonly freshness: UploadFreshness;
   readonly onOpen: () => void;
 }): JSX.Element {
+  const anyStale = freshness.byCarrier.some((c) => c.isStale) || freshness.isStale;
   const dotClass =
     freshness.lastUploadAt === null
       ? 'bg-neutral-400'
-      : freshness.isStale
+      : anyStale
         ? 'bg-amber-500'
         : 'bg-emerald-500';
 
+  const perCarrier = freshness.byCarrier
+    .map((c) => `${c.label} ${formatUploadDay(c.lastUploadAt)}`)
+    .join(' · ');
   const label =
     freshness.lastUploadAt === null
       ? 'Subir datos'
-      : `${formatUploadDay(freshness.lastUploadAt)} · Actualizar`;
+      : `${perCarrier !== '' ? perCarrier : formatUploadDay(freshness.lastUploadAt)} · Actualizar`;
 
+  const staleLabels = freshness.byCarrier.filter((c) => c.isStale).map((c) => c.label);
   const title =
     freshness.lastUploadAt === null
       ? 'Subir reportes de aseguradora'
-      : freshness.isStale
-        ? 'Última actualización hace más de 7 días · Subir reportes'
+      : staleLabels.length > 0
+        ? `${staleLabels.join(' y ')}: última carga hace más de 7 días · Subir reportes`
         : 'Subir nuevos reportes';
 
   return (

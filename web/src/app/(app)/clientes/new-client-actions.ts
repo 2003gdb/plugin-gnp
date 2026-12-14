@@ -138,6 +138,8 @@ const SAVE_ERRORS: Readonly<Partial<Record<string, string>>> = {
   P0001: 'Ese cliente ya no está en tu lista. Búscalo de nuevo.',
   // Referenced vehicle or policy no longer exists on this client.
   P0002: 'Un auto o póliza de la ficha cambió. Cierra y vuelve a intentarlo.',
+  // Unique index, e.g. a policy number this agent already has with that insurer.
+  '23505': 'Ya tienes una póliza con ese número en esa aseguradora. Búscala en tu lista.',
 };
 
 function saveFailure(code: string): CreateClientResult {

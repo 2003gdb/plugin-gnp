@@ -1,0 +1,10 @@
+# LOCAL ONLY dev image for `next dev`. Used by docker-compose.local.yml (see docs/portal/local-dev.md).
+FROM node:26-bookworm-slim
+WORKDIR /app
+# Dependencies live in the image (and a named volume), not in the mounted repo: host node_modules
+# is built for macOS and must not be shared with Linux.
+COPY .npmrc package.json package-lock.json ./
+COPY packages ./packages
+RUN npm ci --no-audit --no-fund && md5sum package-lock.json | cut -d" " -f1 > node_modules/.lock-sum
+EXPOSE 3000
+CMD ["sh", "scripts/local-container.sh"]

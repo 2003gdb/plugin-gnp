@@ -1,5 +1,5 @@
 // One client's row in the clients table, rebuilt from their loaded details after an edit.
-import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
+import type { ClientDetail, ClientRow } from '@/lib/crm/client-types';
 import { classifyClient, mexicoToday } from '@/lib/crm/carrier-status';
 import { rowPolicy, stageFromPolicies } from '@/lib/crm/portfolio-types';
 import { clientAge } from '@/lib/crm/client-age';

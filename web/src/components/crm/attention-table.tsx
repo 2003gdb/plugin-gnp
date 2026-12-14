@@ -4,7 +4,7 @@
 // client panel like the clients table does (cmd+click opens a tab).
 import type { JSX, MouseEvent } from 'react';
 import { REASON_LABEL, type AttentionInfo, type Reason } from '@/lib/crm/attention-reasons';
-import type { ClientRow } from '@/lib/crm/clients-data';
+import type { ClientRow } from '@/lib/crm/client-types';
 import { Avatar, Pill, type Tone } from './avatar';
 import { contactPhone, formatPhone, formatShortDate } from './format';
 

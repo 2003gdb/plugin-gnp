@@ -9,7 +9,7 @@ import {
   type SetStateAction,
 } from 'react';
 import type { JSX } from 'react';
-import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
+import type { ClientDetail, ClientRow } from '@/lib/crm/client-types';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
 import { listPaths, listHref, panelTab, parseTab, type ListQuery } from '@/lib/crm/list-query';
 import { AttentionQueueView } from './attention-v2/attention-queue-view';

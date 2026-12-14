@@ -1,4 +1,4 @@
-// Canonical types for multi-carrier portfolio imports (starting with GNP).
+// Canonical types for multi-carrier portfolio imports.
 // Pure data contracts: zero I/O, zero PII in errors or guardrails.
 
 /** Supported carrier portal identifiers; open string union for future insurers. */
@@ -6,10 +6,18 @@ export type CarrierId = 'gnp' | 'qualitas' | (string & {});
 
 /** Logical report types ingested from carrier portals. */
 export type CarrierReportKind =
-  'pending_receipts' | 'paid_receipts' | 'cancelled_receipts' | 'renewals';
+  | 'pending_receipts'
+  | 'paid_receipts'
+  | 'cancelled_receipts'
+  | 'renewals'
+  | 'policy_cancellations'
+  | 'issued_policies';
 
 /** Receipt-specific report kinds (Cobranza CSVs). */
-export type ReceiptReportKind = Exclude<CarrierReportKind, 'renewals'>;
+export type ReceiptReportKind = Exclude<
+  CarrierReportKind,
+  'renewals' | 'policy_cancellations' | 'issued_policies'
+>;
 
 /** Canonical insurance lines of business across carriers. */
 export type CanonicalLine = 'autos' | 'vida' | 'gastos_medicos' | 'hogar' | 'danos' | 'otro';
@@ -95,6 +103,8 @@ export interface CanonicalReceiptObservation {
   readonly isAdditionalContribution: boolean;
   readonly sourceRowNumber: number;
   readonly rawRow: Readonly<Record<string, string>>;
+  /** Carrier-specific extra columns (open key/value; `{}` when the carrier has none). */
+  readonly extra: Readonly<Record<string, string>>;
 }
 
 /** One normalized renewal row from a carrier Renovaciones report. */
@@ -107,7 +117,7 @@ export interface CanonicalRenewalObservation {
   readonly policyholderNameTokens: string;
   readonly vehicleDescription: string | null;
   readonly lowMileageBadge: string | null;
-  readonly coverageStartDate: string;
+  readonly coverageStartDate: string | null;
   readonly coverageEndDate: string;
   readonly status: CanonicalRenewalStatus;
   readonly rawCarrierStatus: string;
@@ -124,6 +134,42 @@ export interface CanonicalRenewalObservation {
   readonly isAdditionalContribution: boolean;
   readonly sourceRowNumber: number;
   readonly rawRow: Readonly<Record<string, string>>;
+  readonly extra: Readonly<Record<string, string>>;
+}
+
+/** One normalized whole-policy cancellation row (with cause) from a carrier report. */
+export interface CanonicalPolicyCancellationObservation {
+  readonly carrier: CarrierId;
+  readonly reportKind: 'policy_cancellations';
+  readonly policyNumber: string;
+  readonly clientName: string;
+  readonly clientNameKey: string;
+  readonly cancelledOn: string;
+  readonly causeCode: string | null;
+  readonly causeText: string | null;
+  readonly premiumCentavos: number | null;
+  readonly currency: CurrencyCode;
+  readonly paymentFrequency: string | null;
+  readonly sourceRowNumber: number;
+  readonly extra: Readonly<Record<string, string>>;
+}
+
+/** One normalized policy or endorsement row from a carrier issued-policies report. */
+export interface CanonicalIssuedPolicyObservation {
+  readonly carrier: CarrierId;
+  readonly reportKind: 'issued_policies';
+  readonly policyNumber: string;
+  /** Endorsement number as written (`000000` = the base policy). */
+  readonly endorsement: string;
+  readonly clientName: string;
+  readonly clientNameKey: string;
+  readonly lineOfBusiness: CanonicalLine;
+  readonly issuedOn: string;
+  readonly startOn: string;
+  readonly totalPremiumCentavos: number;
+  readonly currency: CurrencyCode;
+  readonly sourceRowNumber: number;
+  readonly extra: Readonly<Record<string, string>>;
 }
 
 /** Aggregate counts for a parsed carrier file (PII-free). */
@@ -145,9 +191,17 @@ export interface ParsedCarrierFileResult {
   readonly fileSha256: string;
   readonly receipts: readonly CanonicalReceiptObservation[];
   readonly renewals: readonly CanonicalRenewalObservation[];
+  readonly policyCancellations: readonly CanonicalPolicyCancellationObservation[];
+  readonly issuedPolicies: readonly CanonicalIssuedPolicyObservation[];
+  /** Carrier-specific report id (e.g. `gnp_pendientes`); null when unrecognized. */
+  readonly sourceReport: string | null;
+  /** Visible insurer name from the registry (e.g. `GNP`); null when unrecognized. */
+  readonly insurerLabel: string | null;
   readonly rowErrors: readonly RowError[];
   readonly guardrails: readonly GuardrailCode[];
   readonly stats: ParseStats;
+  /** Day the file itself was generated for (`YYYY-MM-DD`); null when the carrier file has none. */
+  readonly sourceAsOf: string | null;
   readonly fileError?: string;
 }
 

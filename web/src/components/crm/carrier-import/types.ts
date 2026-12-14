@@ -7,6 +7,8 @@ const reportKindSchema = z.enum([
   'paid_receipts',
   'cancelled_receipts',
   'renewals',
+  'policy_cancellations',
+  'issued_policies',
 ]);
 
 const headerMappingEntrySchema = z.object({
@@ -23,9 +25,19 @@ const parseStatsSchema = z.object({
   duplicateFolioCount: z.number(),
 });
 
+const recommendedReportSchema = z.object({
+  sourceReport: z.string(),
+  title: z.string(),
+  screen: z.string(),
+});
+
 const fileInspectionSchema = z.object({
   fileName: z.string(),
   carrier: z.string().nullable(),
+  carrierLabel: z.string().nullable(),
+  sourceReport: z.string().nullable(),
+  reportTitle: z.string().nullable(),
+  recommended: z.array(recommendedReportSchema),
   reportKind: reportKindSchema.nullable(),
   detectionMode: z.enum(['exact', 'fallback_needs_confirmation', 'unrecognized']),
   guardrails: z.array(z.string()),
@@ -36,25 +48,19 @@ const fileInspectionSchema = z.object({
   guidance: z.array(z.string()),
 });
 
-const uploadSummarySchema = z.object({
-  totalFiles: z.number(),
-  matchedPolicies: z.number(),
-  ambiguousPolicies: z.number(),
-  unmatchedPolicies: z.number(),
-  paidReceipts: z.number(),
-  pendingReceipts: z.number(),
-  rejectedReceipts: z.number(),
-  cancelledReceipts: z.number(),
-  renewals: z.number(),
-  alreadyImported: z.number(),
-  previouslyWithdrawn: z.number(),
+const applyCountsSchema = z.object({
+  observations: z.number(),
+  newContacts: z.number(),
+  newPolicies: z.number(),
+  updatedPolicies: z.number(),
 });
 
 export const uploadResponseSchema = z.discriminatedUnion('stage', [
   z.object({
-    stage: z.literal('staged'),
-    uploadIds: z.array(z.string()),
-    summary: uploadSummarySchema,
+    stage: z.literal('applied'),
+    uploadId: z.string(),
+    alreadyImported: z.boolean(),
+    counts: applyCountsSchema,
   }),
   z.object({
     stage: z.literal('needs_confirmation'),
@@ -72,7 +78,7 @@ export const uploadResponseSchema = z.discriminatedUnion('stage', [
 ]);
 
 export type FileInspection = z.infer<typeof fileInspectionSchema>;
-export type UploadSummary = z.infer<typeof uploadSummarySchema>;
+export type ApplyCounts = z.infer<typeof applyCountsSchema>;
 export type UploadApiResponse = z.infer<typeof uploadResponseSchema>;
 
 export const REPORT_KIND_LABELS: Readonly<Record<CarrierReportKind, string>> = {
@@ -80,6 +86,8 @@ export const REPORT_KIND_LABELS: Readonly<Record<CarrierReportKind, string>> = {
   paid_receipts: 'Pagadas',
   cancelled_receipts: 'Canceladas',
   renewals: 'Renovaciones',
+  policy_cancellations: 'Cancelaciones de póliza',
+  issued_policies: 'Pólizas emitidas',
 };
 
 const FIELD_LABELS: Readonly<Record<string, string>> = {
@@ -131,5 +139,40 @@ export function buildConfirmedMappingsPayload(
 
 export function parseUploadError(json: unknown): string {
   const simple = z.object({ error: z.string() }).safeParse(json);
-  return simple.success ? simple.data.error : 'No se pudieron procesar los archivos.';
+  return simple.success ? simple.data.error : 'No se pudo procesar el archivo. Intenta de nuevo.';
+}
+
+/** Order in which a batch is saved: renewals first, then issued, pending, paid, cancelled. */
+const APPLY_ORDER: Readonly<Record<CarrierReportKind, number>> = {
+  renewals: 0,
+  issued_policies: 1,
+  pending_receipts: 2,
+  paid_receipts: 3,
+  cancelled_receipts: 4,
+  policy_cancellations: 5,
+};
+
+export function applyOrder(kind: CarrierReportKind | null): number {
+  return kind === null ? 99 : APPLY_ORDER[kind];
+}
+
+/** One line per carrier whose recommended set is incomplete in this batch (warning, not blocking). */
+export function missingReportNotices(files: readonly FileInspection[]): readonly string[] {
+  const seen = new Map<string, FileInspection>();
+  const present = new Set<string>();
+  for (const file of files) {
+    if (file.carrier === null || file.sourceReport === null) continue;
+    seen.set(file.carrier, file);
+    present.add(`${file.carrier}:${file.sourceReport}`);
+  }
+  const notices: string[] = [];
+  for (const [carrier, file] of seen) {
+    const missing = file.recommended.filter((r) => !present.has(`${carrier}:${r.sourceReport}`));
+    if (missing.length === 0) continue;
+    const list = missing.map((r) => `*${r.title}* (${r.screen})`);
+    notices.push(
+      `De ${file.carrierLabel ?? carrier} ${missing.length === 1 ? 'falta' : 'faltan'} ${list.join(', ')}`,
+    );
+  }
+  return notices;
 }

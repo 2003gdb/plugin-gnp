@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { JSX } from 'react';
 import { profileSuggestionsAction } from '@/app/(app)/clientes/profile-actions';
-import type { ClientDetail } from '@/lib/crm/clients-data';
+import type { ClientDetail } from '@/lib/crm/client-types';
 import { ProfileTabs } from './client-data-tabs';
 import { ClientDetails } from './client-details';
 import { FormSection } from './controls/form-section';
