@@ -16,6 +16,8 @@ import { UnlinkedFollowupsSection } from './unlinked-followups';
 
 export function PortfolioDetails(props: {
   readonly portfolio: Portfolio;
+  readonly policyTarget?:
+    { id: string | null; number: string | null; cancellation: boolean } | undefined;
   readonly queueEntries?: readonly QueueEntry[] | undefined;
   readonly agentId?: string | undefined;
   readonly onDone: () => void;
@@ -41,12 +43,23 @@ export function PortfolioDetails(props: {
     followupsByPolicy: byPolicyId,
   });
 
+  function isTarget(policy: PolicyView): boolean {
+    const target = props.policyTarget;
+    if (target === undefined) return false;
+    return (
+      target.id === policy.id || (target.id === null && target.number === policy.policy_number)
+    );
+  }
+
   function renderPolicy(policy: PolicyView): JSX.Element {
+    const targeted = isTarget(policy);
     return (
       <PolicyCard
         key={policy.id}
         policy={policy}
         personId={person.id}
+        focused={targeted}
+        openCancellation={targeted && props.policyTarget?.cancellation === true}
         carName={policy.vehicle_id === null ? undefined : carName.get(policy.vehicle_id)}
         today={today}
         followups={byPolicyId.get(policy.id) ?? []}

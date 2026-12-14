@@ -2,7 +2,7 @@
 
 // One policy card of the Pólizas tab: insurer, ramo, number and state on top, then the policy's
 // follow-ups or its next payment, then the closed detail tabs.
-import { useId, type JSX } from 'react';
+import { useEffect, useId, useRef, type JSX } from 'react';
 import { formatPolicyNumber } from '@/lib/crm/policy-number';
 import { orText, type ClientDocumentView, type PolicyView } from '@/lib/crm/portfolio-types';
 import { AttentionInfo } from '../attention-v2/attention-info';
@@ -36,6 +36,8 @@ const dateMx = (iso: string | null): string => formatShortDateMx(iso) ?? '—';
 export function PolicyCard(props: {
   readonly policy: PolicyView;
   readonly personId: string;
+  readonly focused?: boolean | undefined;
+  readonly openCancellation?: boolean | undefined;
   readonly carName: string | undefined;
   readonly today: string;
   readonly followups: readonly QueueEntry[];
@@ -45,6 +47,10 @@ export function PolicyCard(props: {
   readonly showToast: UndoToastController['show'];
 }): JSX.Element {
   const p = props.policy;
+  const cardRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (props.focused === true) cardRef.current?.scrollIntoView({ block: 'start' });
+  }, [props.focused]);
   const number = p.policy_number === null ? null : formatPolicyNumber(p.policy_number);
   const stateInput = resolvePolicyStateInput(p, props.today);
   const state = policyStatePill(stateInput);
@@ -62,7 +68,7 @@ export function PolicyCard(props: {
   const hasFollowups = props.followups.length > 0;
 
   return (
-    <article className="rounded-lg border border-neutral-200/80 bg-white">
+    <article ref={cardRef} className="scroll-mt-3 rounded-lg border border-neutral-200/80 bg-white">
       {otherHolder !== null ? (
         <div className="flex items-center gap-1.5 rounded-t-lg border-b border-neutral-100 bg-neutral-50/70 px-3.5 py-1.5 text-xs text-neutral-600">
           <GenderIcon gender={otherHolder.gender} />
@@ -170,6 +176,7 @@ export function PolicyCard(props: {
       {/* Closed tabs; each opens its own panel (100% of existing fields preserved) */}
       <PolicyDetailsForm
         policy={p}
+        openCancellation={props.openCancellation}
         cancelled={cancelled}
         reviewId={reviewId}
         reviewNotes={reviewNotes}

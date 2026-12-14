@@ -99,6 +99,7 @@ export function collectCancellationCandidates(input: {
   const cancelledKeys = new Set<string>();
   for (const [key, info] of cancelByPolicy) {
     cancelledKeys.add(key);
+    if (input.index.policyByKey.get(key)?.cancelled === true) continue;
     const target = resolvePolicyTarget({
       policy: input.index.policyByKey.get(key),
       index: input.index,

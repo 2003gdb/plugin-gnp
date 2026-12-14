@@ -103,6 +103,33 @@ function makeRenewal(overrides: Partial<QueueRenewalRow> = {}): QueueRenewalRow 
 }
 
 describe('Momento 2 attention queue builder', () => {
+  it('removes only the cancellation alert when its policy is manually confirmed cancelled', () => {
+    const input = baseInput({
+      contacts: [makeContact('c1', 'Cliente', '5511111111')],
+      policies: [makePolicy({ id: 'p1', cancelled: true })],
+      policyPeople: [makeLink('p1', 'c1')],
+      receipts: [makeReceipt({ report_kind: 'cancelled_receipts', carrier_status: 'cancelado' })],
+      hasBotEngine: true,
+      botCases: [
+        {
+          conversationId: 'conv',
+          contactId: 'c1',
+          clientName: 'Cliente',
+          phone: '5511111111',
+          reason: 'te_busca',
+          since: '2026-12-08T09:00:00Z',
+        },
+      ],
+    });
+    const confirmed = buildAttentionQueue(input);
+    expect(confirmed.urgent.map((item) => item.category)).toEqual(['bot']);
+    const reversed = buildAttentionQueue({
+      ...input,
+      policies: [makePolicy({ id: 'p1', cancelled: false })],
+    });
+    expect(reversed.urgent.map((item) => item.category)).toContain('cancelacion');
+  });
+
   it('places bank rejections, cancellations, <=7d renewals, <=3d manual collection, and bot cases in Hito 1 (urgent)', () => {
     const contacts = [
       makeContact('c1', 'Persona Rechazo', '5511111111'),

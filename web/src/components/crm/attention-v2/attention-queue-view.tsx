@@ -28,7 +28,11 @@ interface Props {
   readonly api: string;
   readonly readOnly: boolean;
   readonly casePath: string;
-  readonly onOpenClient: (contactId: string, preferredTab?: Tab) => void;
+  readonly onOpenClient: (
+    contactId: string,
+    preferredTab?: Tab,
+    policy?: { id: string | null; number: string | null; cancellation: boolean },
+  ) => void;
   readonly onPrefetchClient: (contactId: string) => void;
   readonly onOpenUpload?: (() => void) | undefined;
   readonly onUrgentCountChange?: ((count: number) => void) | undefined;
@@ -72,7 +76,11 @@ interface RowListProps {
   readonly readOnly: boolean;
   readonly casePath: string;
   readonly onToggle: (entry: QueueEntry) => void;
-  readonly onOpenClient: (contactId: string, preferredTab?: Tab) => void;
+  readonly onOpenClient: (
+    contactId: string,
+    preferredTab?: Tab,
+    policy?: { id: string | null; number: string | null; cancellation: boolean },
+  ) => void;
   readonly onPrefetchClient: (contactId: string) => void;
   readonly onCue: (itemKey: string) => void;
   readonly onStartEditPhone: (itemKey: string) => void;
