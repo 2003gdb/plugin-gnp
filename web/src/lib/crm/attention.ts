@@ -11,7 +11,7 @@ import type { PortalSession } from '@/lib/engine-portal/server';
 import { logger } from '@/platform/logger';
 import type { Database } from '@/types/database';
 import { phoneKey, reasonOf, type AttentionInfo, type Reason } from './attention-reasons';
-import type { ClientRow } from './clients-data';
+import type { ClientRow } from './client-types';
 import type { AttentionFilter } from './list-query';
 
 type Db = SupabaseClient<Database>;

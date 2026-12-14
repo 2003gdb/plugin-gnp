@@ -3,7 +3,7 @@
 // The client's WhatsApp tab: one message history, or the state that explains why there is none.
 import type { JSX } from 'react';
 import { ErrorText } from '@/components/ui';
-import type { ContactLinks } from '@/lib/crm/clients-data';
+import type { ContactLinks } from '@/lib/crm/client-types';
 import { NoMessages, VerifyAccess, WhatsAppHistoryView } from './whatsapp-history';
 import { WhatsAppInterest } from './whatsapp-interest';
 

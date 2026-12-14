@@ -6,7 +6,7 @@ import { createContext, use, useEffect, useEffectEvent, useRef, useState } from 
 import type { JSX, ReactNode } from 'react';
 import { editFieldAction } from '@/app/(app)/clientes/portfolio-actions';
 import { updateContactField } from '@/app/actions/crm';
-import type { ClientDetail } from '@/lib/crm/clients-data';
+import type { ClientDetail } from '@/lib/crm/client-types';
 import type { ClientField } from '@/lib/crm/field';
 import { fieldDef, parseFieldValue, type Entity } from '@/lib/crm/portfolio-fields';
 import { patchPortfolio } from '@/lib/crm/portfolio-types';

@@ -1,5 +1,6 @@
-// Multi-file carrier report upload endpoint (`POST /api/clientes/importar`).
-// Previews and stages insurer observations for review under the signed-in agent.
+// Carrier report upload endpoint (`POST /api/clientes/importar`), ONE file per request.
+// The browser sends files one after another (preview, then confirm) so each body stays under the
+// platform limit. Confirmed files go straight to the CRM through `apply_carrier_upload_batch`.
 import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 import { readCrmSession } from '@/lib/crm/agenda-session';
@@ -7,28 +8,31 @@ import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import {
   MAX_XLSX_BYTES,
   parseCarrierFile,
-  type CarrierReportKind,
+  type ParsedCarrierFileResult,
   type ParseFileOptions,
 } from '@/lib/carrier-import';
+import { inspectUploadedFile } from '@/lib/crm/carrier-upload-inspection';
+import { acquireUploadSlot } from '@/lib/crm/carrier-upload-limit';
 import {
   buildApplyUploadPayload,
   evaluateUploadStage,
-  inspectUploadedFile,
-  sortFilesForApply,
-  toDbCarrierReceiptStatus,
   type ParsedUploadedFile,
 } from '@/lib/crm/carrier-upload-payload';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
 
-const MAX_FILES_PER_REQUEST = 20;
+/** One file per request keeps the body under Vercel's limit; the browser queues the rest. */
+const MAX_FILES_PER_REQUEST = 1;
 const HEADERS = { 'Cache-Control': 'private, no-store' };
+const SAVE_ERROR = 'No se pudo guardar. Intenta de nuevo.';
 
 const reportKindSchema = z.enum([
   'pending_receipts',
   'paid_receipts',
   'cancelled_receipts',
   'renewals',
+  'policy_cancellations',
+  'issued_policies',
 ]);
 
 const confirmedMappingsSchema = z.record(
@@ -39,291 +43,204 @@ const confirmedMappingsSchema = z.record(
   }),
 );
 
-const stageRpcResultSchema = z.object({
-  already_imported: z.boolean(),
+/** `apply_carrier_upload_batch` answer, one item per file (plan §12). */
+const applyRpcResultSchema = z.object({
   upload_id: z.string(),
-  withdrawn: z.boolean(),
+  already_imported: z.boolean(),
   counts: z.object({
-    matched_policies: z.number().int().nonnegative(),
-    ambiguous_policies: z.number().int().nonnegative(),
-    unmatched_policies: z.number().int().nonnegative(),
+    observations: z.number().int().nonnegative(),
+    new_contacts: z.number().int().nonnegative(),
+    new_policies: z.number().int().nonnegative(),
+    updated_policies: z.number().int().nonnegative(),
   }),
 });
 
 type ConfirmedMappings = z.infer<typeof confirmedMappingsSchema>;
 
-interface UploadSummary {
-  totalFiles: number;
-  matchedPolicies: number;
-  ambiguousPolicies: number;
-  unmatchedPolicies: number;
-  paidReceipts: number;
-  pendingReceipts: number;
-  rejectedReceipts: number;
-  cancelledReceipts: number;
-  renewals: number;
-  alreadyImported: number;
-  previouslyWithdrawn: number;
-}
-
-function emptySummary(totalFiles: number): UploadSummary {
-  return {
-    totalFiles,
-    matchedPolicies: 0,
-    ambiguousPolicies: 0,
-    unmatchedPolicies: 0,
-    paidReceipts: 0,
-    pendingReceipts: 0,
-    rejectedReceipts: 0,
-    cancelledReceipts: 0,
-    renewals: 0,
-    alreadyImported: 0,
-    previouslyWithdrawn: 0,
-  };
+function json(body: unknown, status = 200): Response {
+  return Response.json(body, { status, headers: HEADERS });
 }
 
 function parseConfirmedMappings(raw: FormDataEntryValue | null): ConfirmedMappings | null {
   if (raw === null || typeof raw !== 'string' || raw.trim() === '') return {};
   try {
-    const parsedJson: unknown = JSON.parse(raw);
-    const validated = confirmedMappingsSchema.safeParse(parsedJson);
+    const validated = confirmedMappingsSchema.safeParse(JSON.parse(raw));
     return validated.success ? validated.data : null;
   } catch {
     return null;
   }
 }
 
-function parseOptionsFor(
-  fileName: string,
-  index: number,
-  confirmedMappings: ConfirmedMappings,
-): ParseFileOptions {
-  const override = confirmedMappings[fileName] ?? confirmedMappings[String(index)];
-  if (override === undefined) return { fileName };
+function tooLargeResult(): ParsedCarrierFileResult {
   return {
-    fileName,
-    confirmedMapping: override.mapping,
-    ...(override.reportKind !== undefined ? { confirmedReportKind: override.reportKind } : {}),
+    carrier: null,
+    reportKind: null,
+    sourceReport: null,
+    insurerLabel: null,
+    detectionMode: 'unrecognized',
+    proposedMapping: [],
+    headerSignature: '',
+    fileSha256: '',
+    receipts: [],
+    renewals: [],
+    policyCancellations: [],
+    issuedPolicies: [],
+    sourceAsOf: null,
+    rowErrors: [],
+    guardrails: [],
+    stats: {
+      totalDataRows: 0,
+      parsedRows: 0,
+      skippedRows: 0,
+      errorCount: 0,
+      duplicateFolioCount: 0,
+    },
+    fileError: 'file_too_large',
   };
 }
 
-function accumulateReceiptCounts(summary: UploadSummary, entry: ParsedUploadedFile): void {
-  const kind: CarrierReportKind | null = entry.parsed.reportKind;
-  if (kind === 'renewals') {
-    summary.renewals += entry.parsed.renewals.length;
-    return;
-  }
-  if (kind === 'paid_receipts') {
-    summary.paidReceipts += entry.parsed.receipts.length;
-    return;
-  }
-  if (kind === 'cancelled_receipts') {
-    summary.cancelledReceipts += entry.parsed.receipts.length;
-    return;
-  }
-  if (kind === 'pending_receipts') {
-    summary.pendingReceipts += entry.parsed.receipts.length;
-    for (const receipt of entry.parsed.receipts) {
-      if (!receipt.isAdditionalContribution && toDbCarrierReceiptStatus(receipt) === 'rechazado') {
-        summary.rejectedReceipts += 1;
-      }
-    }
-  }
-}
-
-async function parseFormFiles(
-  files: readonly File[],
+async function parseFormFile(
+  file: File,
   confirmedMappings: ConfirmedMappings,
-): Promise<ParsedUploadedFile[]> {
-  const results: ParsedUploadedFile[] = [];
-  for (let i = 0; i < files.length; i += 1) {
-    const file = files[i];
-    if (file === undefined) continue;
-    const fileName =
-      file.name.trim() !== '' ? file.name.trim().slice(0, 255) : `archivo-${String(i + 1)}`;
-    const options = parseOptionsFor(fileName, i, confirmedMappings);
-    const bytes =
-      file.size > MAX_XLSX_BYTES ? new Uint8Array(0) : new Uint8Array(await file.arrayBuffer());
-    const parsed =
-      file.size > MAX_XLSX_BYTES
-        ? {
-            carrier: null,
-            reportKind: null,
-            detectionMode: 'unrecognized' as const,
-            proposedMapping: [],
-            headerSignature: '',
-            fileSha256: '',
-            receipts: [],
-            renewals: [],
-            rowErrors: [],
-            guardrails: [],
-            stats: {
-              totalDataRows: 0,
-              parsedRows: 0,
-              skippedRows: 0,
-              errorCount: 0,
-              duplicateFolioCount: 0,
-            },
-            fileError: 'file_too_large',
-          }
-        : await parseCarrierFile(bytes, options);
-    results.push({ fileName, parsed });
-  }
-  return results;
+): Promise<ParsedUploadedFile> {
+  const fileName = file.name.trim() !== '' ? file.name.trim().slice(0, 255) : 'archivo';
+  const override = confirmedMappings[fileName];
+  const options: ParseFileOptions =
+    override === undefined
+      ? { fileName }
+      : {
+          fileName,
+          confirmedMapping: override.mapping,
+          ...(override.reportKind !== undefined
+            ? { confirmedReportKind: override.reportKind }
+            : {}),
+        };
+  const parsed =
+    file.size > MAX_XLSX_BYTES
+      ? tooLargeResult()
+      : await parseCarrierFile(new Uint8Array(await file.arrayBuffer()), options);
+  return { fileName, parsed };
 }
 
-async function stageParsedFiles(
-  agentId: string,
-  parsedFiles: readonly ParsedUploadedFile[],
-): Promise<
-  | { readonly ok: true; readonly uploadIds: string[]; readonly summary: UploadSummary }
-  | { readonly ok: false; readonly code: string }
-> {
-  const db = createAdminClient();
-  const ordered = sortFilesForApply(parsedFiles);
-  const uploadIds: string[] = [];
-  const summary = emptySummary(ordered.length);
+type ApplyOutcome =
+  | { readonly ok: true; readonly body: Record<string, unknown> }
+  | { readonly ok: false; readonly code: string };
 
-  const { data, error } = await db.rpc('stage_gnp_carrier_upload_batch', {
+async function applyFile(agentId: string, entry: ParsedUploadedFile): Promise<ApplyOutcome> {
+  let payload;
+  try {
+    payload = buildApplyUploadPayload(entry);
+  } catch {
+    logger.error('carrier_upload_payload_invalid', { agent: agentId });
+    return { ok: false, code: 'payload_invalid' };
+  }
+  const { data, error } = await createAdminClient().rpc('apply_carrier_upload_batch', {
     p_agent: agentId,
     p_actor: agentId,
-    p_files: ordered.map(buildApplyUploadPayload),
+    p_files: [payload],
   });
   if (error !== null) {
-    logger.error('carrier_upload_stage_failed', { agent: agentId, code: error.code });
-    return { ok: false, code: 'stage_failed' };
+    logger.error('carrier_upload_apply_failed', { agent: agentId, code: error.code });
+    return { ok: false, code: 'apply_failed' };
   }
-  const results = z.array(stageRpcResultSchema).length(ordered.length).safeParse(data);
-  if (!results.success) {
+  const results = z.array(applyRpcResultSchema).length(1).safeParse(data);
+  if (!results.success || results.data[0] === undefined) {
     logger.error('carrier_upload_result_invalid', { agent: agentId });
     return { ok: false, code: 'invalid_response' };
   }
-  for (const [index, result] of results.data.entries()) {
-    if (result.withdrawn) {
-      summary.previouslyWithdrawn += 1;
-      continue;
-    }
-    if (result.already_imported) {
-      summary.alreadyImported += 1;
-      continue;
-    }
-    uploadIds.push(result.upload_id);
-    summary.matchedPolicies += result.counts.matched_policies;
-    summary.ambiguousPolicies += result.counts.ambiguous_policies;
-    summary.unmatchedPolicies += result.counts.unmatched_policies;
-    const entry = ordered[index];
-    if (entry !== undefined) accumulateReceiptCounts(summary, entry);
-  }
-  return { ok: true, uploadIds, summary };
+  const { upload_id, already_imported, counts } = results.data[0];
+  logger.info('carrier_upload_applied', {
+    agent: agentId,
+    alreadyImported: already_imported,
+    ...counts,
+  });
+  return {
+    ok: true,
+    body: {
+      stage: 'applied',
+      uploadId: upload_id,
+      alreadyImported: already_imported,
+      counts: {
+        observations: counts.observations,
+        newContacts: counts.new_contacts,
+        newPolicies: counts.new_policies,
+        updatedPolicies: counts.updated_policies,
+      },
+    },
+  };
 }
 
-type ParsedUploadRequest =
+type ParsedRequest =
   | {
       readonly ok: true;
-      readonly files: readonly File[];
+      readonly file: File;
       readonly confirmedMappings: ConfirmedMappings;
       readonly confirmGuardrails: boolean;
       readonly confirmStage: boolean;
     }
   | { readonly ok: false; readonly response: Response };
 
-async function readUploadRequest(request: NextRequest): Promise<ParsedUploadRequest> {
+function badRequest(error: string): { readonly ok: false; readonly response: Response } {
+  return { ok: false, response: json({ error }, 400) };
+}
+
+async function readUploadRequest(request: NextRequest): Promise<ParsedRequest> {
   let formData: FormData;
   try {
     formData = await request.formData();
   } catch {
-    return {
-      ok: false,
-      response: Response.json(
-        { error: 'Envía los archivos como formulario multipart.' },
-        { status: 400, headers: HEADERS },
-      ),
-    };
+    return badRequest('Envía el archivo como formulario multipart.');
   }
   const files = formData.getAll('files').filter((entry): entry is File => entry instanceof File);
-  if (files.length === 0) {
-    return {
-      ok: false,
-      response: Response.json(
-        { error: 'Selecciona al menos un archivo para importar.' },
-        { status: 400, headers: HEADERS },
-      ),
-    };
-  }
-  if (files.length > MAX_FILES_PER_REQUEST) {
-    return {
-      ok: false,
-      response: Response.json(
-        { error: `Puedes subir hasta ${String(MAX_FILES_PER_REQUEST)} archivos a la vez.` },
-        { status: 400, headers: HEADERS },
-      ),
-    };
-  }
+  const [file] = files;
+  if (file === undefined) return badRequest('Selecciona un archivo para importar.');
+  if (files.length > MAX_FILES_PER_REQUEST) return badRequest('Envía un archivo por petición.');
   const confirmedMappings = parseConfirmedMappings(formData.get('confirmedMappings'));
-  if (confirmedMappings === null) {
-    return {
-      ok: false,
-      response: Response.json(
-        { error: 'El mapeo de columnas no es válido.' },
-        { status: 400, headers: HEADERS },
-      ),
-    };
-  }
+  if (confirmedMappings === null) return badRequest('El mapeo de columnas no es válido.');
   return {
     ok: true,
-    files,
+    file,
     confirmedMappings,
     confirmGuardrails: formData.get('confirmGuardrails') === 'true',
     confirmStage: formData.get('confirmStage') === 'true',
   };
 }
 
-export async function POST(request: NextRequest): Promise<Response> {
-  const access = await readCrmSession();
-  if (!access.ok) {
-    return Response.json(
-      { error: ISSUE_TEXT[access.error] },
-      { status: access.error === 'session' ? 401 : 403, headers: HEADERS },
-    );
-  }
-
+async function handleUpload(request: NextRequest, agentId: string): Promise<Response> {
   const parsedRequest = await readUploadRequest(request);
   if (!parsedRequest.ok) return parsedRequest.response;
 
-  const parsedFiles = await parseFormFiles(parsedRequest.files, parsedRequest.confirmedMappings);
-  const stage = evaluateUploadStage(parsedFiles, parsedRequest.confirmGuardrails);
-  if (stage !== 'ready' || !parsedRequest.confirmStage) {
-    return Response.json(
-      {
-        stage: stage === 'blocked' ? 'blocked' : 'needs_confirmation',
-        files: parsedFiles.map(inspectUploadedFile),
-      },
-      { status: 200, headers: HEADERS },
-    );
+  const entry = await parseFormFile(parsedRequest.file, parsedRequest.confirmedMappings);
+  const stage = evaluateUploadStage([entry], parsedRequest.confirmGuardrails);
+  if (stage === 'blocked' && entry.parsed.detectionMode === 'unrecognized') {
+    logger.warn('carrier_upload_unrecognized', {
+      agent: agentId,
+      fileError: entry.parsed.fileError ?? null,
+      headerSignature: entry.parsed.headerSignature.slice(0, 500),
+    });
+  }
+  if (stage === 'blocked' || stage === 'needs_confirmation' || !parsedRequest.confirmStage) {
+    return json({
+      stage: stage === 'blocked' ? 'blocked' : 'needs_confirmation',
+      files: [inspectUploadedFile(entry)],
+    });
   }
 
-  const staged = await stageParsedFiles(access.value.agentId, parsedFiles);
-  if (!staged.ok) {
-    return Response.json(
-      {
-        stage: 'error',
-        code: staged.code,
-        error: 'No se pudieron guardar los archivos. Intenta de nuevo.',
-      },
-      { status: 500, headers: HEADERS },
-    );
+  const applied = await applyFile(agentId, entry);
+  if (!applied.ok) return json({ stage: 'error', code: applied.code, error: SAVE_ERROR }, 500);
+  return json(applied.body);
+}
+
+export async function POST(request: NextRequest): Promise<Response> {
+  const access = await readCrmSession();
+  if (!access.ok) {
+    return json({ error: ISSUE_TEXT[access.error] }, access.error === 'session' ? 401 : 403);
   }
-
-  logger.info('carrier_uploads_staged', {
-    agent: access.value.agentId,
-    totalFiles: staged.summary.totalFiles,
-    matchedPolicies: staged.summary.matchedPolicies,
-    ambiguousPolicies: staged.summary.ambiguousPolicies,
-    unmatchedPolicies: staged.summary.unmatchedPolicies,
-  });
-
-  return Response.json(
-    { stage: 'staged', uploadIds: staged.uploadIds, summary: staged.summary },
-    { status: 200, headers: HEADERS },
-  );
+  const slot = acquireUploadSlot(access.value.agentId);
+  if (!slot.ok) return json({ stage: 'error', code: slot.code, error: slot.error }, 429);
+  try {
+    return await handleUpload(request, access.value.agentId);
+  } finally {
+    slot.release();
+  }
 }

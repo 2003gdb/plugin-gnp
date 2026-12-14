@@ -1,7 +1,7 @@
 // One client's full detail for the side panel; prefetched on hover so the panel opens complete.
 import { readCrmSession, AgendaAccessError } from '@/lib/crm/agenda-session';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
-import { loadClientDetail } from '@/lib/crm/clients-data';
+import { loadClientDetail } from '@/lib/crm/client-detail-data';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

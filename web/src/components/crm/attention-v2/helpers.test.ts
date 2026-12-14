@@ -114,6 +114,7 @@ describe('Momento 2 sub-filter tabs and grouping', () => {
       ],
       freshness: {
         lastUploadAt: '2026-12-08T09:00:00Z',
+        byCarrier: [],
         uploadsByKind: {},
         daysSinceLastUpload: 0,
         isStale: false,

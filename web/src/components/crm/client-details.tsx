@@ -1,6 +1,6 @@
 'use client';
 import type { JSX } from 'react';
-import type { ClientDetail } from '@/lib/crm/clients-data';
+import type { ClientDetail } from '@/lib/crm/client-types';
 import { fieldDef } from '@/lib/crm/portfolio-fields';
 import { useContactEditing } from './contact-editing';
 import { LineTag } from './line-badge';

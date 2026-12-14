@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createClientCache, createDetailLoader } from './client-cache';
 import { CONTACT_A, CONTACT_B, testContact } from './test-contact';
-import type { ClientDetail } from '@/lib/crm/clients-data';
+import type { ClientDetail } from '@/lib/crm/client-types';
 function pending<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: Error) => void;

@@ -2,7 +2,7 @@
 
 import { useState, type JSX } from 'react';
 import { confirmContactNameAction } from '@/app/(app)/clientes/portfolio-actions';
-import type { ClientDetail } from '@/lib/crm/clients-data';
+import type { ClientDetail } from '@/lib/crm/client-types';
 import { suggestNameParts } from '@/lib/crm/name-suggestion';
 import { useContactEditing } from './contact-editing';
 import { Button } from './controls/button';

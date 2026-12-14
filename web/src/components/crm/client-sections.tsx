@@ -4,7 +4,7 @@
 // them, what they do, health and retirement, identity, tax data and public office. Identity gaps
 // the CURP or RFC can fill are offered in one click (nothing is saved without it).
 import { useState, type JSX } from 'react';
-import type { ClientDetail } from '@/lib/crm/clients-data';
+import type { ClientDetail } from '@/lib/crm/client-types';
 import { mexicoToday } from '@/lib/crm/carrier-status';
 import { identityHints, type IdentityHints } from '@/lib/crm/identity-hints';
 import { fieldDef } from '@/lib/crm/portfolio-fields';

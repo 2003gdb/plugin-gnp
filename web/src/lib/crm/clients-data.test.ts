@@ -8,7 +8,7 @@ import {
   TENANT,
   fakePortal,
 } from '@/lib/engine-portal/test-support/fixture';
-import { contactLinks } from './clients-data';
+import { contactLinks } from './client-links';
 import { mexicoToday } from './carrier-status';
 import { clientAge } from './client-age';
 

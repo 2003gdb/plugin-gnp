@@ -8,6 +8,7 @@ export interface PolicyStateInput {
   readonly state: PortfolioState;
   readonly urgencyDays: number | null;
   readonly urgencyReason: string | null;
+  readonly reasonDetail?: string | null | undefined;
 }
 
 export function policyStatePill(input: PolicyStateInput): {
@@ -30,6 +31,13 @@ export function policyStatePill(input: PolicyStateInput): {
   }
 }
 
+/** The carrier's cause, said once: skipped when the pill label already names it. */
+function cancelledInfo(input: PolicyStateInput): string {
+  const detail = input.reasonDetail ?? '';
+  if (detail !== '' && detail !== policyStatePill(input).label) return `${detail}.`;
+  return 'La aseguradora reportó una cancelación o una póliza no renovable.';
+}
+
 /** Hover explanation for a policy's carrier-derived Estado pill in the client drawer. */
 export function policyStateInfo(input: PolicyStateInput): string {
   switch (input.state) {
@@ -40,7 +48,7 @@ export function policyStateInfo(input: PolicyStateInput): string {
       return 'La etiqueta indica cuándo vence o cuánto lleva vencida la póliza.';
     }
     case 'cancelada':
-      return 'La aseguradora reportó una cancelación o una póliza no renovable.';
+      return cancelledInfo(input);
     case 'bien':
       return 'Póliza vigente y al corriente según el último reporte.';
     case 'sin_datos':

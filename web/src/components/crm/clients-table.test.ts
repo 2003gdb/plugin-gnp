@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
+import type { ClientDetail, ClientRow } from '@/lib/crm/client-types';
 import { ClientsTable } from './clients-table';
 import { CONTACT_A, testContact } from './test-contact';
 

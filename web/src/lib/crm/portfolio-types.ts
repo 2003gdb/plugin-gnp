@@ -1,7 +1,7 @@
 // The client panel's view of one person: their group, cars, policies and recent edits.
 import type { Database } from '@/types/database';
 import type { DocumentKind } from './client-documents';
-import type { PortfolioState } from './carrier-status';
+import type { PolicyClassification, PortfolioState } from './carrier-status';
 
 type Tables = Database['public']['Tables'];
 export type PersonView = Tables['contacts']['Row'];
@@ -10,6 +10,17 @@ export interface PolicyCarrierState {
   readonly state: PortfolioState;
   readonly urgencyDays: number | null;
   readonly urgencyReason: string | null;
+  /** Carrier-given cause for a cancelled policy (e.g. "Cancelada por falta de pago"). */
+  readonly reasonDetail?: string | null | undefined;
+}
+/** The carrier-derived state the client panel shows for one classified policy. */
+export function carrierStateOf(c: PolicyClassification): PolicyCarrierState {
+  return {
+    state: c.state,
+    urgencyDays: c.daysUntil,
+    urgencyReason: c.reason,
+    reasonDetail: c.reasonDetail ?? null,
+  };
 }
 /** One carrier-reported receipt (paid, pending, rejected, cancelled) for a policy. */
 export interface PolicyCarrierReceipt {

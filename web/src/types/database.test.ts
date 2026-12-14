@@ -74,6 +74,12 @@ it('CARRIER-01 · multi-carrier observation tables, followups and RPC contracts 
     p_payload: Json;
   }>();
   expectTypeOf<Functions['apply_carrier_upload']['Returns']>().toEqualTypeOf<Json>();
+  type PolicyObs = Database['public']['Tables']['carrier_policy_observations'];
+  expectTypeOf<PolicyObs['Row']['cause_text']>().toEqualTypeOf<string | null>();
+  expectTypeOf<PolicyObs['Row']['premium_centavos']>().toEqualTypeOf<number | null>();
+  expectTypeOf<Uploads['Row']['source_report']>().toEqualTypeOf<string | null>();
+  expectTypeOf<RenewalObs['Row']['start_on']>().toEqualTypeOf<string | null>();
+  expectTypeOf<RenewalObs['Row']['raw_carrier_status']>().toEqualTypeOf<string | null>();
   expectTypeOf<Functions['rollback_carrier_upload']['Args']>().toEqualTypeOf<{
     p_actor: string;
     p_agent: string;

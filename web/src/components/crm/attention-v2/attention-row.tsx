@@ -211,7 +211,8 @@ export function AttentionRow(props: AttentionRowProps): JSX.Element {
   const { entry, isCue, isCompleting, isLeaving, readOnly } = props;
   const checked = entry.status !== 'pendiente' || isCompleting;
   const canToggle = !readOnly && entry.item.contactId !== null && !isCompleting;
-  const detailLabel = props.showReceiptDetail === true ? pendingItemDetail(entry.item) : null;
+  const detailLabel =
+    entry.item.detail ?? (props.showReceiptDetail === true ? pendingItemDetail(entry.item) : null);
 
   return (
     <li

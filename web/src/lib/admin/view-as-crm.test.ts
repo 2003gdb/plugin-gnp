@@ -15,11 +15,9 @@ vi.mock('server-only', () => ({}));
 vi.mock('./view-as-portal', () => ({ viewAsPortalSession: boundary.session }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({}) }));
 vi.mock('@/lib/whatsapp/crm-connection', () => ({ readCrmConnection: boundary.connection }));
-vi.mock('@/lib/crm/clients-data', () => ({
-  EMPTY_CONTACT_LINKS: { ids: [], message: null, mfa: false },
-  queryClientRecord: boundary.clientRecord,
-  contactLinks: boundary.caseLinks,
-}));
+vi.mock('@/lib/crm/clients-data', () => ({}));
+vi.mock('@/lib/crm/client-detail-data', () => ({ queryClientRecord: boundary.clientRecord }));
+vi.mock('@/lib/crm/client-links', () => ({ contactLinks: boundary.caseLinks }));
 vi.mock(import('@/lib/crm/attention'), async (importOriginal) => ({
   ...(await importOriginal()),
   loadAttention: boundary.attention,

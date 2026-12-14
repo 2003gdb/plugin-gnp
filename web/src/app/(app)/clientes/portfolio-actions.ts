@@ -19,6 +19,21 @@ export type ActionResult = { ok: true; id?: string } | { ok: false; error: strin
 const DENIED: ActionResult = { ok: false, error: 'No tienes permiso para cambiar este cliente.' };
 const FAILED_TEXT = 'No se pudo guardar. Intenta de nuevo.';
 const FAILED: ActionResult = { ok: false, error: FAILED_TEXT };
+// The unique index policies_insurer_policy_key_uidx (one policy per insurer and number).
+const DUPLICATE_POLICY_TEXT = 'Ya tienes una póliza con ese número en esa aseguradora.';
+
+function isDuplicatePolicy(error: { readonly code: string; readonly message: string }): boolean {
+  return error.code === '23505' && error.message.includes('policies_insurer_policy_key_uidx');
+}
+
+function addFailure(
+  error: { readonly code: string; readonly message: string },
+  kind: string,
+): ActionResult {
+  if (isDuplicatePolicy(error)) return { ok: false, error: DUPLICATE_POLICY_TEXT };
+  logger.error('portfolio_add_failed', { kind, code: error.code });
+  return FAILED;
+}
 
 /** A saved field returns the row's new updated_at, so the next edit of that row can follow it. */
 export type EditResult =
@@ -94,6 +109,7 @@ export async function editFieldAction(input: {
     p_expected: input.expectedUpdatedAt,
   });
   if (error !== null) {
+    if (isDuplicatePolicy(error)) return { ok: false, error: DUPLICATE_POLICY_TEXT, code: 'invalid' };
     logger.error('portfolio_edit_failed', { field: input.field, code: error.code });
     return { ok: false, error: FAILED_TEXT, code: 'failed' };
   }
@@ -187,10 +203,7 @@ export async function addRecordAction(input: {
     // The database function has no defaults: a person, a car, or a vehicle-free policy passes null.
     p_vehicle: vehicleId,
   });
-  if (error !== null) {
-    logger.error('portfolio_add_failed', { kind: input.kind, code: error.code });
-    return FAILED;
-  }
+  if (error !== null) return addFailure(error, input.kind);
   return { ok: true, id: data };
 }
 

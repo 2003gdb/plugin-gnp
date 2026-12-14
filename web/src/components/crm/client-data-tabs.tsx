@@ -3,7 +3,7 @@
 // Perfil split into tabs. "Cliente" holds notes, name, contracted lines, the profile questions and the
 // persona data in one flow; Domicilio, Autos and Familia (last) each get their own tab.
 import type { JSX } from 'react';
-import type { ClientDetail } from '@/lib/crm/clients-data';
+import type { ClientDetail } from '@/lib/crm/client-types';
 import type { Portfolio } from '@/lib/crm/portfolio-types';
 import { Family } from './client-family';
 import { ClientSections } from './client-sections';

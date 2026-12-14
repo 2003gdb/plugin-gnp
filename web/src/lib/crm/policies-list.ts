@@ -6,6 +6,7 @@ import type { ClientType } from '@/types';
 import {
   classifyPolicy,
   compareClientUrgency,
+  snapshotFor,
   type CarrierPolicySnapshot,
   type PortfolioState,
 } from './carrier-status';
@@ -76,10 +77,12 @@ export function buildPolicyRows(
     if (p.policy_number !== null && renewed.has(p.policy_number)) return [];
     if (term !== '' && !matchesSearch(p, term)) return [];
     const number = p.policy_number;
+    const { receipts, renewal, cancellation } = snapshotFor(snapshot, p.insurer, number);
     const c = classifyPolicy({
       policy: p,
-      receipts: number !== null ? (snapshot.receiptsByPolicy.get(number) ?? []) : [],
-      renewal: number !== null ? snapshot.renewalByPolicy.get(number) : undefined,
+      receipts,
+      renewal,
+      cancellation,
       today,
       renewedPolicyNumbers: renewed,
     });
