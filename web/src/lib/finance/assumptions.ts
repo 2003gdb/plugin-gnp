@@ -8,8 +8,8 @@
 export const DEFAULT_COMMISSION_RATE = 0.1;
 
 /**
- * Months between the client paying a receipt and the insurer depositing its commission.
- * PENDING (César): assumed the same month.
+ * Months between the client paying a receipt and the commission coming in. Owner, 2026-12-14: "a
+ * César le entra el cobro cuando el cliente paga": the same month.
  */
 export const DEPOSIT_DELAY_MONTHS = 0;
 

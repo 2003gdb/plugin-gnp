@@ -5,7 +5,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, type JSX, type MouseEvent } from 'react';
 import { listHref, parseListQuery } from '@/lib/crm/list-query';
-import { shiftMonth, type FinanceMonths } from '@/lib/finance/months';
+import { shiftMonth, type FinanceMonths, type MonthData } from '@/lib/finance/months';
 import { useClientPanel, type ClientPanelProps } from './finance-client';
 import { MonthTable } from './month-table';
 import { YearBars } from './year-bars';
@@ -14,6 +14,16 @@ const PLAIN_QUERY = parseListQuery({});
 /** Cmd/ctrl/shift or a non-left click: let the browser open the link. */
 const newTab = (e: MouseEvent<HTMLAnchorElement>): boolean =>
   e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0;
+
+const emptyMonth = (month: string): MonthData => ({
+  month,
+  netPremium: 0,
+  collected: 0,
+  pending: 0,
+  unreported: 0,
+  projected: 0,
+  rows: [],
+});
 
 export function FinanceMonthsView(props: {
   data: FinanceMonths;
@@ -47,13 +57,7 @@ export function FinanceMonthsView(props: {
   const year = Array.from({ length: 12 }, (_, i) => shiftMonth(props.currentMonth, i))
     .map((m) => byMonth.get(m))
     .filter((m) => m !== undefined);
-  const shown = byMonth.get(month) ?? {
-    month,
-    netPremium: 0,
-    commission: 0,
-    projected: 0,
-    rows: [],
-  };
+  const shown = byMonth.get(month) ?? emptyMonth(month);
   return (
     <>
       <YearBars year={year} selected={month} hrefFor={hrefFor} onSelect={select} />

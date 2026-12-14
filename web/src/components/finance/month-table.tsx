@@ -4,7 +4,9 @@ import Link from 'next/link';
 import type { JSX, MouseEvent } from 'react';
 import { InsurerTag } from '@/components/crm/insurer-badge';
 import { ChevronIcon } from '@/components/crm/icons';
-import type { MonthData, MonthRow, MonthTotals, PolicyView } from '@/lib/finance/months';
+import type { ReceiptStatus } from '@/lib/finance/collected';
+import type { MonthData, MonthRow, PolicyView } from '@/lib/finance/months';
+import { CommissionSummary } from './commission-summary';
 import { formatPesos, monthLabel } from './money';
 
 const NONE = <span className="text-neutral-300">—</span>;
@@ -66,7 +68,7 @@ function MonthNav(props: {
 function Row(props: { row: MonthRow; policy: PolicyView; client: ClientLink }): JSX.Element {
   const { row, policy, client } = props;
   const contactId = policy.contactId;
-  const muted = row.projected ? 'text-neutral-400' : 'text-neutral-700';
+  const muted = row.status === 'cobrado' ? 'text-neutral-700' : 'text-neutral-400';
   return (
     <tr className="transition-colors hover:bg-neutral-50/70">
       <td className="max-w-64 py-2.5 pr-4 pl-5">
@@ -86,11 +88,7 @@ function Row(props: { row: MonthRow; policy: PolicyView; client: ClientLink }): 
               {policy.clientName}
             </Link>
           )}
-          {row.projected ? (
-            <span className="shrink-0 rounded-md bg-neutral-100 px-1.5 py-0.5 text-[11.5px] text-neutral-500">
-              Si renueva
-            </span>
-          ) : null}
+          <StatusTag status={row.status} />
         </span>
       </td>
       <td className="px-4 py-2.5">
@@ -122,16 +120,16 @@ const HEAD = [
   ['Comisión', 'pr-5 pl-4 text-right'],
 ] as const;
 
-function MonthSummary({ totals }: { totals: MonthTotals }): JSX.Element {
-  return (
-    <p className="text-[13px] text-neutral-500 tabular-nums">
-      Prima neta{' '}
-      <span className="font-semibold text-neutral-900">{formatPesos(totals.netPremium)}</span>
-      {' · '}Comisión{' '}
-      <span className="font-semibold text-neutral-900">{formatPesos(totals.commission)}</span>
-      {totals.projected > 0 ? <> · si renuevan +{formatPesos(totals.projected)}</> : null}
-    </p>
-  );
+const TAGS: Record<ReceiptStatus, [string, string]> = {
+  cobrado: ['Cobrado', 'bg-emerald-50 text-emerald-700'],
+  por_cobrar: ['Por cobrar', 'bg-neutral-100 text-neutral-600'],
+  sin_reporte: ['Sin reporte', 'bg-neutral-100 text-neutral-500'],
+  si_renueva: ['Si renueva', 'bg-neutral-100 text-neutral-500'],
+};
+
+function StatusTag({ status }: { status: ReceiptStatus }): JSX.Element {
+  const [label, tone] = TAGS[status];
+  return <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11.5px] ${tone}`}>{label}</span>;
 }
 
 function Rows(props: {
@@ -198,7 +196,7 @@ export function MonthTable(props: {
           hrefFor={props.hrefFor}
           onSelect={props.onSelect}
         />
-        <MonthSummary totals={totals} />
+        <CommissionSummary totals={totals} netPremium={totals.netPremium} />
       </div>
       <div className="overflow-x-auto rounded-xl border border-neutral-200/80">
         <Rows rows={totals.rows} policies={props.policies} client={props.client} />
