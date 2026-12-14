@@ -17,6 +17,7 @@ import {
 import { buildAttentionQueue } from './attention-queue';
 import type {
   AttentionQueue,
+  BuildAttentionQueueInput,
   QueueBotCaseRow,
   QueueContactRow,
   QueueFollowupRow,
@@ -212,6 +213,18 @@ export async function loadAttentionQueue(
     readonly today?: string | undefined;
   },
 ): Promise<AttentionQueue> {
+  return buildAttentionQueue({
+    today: options?.today,
+    ...(await loadAttentionInputs(agentId)),
+    hasBotEngine: options?.hasBotEngine ?? false,
+    botCases: options?.botCases,
+  });
+}
+
+/** The carrier and portfolio rows the attention queue is built from (also read by Finanzas). */
+export async function loadAttentionInputs(
+  agentId: string,
+): Promise<Omit<BuildAttentionQueueInput, 'today' | 'hasBotEngine' | 'botCases'>> {
   const db = createAdminClient();
   const scope = await fetchUploadScope(db, agentId);
   const [receipts, renewals, policyCancellations, portfolio] = await Promise.all([
@@ -222,15 +235,11 @@ export async function loadAttentionQueue(
       : fetchPolicyCancellations(db, { agentId, uploadIds: scope.cancellationUploadIds }),
     fetchPortfolioTables(db, agentId, scope !== null),
   ]);
-
-  return buildAttentionQueue({
-    today: options?.today,
+  return {
     uploads: scope?.rows ?? [],
     receipts,
     renewals,
     policyCancellations,
     ...portfolio,
-    hasBotEngine: options?.hasBotEngine ?? false,
-    botCases: options?.botCases,
-  });
+  };
 }
