@@ -9,7 +9,7 @@ import { Avatar } from '@/components/crm/avatar';
 import { listPaths } from '@/lib/crm/list-query';
 import type { AssistantStatus } from '@/lib/whatsapp/assistant-status';
 import { AssistantStatusCard } from './assistant-status';
-import { ChatIcon, GearIcon, LogoutIcon, PeopleIcon } from './nav-icons';
+import { ChatIcon, FinanceIcon, GearIcon, LogoutIcon, PeopleIcon } from './nav-icons';
 
 const TRIAL_ITEM = { href: '/probar', also: null, label: 'Revisar asistente', Icon: ChatIcon };
 
@@ -18,6 +18,7 @@ function items(base: string, showTrial: boolean) {
   return [
     // In "ver como" the case pages live next to the list (/casos) instead of under it.
     { href: `${base}/clientes`, also: `${base}/casos/`, label: 'Clientes', Icon: PeopleIcon },
+    { href: `${base}/finanzas`, also: null, label: 'Finanzas', Icon: FinanceIcon },
     ...(showTrial ? [TRIAL_ITEM] : []),
     { href: `${base}/ajustes`, also: null, label: 'Ajustes', Icon: GearIcon },
   ];

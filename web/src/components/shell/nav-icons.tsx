@@ -47,3 +47,13 @@ export function LogoutIcon(): JSX.Element {
     </svg>
   );
 }
+
+export function FinanceIcon(): JSX.Element {
+  return (
+    <svg {...common}>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M6.5 12h.5m10 0h.5" />
+    </svg>
+  );
+}
