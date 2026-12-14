@@ -4,7 +4,7 @@
 // button, ramo, insurer, state and end date last. A click opens the client's panel, like the clients
 // table; the copy button sits above the row link.
 import type { JSX, MouseEvent } from 'react';
-import type { ClientRow } from '@/lib/crm/clients-data';
+import type { ClientRow } from '@/lib/crm/client-types';
 import type { PolicyListRow } from '@/lib/crm/policies-list';
 import { formatPolicyNumber } from '@/lib/crm/policy-number';
 import { LINES } from '@/types';

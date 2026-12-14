@@ -24,6 +24,10 @@
 | [`jotform.md`](jotform.md) | Prueba: un agente de Jotform tiene el número de WhatsApp y el bot del portal contesta a través de él |
 | [`connection-attempts.md`](connection-attempts.md) | Qué pasó en cada intento real de conectar un número: 2 intentos, 0 conexiones |
 | [`connection-options.md`](connection-options.md) | Caminos posibles para conectar WhatsApp, comparados. Ninguno elegido |
+| [`carriers/qualitas.md`](carriers/qualitas.md) | Portal de Quálitas: qué reportes exportar, sus columnas y trampas al leerlos (2026-12-13) |
+| [`carriers/latino.md`](carriers/latino.md) | Portal de Latino: menú revisado; sin datos todavía (agente nuevo) |
+| [`multi-carrier-import-plan.md`](multi-carrier-import-plan.md) | Plan: una sola carga que reconoce GNP o Quálitas y actualiza el CRM |
+| [GNP (otro repo)](https://github.com/eamorales-ETE/insurance-agent-platform/blob/main/docs/01-architecture/portal/gnp-intermediarios.md) | Portal de GNP: los 4 archivos que se usan |
 | [`../AGENT-ONBOARDING.md`](../AGENT-ONBOARDING.md) | Agentes sin empresa en Meta, sitio web ni app de WhatsApp Business (la conexión fallida de César, 2026-11-12) |
 
 Mapa de fallas con cada problema conocido y su arreglo: https://claude.ai/artifact/YFY8rCgsdX7YYNZN2GRZkk

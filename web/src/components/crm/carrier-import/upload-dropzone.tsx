@@ -1,6 +1,6 @@
 'use client';
 
-// Multi-file drag-and-drop and picker surface for carrier CSV/XLSX reports.
+// Multi-file drag-and-drop and picker surface for carrier CSV/XLSX/XLS reports.
 import { useRef, useState, type DragEvent, type JSX } from 'react';
 
 interface Props {
@@ -38,9 +38,7 @@ function DropzoneCopy({ busy }: { readonly busy: boolean }): JSX.Element {
       <p className="text-[14px] font-medium text-neutral-900">
         {busy ? 'Procesando archivos…' : 'Arrastra tus reportes aquí o elige archivos'}
       </p>
-      <p className="mt-1 max-w-sm text-xs text-neutral-500">
-        Puedes subir juntos los CSV de cobranza y el XLSX de renovaciones de GNP.
-      </p>
+      <p className="mt-1 text-xs text-neutral-500">.csv · .xlsx · .xls</p>
     </>
   );
 }
@@ -90,7 +88,7 @@ export function UploadDropzone({ busy, error, onFiles }: Props): JSX.Element {
           ref={inputRef}
           type="file"
           multiple
-          accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
           className="hidden"
           onChange={(event) => {
             const selected = Array.from(event.target.files ?? []);

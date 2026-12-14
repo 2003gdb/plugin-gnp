@@ -446,12 +446,21 @@ describe('Momento 2 attention queue builder', () => {
 
   it('tracks upload freshness and marks uploads older than 7 days as stale', () => {
     const staleUploads: QueueUploadRow[] = [
-      { report_kind: 'pending_receipts', uploaded_at: '2026-11-30T18:00:00Z' },
-      { report_kind: 'renewals', uploaded_at: '2026-11-28T18:00:00Z' },
+      { carrier: 'gnp', report_kind: 'pending_receipts', uploaded_at: '2026-11-30T18:00:00Z' },
+      { carrier: 'gnp', report_kind: 'renewals', uploaded_at: '2026-11-28T18:00:00Z' },
     ];
     const staleQueue = buildAttentionQueue(baseInput({ uploads: staleUploads }));
     expect(staleQueue.freshness).toEqual({
       lastUploadAt: '2026-11-30T18:00:00Z',
+      byCarrier: [
+        {
+          carrier: 'gnp',
+          label: 'GNP',
+          lastUploadAt: '2026-11-30T18:00:00Z',
+          daysSinceLastUpload: 8,
+          isStale: true,
+        },
+      ],
       uploadsByKind: {
         pending_receipts: '2026-11-30T18:00:00Z',
         renewals: '2026-11-28T18:00:00Z',
@@ -463,7 +472,9 @@ describe('Momento 2 attention queue builder', () => {
 
     const freshQueue = buildAttentionQueue(
       baseInput({
-        uploads: [{ report_kind: 'pending_receipts', uploaded_at: '2026-12-05T18:00:00Z' }],
+        uploads: [
+          { carrier: 'gnp', report_kind: 'pending_receipts', uploaded_at: '2026-12-05T18:00:00Z' },
+        ],
       }),
     );
     expect(freshQueue.freshness.daysSinceLastUpload).toBe(3);

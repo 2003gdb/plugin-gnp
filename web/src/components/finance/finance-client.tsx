@@ -4,7 +4,7 @@
 // refresh work like in Clientes.
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState, type JSX } from 'react';
-import type { ClientDetail, ClientRow } from '@/lib/crm/clients-data';
+import type { ClientDetail, ClientRow } from '@/lib/crm/client-types';
 import { listPaths } from '@/lib/crm/list-query';
 import { createClientCache, createDetailLoader } from '@/components/crm/client-cache';
 import { ClientDrawer } from '@/components/crm/client-drawer';

@@ -1,0 +1,28 @@
+# LOCAL ONLY. Next.js dev server against the local Supabase stack (started by `supabase start`).
+# Use scripts/local-up.sh; it writes .env.docker.local (git-ignored) first.
+name: plugin-gnp-local
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    ports:
+      - '${WEB_PORT:-3000}:3000'
+    env_file: .env.docker.local
+    environment:
+      NEXT_TELEMETRY_DISABLED: '1'
+      WATCHPACK_POLLING: 'true'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - next_cache:/app/.next
+      # Hide any real env file in the mounted folder: only .env.docker.local applies.
+      - /dev/null:/app/.env.local:ro
+      - /dev/null:/app/.env:ro
+      - /dev/null:/app/.env.development:ro
+      - /dev/null:/app/.env.development.local:ro
+volumes:
+  node_modules:
+  next_cache:
