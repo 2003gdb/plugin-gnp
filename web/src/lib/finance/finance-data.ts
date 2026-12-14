@@ -7,8 +7,10 @@ import { loadAttentionInputs } from '@/lib/crm/attention-queue-data';
 import { mexicoToday } from '@/lib/crm/carrier-status';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
+import { withStatus } from './collected';
 import { computeFollowupSavings, type FollowupSavings } from './followup-savings';
 import { groupByMonth, shiftMonth, type FinanceMonths } from './months';
+import { loadPaidReceipts } from './paid-data';
 import { monthOf, policyAmounts, receiptsForPolicy, type FinancePolicy } from './schedule';
 
 export interface FinanceView extends FinanceMonths {
@@ -107,9 +109,10 @@ export async function loadFinance(
   const today = mexicoToday();
   const currentMonth = monthOf(today);
   const month = parseMonth(rawMonth, currentMonth);
-  const [inputs, policyRows] = await Promise.all([
+  const [inputs, policyRows, paid] = await Promise.all([
     loadAttentionInputs(agentId),
     fetchPolicies(agentId),
+    loadPaidReceipts(agentId),
   ]);
 
   // The client of each policy: its contratante, or else the first person on it.
@@ -131,10 +134,8 @@ export async function loadFinance(
     toMonth: month > last ? month : last,
     currentMonth,
   };
-  const grouped = groupByMonth(
-    policies.flatMap((p) => receiptsForPolicy(p, range)),
-    range,
-  );
+  const scheduled = policies.flatMap((p) => receiptsForPolicy(p, range));
+  const grouped = groupByMonth(withStatus({ scheduled, paid, policies, range }), range);
 
   const queue = buildAttentionQueue({ ...inputs, today, hasBotEngine: false });
   const savings = computeFollowupSavings({

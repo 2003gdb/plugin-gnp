@@ -1,6 +1,7 @@
 // Receipts grouped by month in a compact shape the browser receives once, so switching months on the
 // Finanzas page needs no new request. Pure; shared by the server loader and the page.
-import { addMonths, monthOf, type FinancePolicy, type ScheduledReceipt } from './schedule';
+import type { ReceiptStatus, StatusReceipt } from './collected';
+import { addMonths, monthOf, type FinancePolicy } from './schedule';
 
 /** What the month table shows of a policy. */
 export interface PolicyView {
@@ -16,20 +17,25 @@ export interface MonthRow {
   readonly policy: number;
   readonly netPremium: number;
   readonly commission: number;
-  readonly projected: boolean;
+  readonly status: ReceiptStatus;
   readonly estimated: boolean;
 }
 
+/** A month's commission by status (owner, 2026-12-14: it counts once the payment is registered). */
 export interface MonthTotals {
   readonly month: string;
+  /** Prima neta of every receipt but renewals. */
   readonly netPremium: number;
-  readonly commission: number;
+  readonly collected: number;
+  readonly pending: number;
+  /** Calendar commission of a month before the insurer's first receipt report. */
+  readonly unreported: number;
   /** Commission that counts only if the client renews. */
   readonly projected: number;
 }
 
 export interface MonthData extends MonthTotals {
-  /** Sure receipts first, then "si renueva", each by commission, largest first. */
+  /** Cobrado, Por cobrar, sin reporte, then "si renueva"; each by commission, largest first. */
   readonly rows: readonly MonthRow[];
 }
 
@@ -42,11 +48,30 @@ export interface FinanceMonths {
 export const shiftMonth = (month: string, n: number): string =>
   monthOf(addMonths(`${month}-01`, n));
 
+const ORDER: readonly ReceiptStatus[] = ['cobrado', 'por_cobrar', 'sin_reporte', 'si_renueva'];
 const byRow = (a: MonthRow, b: MonthRow): number =>
-  a.projected === b.projected ? b.commission - a.commission : a.projected ? 1 : -1;
+  a.status === b.status
+    ? b.commission - a.commission
+    : ORDER.indexOf(a.status) - ORDER.indexOf(b.status);
+
+const TOTAL: Record<ReceiptStatus, keyof Omit<MonthTotals, 'month' | 'netPremium'>> = {
+  cobrado: 'collected',
+  por_cobrar: 'pending',
+  sin_reporte: 'unreported',
+  si_renueva: 'projected',
+};
+
+function totals(month: string, rows: readonly MonthRow[]): MonthTotals {
+  const sums = { netPremium: 0, collected: 0, pending: 0, unreported: 0, projected: 0 };
+  for (const r of rows) {
+    sums[TOTAL[r.status]] += r.commission;
+    if (r.status !== 'si_renueva') sums.netPremium += r.netPremium;
+  }
+  return { month, ...sums };
+}
 
 export function groupByMonth(
-  receipts: readonly ScheduledReceipt[],
+  receipts: readonly StatusReceipt[],
   range: { readonly fromMonth: string; readonly toMonth: string },
 ): FinanceMonths {
   const index = new Map<FinancePolicy, number>();
@@ -65,7 +90,7 @@ export function groupByMonth(
       policy: at,
       netPremium: r.netPremium,
       commission: r.commission,
-      projected: r.projected,
+      status: r.status,
       estimated: r.estimated,
     });
     rows.set(r.month, list);
@@ -74,17 +99,7 @@ export function groupByMonth(
   const months: MonthData[] = [];
   for (let m = range.fromMonth; m <= range.toMonth; m = shiftMonth(m, 1)) {
     const list = (rows.get(m) ?? []).sort(byRow);
-    let netPremium = 0;
-    let commission = 0;
-    let projected = 0;
-    for (const r of list) {
-      if (r.projected) projected += r.commission;
-      else {
-        netPremium += r.netPremium;
-        commission += r.commission;
-      }
-    }
-    months.push({ month: m, netPremium, commission, projected, rows: list });
+    months.push({ ...totals(m, list), rows: list });
   }
   return { policies, months };
 }
