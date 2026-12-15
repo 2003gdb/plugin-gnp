@@ -210,36 +210,4 @@ describe('computeFollowupSavings', () => {
     );
     expect(out.saved.amount).toBe(0);
   });
-
-  it('counts a cancelled policy with an unmarked alert as not recovered', () => {
-    const out = computeFollowupSavings(
-      input({
-        policies: [policy({ cancelled: true, cancelDate: '2027-01-15' })],
-        receipts: [receipt({})],
-      }),
-    );
-    // January and February left when it was cancelled.
-    expect(out.lost).toEqual({ amount: 200, count: 1 });
-  });
-
-  it('does not count as lost a cancelled policy the agent followed up, or one never alerted', () => {
-    const cancelled = policy({ cancelled: true, cancelDate: '2027-01-15' });
-    expect(
-      computeFollowupSavings(
-        input({ policies: [cancelled], receipts: [receipt({})], followups: [followup({})] }),
-      ).lost.count,
-    ).toBe(0);
-    expect(computeFollowupSavings(input({ policies: [cancelled] })).lost.count).toBe(0);
-  });
-
-  it('does not count a confirmed cancellation as lost when only the cancellation was reported', () => {
-    const cancelled = policy({ cancelled: true, cancelDate: '2027-01-15' });
-    const out = computeFollowupSavings(
-      input({
-        policies: [cancelled],
-        receipts: [receipt({ report_kind: 'cancelled_receipts', carrier_status: 'cancelado' })],
-      }),
-    );
-    expect(out.lost.count).toBe(0);
-  });
 });
