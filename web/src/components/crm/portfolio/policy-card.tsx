@@ -53,9 +53,11 @@ export function PolicyCard(props: {
   }, [props.focused]);
   const number = p.policy_number === null ? null : formatPolicyNumber(p.policy_number);
   const stateInput = resolvePolicyStateInput(p, props.today);
-  const state = policyStatePill(stateInput);
+  const state = policyStatePill(stateInput, !p.cancelled);
   const stateInfo = policyStateInfo(stateInput);
   const cancelled = stateInput.state === 'cancelada';
+  const namesState = (label: string): boolean =>
+    label === state.label || (cancelled && label === 'Cancelada');
   const stateLabel = state.label === 'Rechazo' ? REJECTED_PAYMENT_LABEL : state.label;
   const reviewId = useId();
   const reviewNotes = policyReviewNotes(p.review_notes, cancelled);
@@ -148,10 +150,11 @@ export function PolicyCard(props: {
                     direct
                     showToast={props.showToast}
                     showReason={
-                      entry.item.shortTag !== state.label &&
-                      originalReasonLabel(entry.item) !== state.label
+                      !namesState(entry.item.shortTag) &&
+                      !namesState(originalReasonLabel(entry.item))
                     }
                     agentId={props.agentId}
+                    policyUpdatedAt={p.updated_at}
                     onFollowupChange={props.onFollowupChange}
                   />
                 </div>

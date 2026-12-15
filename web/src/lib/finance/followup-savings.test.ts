@@ -230,4 +230,15 @@ describe('computeFollowupSavings', () => {
     ).toBe(0);
     expect(computeFollowupSavings(input({ policies: [cancelled] })).lost.count).toBe(0);
   });
+
+  it('does not count a confirmed cancellation as lost when only the cancellation was reported', () => {
+    const cancelled = policy({ cancelled: true, cancelDate: '2027-01-15' });
+    const out = computeFollowupSavings(
+      input({
+        policies: [cancelled],
+        receipts: [receipt({ report_kind: 'cancelled_receipts', carrier_status: 'cancelado' })],
+      }),
+    );
+    expect(out.lost.count).toBe(0);
+  });
 });

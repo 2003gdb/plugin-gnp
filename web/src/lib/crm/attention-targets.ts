@@ -52,6 +52,8 @@ export interface ResolvedTarget {
   readonly phone: string | null;
   readonly waDigits: string | null;
   readonly policySummary: string;
+  readonly insurer: string | null;
+  readonly line: string | null;
 }
 
 export function resolvePolicyTarget(input: {
@@ -74,6 +76,8 @@ export function resolvePolicyTarget(input: {
     phone,
     waDigits,
     policySummary: formatPolicySummary({ insurer, line: resolvedLine, policyNumber }),
+    insurer: insurer === '' ? null : insurer,
+    line: resolvedLine,
   };
 }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { redirectIfSignedOut } from '@/lib/signed-out';
 import { logger } from '@/platform/logger';
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -25,10 +26,14 @@ export function useAction(): ActionState {
       try {
         const result = await action();
         if (result.ok) setDone(true);
-        else setError(result.error);
+        else {
+          setError(result.error);
+          void redirectIfSignedOut();
+        }
         onResult?.(result);
       } catch (err) {
         logger.error('server_action_failed', { error: err });
+        void redirectIfSignedOut();
         setError('Algo salió mal. Revisa tu conexión e intenta de nuevo.');
       }
     });

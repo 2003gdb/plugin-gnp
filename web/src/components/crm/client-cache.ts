@@ -72,6 +72,7 @@ const PolicyRow = z.object({
   urgencyDays: z.number().nullable(),
   urgencyReason: z.string().nullable(),
   endOn: z.string().nullable(),
+  cancelled: z.boolean(),
 }) satisfies z.ZodType<PolicyListRow>;
 
 const Page = z.object({

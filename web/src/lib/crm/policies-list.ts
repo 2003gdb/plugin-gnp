@@ -52,6 +52,8 @@ export interface PolicyListRow {
   readonly urgencyDays: number | null;
   readonly urgencyReason: string | null;
   readonly endOn: string | null;
+  /** The agent confirmed the cancellation (the carrier's report alone does not). */
+  readonly cancelled: boolean;
 }
 
 /**
@@ -103,6 +105,7 @@ export function buildPolicyRows(
         urgencyDays: c.daysUntil,
         urgencyReason: c.reason,
         endOn: p.end_on,
+        cancelled: p.cancelled,
       },
     ];
   });

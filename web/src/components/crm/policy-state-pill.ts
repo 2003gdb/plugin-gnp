@@ -11,7 +11,13 @@ export interface PolicyStateInput {
   readonly reasonDetail?: string | null | undefined;
 }
 
-export function policyStatePill(input: PolicyStateInput): {
+/** The carrier says it is cancelled but the agent has not confirmed it yet (`reportedOnly`). */
+export const REPORTED_CANCELLATION_LABEL = 'Cancelación reportada';
+
+export function policyStatePill(
+  input: PolicyStateInput,
+  reportedOnly = false,
+): {
   readonly tone: Tone;
   readonly label: string;
 } {
@@ -23,7 +29,10 @@ export function policyStatePill(input: PolicyStateInput): {
       return { tone: urgent ? 'red' : 'amber', label: input.urgencyReason ?? 'Por renovar' };
     }
     case 'cancelada':
-      return { tone: 'red', label: 'Cancelada' };
+      return {
+        tone: 'red',
+        label: reportedOnly ? REPORTED_CANCELLATION_LABEL : 'Cancelada',
+      };
     case 'bien':
       return { tone: 'green', label: 'Bien' };
     case 'sin_datos':

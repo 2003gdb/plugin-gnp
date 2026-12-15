@@ -28,6 +28,9 @@ export interface AttentionTaskItem {
   readonly shortTag: string;
   readonly tone: AttentionTone;
   readonly policySummary: string;
+  /** Insurer and ramo of the policy, for the Póliza column. */
+  readonly insurer?: string | null | undefined;
+  readonly line?: string | null | undefined;
   readonly amountSummary: string | null;
   /** Carrier-given cause (e.g. "Cancelada por falta de pago"); only on policy cancellations. */
   readonly detail?: string | null | undefined;
