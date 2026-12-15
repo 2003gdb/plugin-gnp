@@ -88,6 +88,7 @@ export function YearBars({
             pending: sum((m) => m.pending),
             unreported: sum((m) => m.unreported),
             projected: sum((m) => m.projected),
+            clawback: sum((m) => m.clawback),
           }}
         />
       </div>

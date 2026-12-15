@@ -164,6 +164,7 @@ function makePortfolio(documents: readonly ClientDocumentView[]): Portfolio {
         cancelled: false,
         cancel_ot: null,
         cancel_date: null,
+        cancel_cause: null,
         observations: null,
         agent_info: {},
         extra: {},

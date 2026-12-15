@@ -12,6 +12,7 @@ const monthly: FinancePolicy = {
   endOn: '2027-06-10',
   cancelled: false,
   cancelDate: null,
+  cancelCause: null,
   netPremium: 12000,
   commission: 1200,
   renewed: false,

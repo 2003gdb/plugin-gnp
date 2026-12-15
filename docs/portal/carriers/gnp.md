@@ -20,6 +20,15 @@ Consequences:
 - Months before the first GNP paid upload (in production: 2026-12-08, covering 2026-10-08 → 2026-12-07) stay "Sin reporte".
 - GNP pays César's commission **every 7 days** (owner, 2026-12-14). Finanzas keeps it in the month the client paid.
 - GNP has commission statements (Desempeño › Ingresos › Estados de Cuenta, behind a second password, NIP 2). Not used: César confirmed 10% for most cases (2026-12-14), so the portal keeps calculating it.
+- When a policy is cancelled, GNP takes commission back from the next weekly payment (an agent confirmed, 2026-12-15). Its canceladas report has no cause, so César picks it when he marks the policy cancelled. How much the client gets back (GNP Auto Más conditions, "Terminación anticipada"):
+
+  | Cause | Client gets back | Finanzas discount |
+  |---|---|---|
+  | Client asks (selling the car included) | 80% of the unused prima | 10% of that prima neta |
+  | GNP cancels | 100% of the unused prima | 10% of that prima neta |
+  | Pérdida total or robo | only coverages not used in the claim | none (amount unknown) |
+  | Falta de pago | nothing | none |
+  | Sustitución | moves to the new policy | none |
 
 ## A receipt paid in advance can be in no report (seen 2026-12-14)
 

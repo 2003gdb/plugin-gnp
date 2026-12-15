@@ -32,6 +32,8 @@ export interface MonthTotals {
   readonly unreported: number;
   /** Commission that counts only if the client renews. */
   readonly projected: number;
+  /** Commission the insurer takes back for cancelled policies, as a positive amount. */
+  readonly clawback: number;
 }
 
 export interface MonthData extends MonthTotals {
@@ -72,7 +74,10 @@ function sortRows(
   const clientOf = (r: MonthRow): string =>
     policies[r.policy]?.contactId ?? `policy:${policies[r.policy]?.id ?? ''}`;
   const paid = new Map<string, number>();
-  for (const r of rows) paid.set(clientOf(r), (paid.get(clientOf(r)) ?? 0) + r.netPremium);
+  for (const r of rows) {
+    if (r.status !== 'descuento')
+      paid.set(clientOf(r), (paid.get(clientOf(r)) ?? 0) + r.netPremium);
+  }
   const urgency = (r: MonthRow): number => positions.get(clientOf(r)) ?? Number.MAX_SAFE_INTEGER;
   const spent = (r: MonthRow): number => paid.get(clientOf(r)) ?? 0;
   return rows.sort((a, b) => {
@@ -91,13 +96,21 @@ const TOTAL: Record<ReceiptStatus, keyof Omit<MonthTotals, 'month' | 'netPremium
   por_cobrar: 'pending',
   sin_reporte: 'unreported',
   si_renueva: 'projected',
+  descuento: 'clawback',
 };
 
 function totals(month: string, rows: readonly MonthRow[]): MonthTotals {
-  const sums = { netPremium: 0, collected: 0, pending: 0, unreported: 0, projected: 0 };
+  const sums = {
+    netPremium: 0,
+    collected: 0,
+    pending: 0,
+    unreported: 0,
+    projected: 0,
+    clawback: 0,
+  };
   for (const r of rows) {
-    sums[TOTAL[r.status]] += r.commission;
-    if (r.status !== 'si_renueva') sums.netPremium += r.netPremium;
+    sums[TOTAL[r.status]] += Math.abs(r.commission);
+    if (r.status !== 'si_renueva' && r.status !== 'descuento') sums.netPremium += r.netPremium;
   }
   return { month, ...sums };
 }

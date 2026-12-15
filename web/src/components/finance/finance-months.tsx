@@ -22,6 +22,7 @@ const emptyMonth = (month: string): MonthData => ({
   pending: 0,
   unreported: 0,
   projected: 0,
+  clawback: 0,
   rows: [],
 });
 

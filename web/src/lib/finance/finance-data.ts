@@ -7,7 +7,8 @@ import { loadAttentionInputs } from '@/lib/crm/attention-queue-data';
 import { mexicoToday } from '@/lib/crm/carrier-status';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
-import { withStatus } from './collected';
+import { clawbackFor } from './clawback';
+import { policyKey, withStatus } from './collected';
 import { computeFollowupSavings, type FollowupSavings } from './followup-savings';
 import { groupByMonth, queuePositions, shiftMonth, type FinanceMonths } from './months';
 import { loadPaidReceipts } from './paid-data';
@@ -47,6 +48,7 @@ interface PolicyRow {
   readonly end_on: string | null;
   readonly cancelled: boolean;
   readonly cancel_date: string | null;
+  readonly cancel_cause: string | null;
   readonly net_premium: number | null;
   readonly commission: number | null;
 }
@@ -58,7 +60,7 @@ async function fetchPolicies(agentId: string): Promise<PolicyRow[]> {
     const { data, error } = await db
       .from('policies')
       .select(
-        'id, insurer, policy_number, previous_policy_number, renewal_policy_number, line, payment_frequency, start_on, end_on, cancelled, cancel_date, net_premium, commission',
+        'id, insurer, policy_number, previous_policy_number, renewal_policy_number, line, payment_frequency, start_on, end_on, cancelled, cancel_date, cancel_cause, net_premium, commission',
       )
       .eq('agent_id', agentId)
       .order('id')
@@ -72,9 +74,35 @@ async function fetchPolicies(agentId: string): Promise<PolicyRow[]> {
   }
 }
 
+/** The latest cancellation date the insurer reported for each policy (receipts or whole policy). */
+function reportedCancelDates(
+  inputs: Awaited<ReturnType<typeof loadAttentionInputs>>,
+): Map<string, string> {
+  const latest = new Map<string, string>();
+  const note = (carrier: string, number: string, day: string | null): void => {
+    if (day === null) return;
+    const key = policyKey(carrier, number);
+    const known = latest.get(key);
+    if (known === undefined || day > known) latest.set(key, day);
+  };
+  for (const r of inputs.receipts) {
+    if (r.report_kind === 'cancelled_receipts') note(r.carrier, r.policy_number, r.cancelled_on);
+  }
+  for (const c of inputs.policyCancellations ?? [])
+    note(c.carrier, c.policy_number, c.cancelled_on);
+  return latest;
+}
+
+/** Marked cancelled without a date: the date the insurer reported, if any. */
+function cancelDateOf(r: PolicyRow, reported: ReadonlyMap<string, string>): string | null {
+  if (r.cancel_date !== null || !r.cancelled || r.policy_number === null) return r.cancel_date;
+  return reported.get(policyKey(r.insurer, r.policy_number)) ?? null;
+}
+
 function toFinancePolicies(
   rows: readonly PolicyRow[],
   clients: ReadonlyMap<string, { readonly id: string; readonly name: string }>,
+  reported: ReadonlyMap<string, string>,
 ): FinancePolicy[] {
   const succeeded = new Set(
     rows.map((r) => r.previous_policy_number ?? '').filter((n) => n !== ''),
@@ -90,7 +118,8 @@ function toFinancePolicies(
       startOn: r.start_on,
       endOn: r.end_on,
       cancelled: r.cancelled,
-      cancelDate: r.cancel_date,
+      cancelDate: cancelDateOf(r, reported),
+      cancelCause: r.cancel_cause,
       netPremium: r.net_premium,
       commission: r.commission,
       renewed:
@@ -125,7 +154,7 @@ export async function loadFinance(
       clients.set(link.policy_id, { id: link.contact_id, name });
     }
   }
-  const policies = toFinancePolicies(policyRows, clients);
+  const policies = toFinancePolicies(policyRows, clients, reportedCancelDates(inputs));
 
   const first = shiftMonth(currentMonth, -PAST_MONTHS);
   const last = shiftMonth(currentMonth, NEXT_MONTHS);
@@ -138,7 +167,13 @@ export async function loadFinance(
   const queue = buildAttentionQueue({ ...inputs, today, hasBotEngine: false });
   // Rows follow the order of Por atender: the client it asks to attend first comes first.
   const positions = queuePositions([...queue.urgent, ...queue.next, ...queue.contacted]);
-  const grouped = groupByMonth(withStatus({ scheduled, paid, policies, range }), range, positions);
+  // Commission the insurer takes back for cancelled policies (owner, 2026-12-15).
+  const clawbacks = policies.flatMap((p) => {
+    const r = clawbackFor(p);
+    return r !== null && r.month >= range.fromMonth && r.month <= range.toMonth ? [r] : [];
+  });
+  const receipts = [...withStatus({ scheduled, paid, policies, range }), ...clawbacks];
+  const grouped = groupByMonth(receipts, range, positions);
   const savings = computeFollowupSavings({
     today,
     openItems: [...queue.urgent, ...queue.next, ...queue.contacted],

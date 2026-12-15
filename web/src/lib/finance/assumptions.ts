@@ -15,7 +15,19 @@ export const DEFAULT_COMMISSION_RATE = 0.1;
  */
 export const DEPOSIT_DELAY_MONTHS = 0;
 
-/*
- * PENDING (César): whether a cancelled policy returns commission already paid. Assumed it keeps it
- * and only loses the receipts after the cancellation (see `receiptsForPolicy`).
+/**
+ * Owner, 2026-12-15: when a policy is cancelled GNP takes commission back from the next weekly
+ * payment. Assumed 10% of the prima neta returned to the client (see `clawbackFor`).
  */
+export const CLAWBACK_RATE = 0.1;
+
+/**
+ * Share of the unused prima neta the client gets back, by cancellation cause (GNP Auto Más general
+ * conditions, "Terminación anticipada"): 80% when the client asks (selling the car included), 100%
+ * when the insurer cancels. Falta de pago, pérdida total (only untouched coverages, amount unknown)
+ * and sustitución are not here: no discount.
+ */
+export const REFUNDED_SHARE: Readonly<Record<string, number>> = {
+  a_peticion: 0.8,
+  aseguradora: 1,
+};

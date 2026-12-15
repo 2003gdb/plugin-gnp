@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cómo subir tus reportes</title>
+<style>
+  @page { size: Letter; margin: 0.45in; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: #111; }
+  .page { height: 10.1in; overflow: hidden; break-after: page; display: flex; flex-direction: column; }
+  .page:last-child { break-after: auto; }
+  .tag { font-size: 11pt; letter-spacing: .12em; text-transform: uppercase; color: #777; margin: 0 0 .15in; }
+  h1 { font-size: 40pt; line-height: 1.05; margin: 0; }
+  h2 { font-size: 26pt; margin: 0 0 .2in; }
+  .step { margin-bottom: .22in; }
+  .head { display: flex; align-items: center; gap: .14in; margin-bottom: .1in; }
+  .n { flex: none; width: .42in; height: .42in; border-radius: 50%; background: #e11d2a; color: #fff;
+       font-weight: 700; font-size: 17pt; display: flex; align-items: center; justify-content: center; }
+  .t { font-size: 19pt; font-weight: 700; }
+  .pill { font-size: 10pt; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+          border: 1.5px solid #111; border-radius: 99px; padding: 3px 11px; margin-left: auto; white-space: nowrap; }
+  .pill.mes { background: #111; color: #fff; }
+  .pill.alerta { border-color: #e11d2a; background: #e11d2a; color: #fff; margin-left: .06in; }
+  .pill.first { margin-left: auto; }
+  .shot { display: block; max-height: 3.65in; max-width: 100%; width: auto; height: auto; margin: 0 auto; border: 1px solid #ccc; border-radius: 8px; }
+  .cap { text-align: center; font-size: 11pt; color: #555; margin-top: .06in; }
+  .aviso { border-left: 5px solid #e11d2a; background: #f6f6f6; padding: .14in .2in; font-size: 14pt; margin-top: .15in; }
+  .aviso b { color: #e11d2a; }
+  table { border-collapse: collapse; width: 100%; font-size: 14pt; }
+  th, td { text-align: left; padding: .1in .12in; border-bottom: 1px solid #ddd; vertical-align: middle; }
+  th { font-size: 10.5pt; letter-spacing: .08em; text-transform: uppercase; color: #777; }
+  .num { display: inline-flex; width: .32in; height: .32in; border-radius: 50%; background: #e11d2a; color: #fff;
+         font-weight: 700; font-size: 12pt; align-items: center; justify-content: center; margin-right: .1in; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: .3in; }
+  .card h3 { font-size: 20pt; margin: 0 0 .1in; padding-bottom: .08in; border-bottom: 3px solid #111; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: .1in;
+         padding: .17in 0; border-bottom: 1px solid #ddd; font-size: 15pt; }
+  .small { font-size: 12pt; color: #555; margin-top: .12in; }
+  .center { text-align: center; }
+  .grow { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+</style>
+</head>
+<body>
+
+<!-- 1 · Portada -->
+<section class="page">
+  <div class="grow center">
+    <h1>Cómo subir<br>tus reportes</h1>
+    <p style="font-size:18pt;color:#555;margin:.2in 0 .5in">Quálitas y GNP · paso a paso</p>
+
+    <svg viewBox="0 0 760 210" width="7.2in" style="margin:0 auto" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <!-- ventana del navegador -->
+      <rect x="20" y="30" width="170" height="120" rx="10"/>
+      <line x1="20" y1="58" x2="190" y2="58"/>
+      <circle cx="38" cy="44" r="3"/><circle cx="52" cy="44" r="3"/><circle cx="66" cy="44" r="3"/>
+      <path d="M105 80v38m-16-16l16 16 16-16" stroke="#e11d2a" stroke-width="5"/>
+      <text x="105" y="185" text-anchor="middle" font-size="19" fill="#111" stroke="none" font-family="Helvetica, Arial">1 · Descarga</text>
+      <!-- flecha -->
+      <path d="M215 90h70m-14-14l14 14-14 14"/>
+      <!-- archivo -->
+      <path d="M335 30h70l30 30v90a8 8 0 0 1-8 8H335a8 8 0 0 1-8-8V38a8 8 0 0 1 8-8z"/>
+      <path d="M405 30v30h30"/>
+      <line x1="347" y1="95" x2="415" y2="95"/><line x1="347" y1="115" x2="415" y2="115"/><line x1="347" y1="135" x2="395" y2="135"/>
+      <text x="380" y="185" text-anchor="middle" font-size="19" fill="#111" stroke="none" font-family="Helvetica, Arial">2 · Archivo</text>
+      <!-- flecha -->
+      <path d="M465 90h70m-14-14l14 14-14 14"/>
+      <!-- portal propio -->
+      <rect x="570" y="30" width="170" height="120" rx="10"/>
+      <line x1="570" y1="58" x2="740" y2="58"/>
+      <circle cx="588" cy="44" r="3"/><circle cx="602" cy="44" r="3"/><circle cx="616" cy="44" r="3"/>
+      <path d="M655 118V80m-16 16l16-16 16 16" stroke="#e11d2a" stroke-width="5"/>
+      <text x="655" y="185" text-anchor="middle" font-size="19" fill="#111" stroke="none" font-family="Helvetica, Arial">3 · Súbelo</text>
+    </svg>
+
+    <div style="margin:.6in auto 0;display:inline-flex;align-items:center;gap:.18in;font-size:15pt;color:#333">
+      <span style="display:inline-block;width:.9in;height:.42in;border:4px solid #e11d2a;border-radius:8px"></span>
+      El recuadro rojo es donde das clic.
+    </div>
+    <p class="small" style="margin-top:.35in">Lo que no se sube, el portal no lo sabe.</p>
+  </div>
+</section>
+
+<!-- 2 · Cada cuándo -->
+<section class="page">
+  <p class="tag">Calendario</p>
+  <h2>Cada cuándo se descarga</h2>
+  <div class="cols">
+    <div class="card">
+      <h3>Quálitas</h3>
+      <div class="row"><span><span class="num">4</span>Pólizas por cobrar</span><span class="pill">Cada semana</span></div>
+      <div class="row"><span><span class="num">1</span>Pólizas emitidas</span><span class="pill mes">Cada mes</span></div>
+      <div class="row"><span><span class="num">2</span>Pólizas pagadas</span><span class="pill mes">Cada mes</span></div>
+      <div class="row"><span><span class="num">3</span>Pólizas canceladas</span><span class="pill mes">Cada mes</span></div>
+      <div class="row"><span><span class="num">5</span>Pólizas por vencer</span><span class="pill mes">Cada mes</span></div>
+      <div class="row"><span><span class="num">6</span>Pólizas renovadas</span><span class="pill mes">Cada mes</span></div>
+      <div class="row"><span><span class="num">7</span>Pólizas no renovadas</span><span class="pill mes">Cada mes</span></div>
+      <p class="small">Quálitas guarda 13 meses. Si se pasa un mes, no se pierde.</p>
+    </div>
+    <div class="card">
+      <h3>GNP</h3>
+      <div class="row"><span>Pólizas pendientes</span><span class="pill">Cada semana</span></div>
+      <div class="row"><span>Pólizas pagadas</span><span><span class="pill mes">Cada mes</span><span class="pill alerta">Sin falta</span></span></div>
+      <div class="row"><span>Pólizas canceladas</span><span><span class="pill mes">Cada mes</span><span class="pill alerta">Sin falta</span></span></div>
+      <div class="row"><span>Previos de renovación</span><span class="pill mes">Cada mes</span></div>
+      <div class="aviso"><b>Ojo:</b> GNP solo deja bajar el último mes. Si no lo subes a tiempo, ese mes se pierde.</div>
+    </div>
+  </div>
+  <p class="small" style="margin-top:.3in">Lo mensual, en los primeros días del mes.</p>
+</section>
+
+<!-- 3 · Quálitas 1-2 -->
+<section class="page">
+  <p class="tag">Quálitas · Reportes con fechas (1, 2, 3, 5, 6 y 7)</p>
+  <div class="step">
+    <div class="head"><span class="n">1</span><span class="t">Abre el menú</span></div>
+    <img class="shot" src="img/q-01-menu.jpg">
+  </div>
+  <div class="step">
+    <div class="head"><span class="n">2</span><span class="t">Reportes › elige el reporte</span></div>
+    <img class="shot" src="img/q-02-menu-reportes.jpg">
+    <p class="cap">El número del círculo es el número del reporte.</p>
+  </div>
+</section>
+
+<!-- 4 · Quálitas 3-4 -->
+<section class="page">
+  <p class="tag">Quálitas · Reportes con fechas</p>
+  <div class="step">
+    <div class="head"><span class="n">3</span><span class="t">Clic en las fechas</span></div>
+    <img class="shot" src="img/q-03-fecha.jpg">
+  </div>
+  <div class="step">
+    <div class="head"><span class="n">4</span><span class="t">Elige el primer y el último día</span></div>
+    <img class="shot" src="img/q-04-calendario.jpg">
+    <p class="cap">1 flecha para cambiar de mes · 2 primer día · 3 último día<br>
+      Elige el primer día. Abre el calendario otra vez y elige el último.</p>
+  </div>
+</section>
+
+<!-- 5 · Quálitas 5-6 -->
+<section class="page">
+  <p class="tag">Quálitas · Reportes con fechas</p>
+  <div class="step">
+    <div class="head"><span class="n">5</span><span class="t">Buscar</span></div>
+    <img class="shot" src="img/q-05-buscar.jpg">
+  </div>
+  <div class="step">
+    <div class="head"><span class="n">6</span><span class="t">Descarga el XLS</span></div>
+    <img class="shot" src="img/q-06-xls.jpg">
+    <p class="cap">Solo el ícono de Excel (XLS). No el PDF.</p>
+  </div>
+</section>
+
+<!-- 6 · Qué fechas -->
+<section class="page">
+  <p class="tag">Quálitas · Reportes con fechas</p>
+  <h2>Qué fechas elegir</h2>
+  <table>
+    <tr><th>Reporte</th><th>Desde</th><th>Hasta</th></tr>
+    <tr><td><span class="num">1</span><span class="num">2</span><span class="num">3</span>Emitidas, pagadas, canceladas</td>
+        <td>1.º del mes pasado</td><td>Último día del mes pasado</td></tr>
+    <tr><td><span class="num">5</span>Por vencer</td>
+        <td>1.º de este mes</td><td>Fin del mes + 2 meses</td></tr>
+    <tr><td><span class="num">6</span><span class="num">7</span>Renovadas, no renovadas</td>
+        <td>El primer día que deja el calendario</td><td>Ayer</td></tr>
+  </table>
+  <p class="small">Ejemplo si hoy es 15 de diciembre de 2026:</p>
+  <table style="font-size:13pt">
+    <tr><td><span class="num">1</span><span class="num">2</span><span class="num">3</span></td><td>1 nov 2026</td><td>→</td><td>30 nov 2026</td></tr>
+    <tr><td><span class="num">5</span></td><td>1 dic 2026</td><td>→</td><td>28 feb 2027</td></tr>
+    <tr><td><span class="num">6</span><span class="num">7</span></td><td>15 sep 2026</td><td>→</td><td>14 dic 2026</td></tr>
+  </table>
+  <div class="aviso">Si Quálitas dice <b>“La búsqueda es mayor a 90 días”</b>, pon una fecha de inicio un día más tarde.</div>
+  <div class="aviso"><b>Primera vez</b> (1, 2 y 3): desde el 1.º del mismo mes del año pasado, hasta hoy. Los demás, igual que arriba.</div>
+</section>
+
+<!-- 7 · Por cobrar -->
+<section class="page">
+  <p class="tag">Quálitas · Reporte 4 · No lleva fechas</p>
+  <div class="step">
+    <div class="head"><span class="n">1</span><span class="t">Administración › Pólizas por cobrar</span><span class="pill first">Cada semana</span></div>
+    <img class="shot" src="img/q-07-menu-cobrar.jpg">
+  </div>
+  <div class="step">
+    <div class="head"><span class="n">2</span><span class="t">Descarga el XLS</span></div>
+    <img class="shot" src="img/q-08-cobrar-xls.jpg">
+  </div>
+</section>
+
+<!-- 8 · GNP 1-2 -->
+<section class="page">
+  <p class="tag">GNP · Pólizas pendientes, pagadas y canceladas</p>
+  <div class="step">
+    <div class="head"><span class="n">1</span><span class="t">Gestión de Negocios › Cobranza</span></div>
+    <img class="shot" src="img/g-01-menu.jpg">
+  </div>
+  <div class="step">
+    <div class="head"><span class="n">2</span><span class="t">Consulta y pago de recibos</span></div>
+    <img class="shot" src="img/g-02-cobranza.jpg">
+  </div>
+</section>
+
+<!-- 9 · GNP 3-4 -->
+<section class="page">
+  <p class="tag">GNP · Pólizas pendientes, pagadas y canceladas</p>
+  <div class="step">
+    <div class="head"><span class="n">3</span><span class="t">Pestaña Pólizas pendientes › CSV</span><span class="pill">Cada semana</span></div>
+    <img class="shot" src="img/g-03-pendientes-csv.jpg">
+  </div>
+  <div class="step">
+    <div class="head"><span class="n">4</span><span class="t">Pestaña Pólizas pagadas › CSV</span><span class="pill mes">Cada mes</span><span class="pill alerta">Sin falta</span></div>
+    <img class="shot" src="img/g-04-pagadas-csv.jpg">
+  </div>
+</section>
+
+<!-- 10 · GNP 5 + renovaciones 1 -->
+<section class="page">
+  <p class="tag">GNP · Pólizas canceladas</p>
+  <div class="step">
+    <div class="head"><span class="n">5</span><span class="t">Pestaña Pólizas canceladas › CSV</span><span class="pill mes">Cada mes</span><span class="pill alerta">Sin falta</span></div>
+    <img class="shot" src="img/g-05-canceladas-csv.jpg">
+    <p class="cap">Siempre el botón CSV. No el XLS.</p>
+  </div>
+  <p class="tag" style="margin-top:.1in">GNP · Previos de renovación</p>
+  <div class="step">
+    <div class="head"><span class="n">1</span><span class="t">Gestión de Negocios › Renovaciones</span><span class="pill mes">Cada mes</span></div>
+    <img class="shot" src="img/g-06-menu-renovaciones.jpg">
+  </div>
+</section>
+
+<!-- 11 · GNP renovaciones 2-3 -->
+<section class="page">
+  <p class="tag">GNP · Previos de renovación</p>
+  <div class="step">
+    <div class="head"><span class="n">2</span><span class="t">Autos</span></div>
+    <img class="shot" src="img/g-07-renovaciones-autos.jpg">
+  </div>
+  <div class="step">
+    <div class="head"><span class="n">3</span><span class="t">Descargar hoja de cálculo</span></div>
+    <img class="shot" src="img/g-08-previos-xlsx.jpg">
+  </div>
+</section>
+
+<!-- 12 · Final -->
+<section class="page">
+  <div class="grow center">
+    <h2 style="font-size:34pt">Último paso</h2>
+    <svg viewBox="0 0 560 190" width="5.8in" style="margin:.1in auto .3in" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M30 30h56l22 22v78a8 8 0 0 1-8 8H38a8 8 0 0 1-8-8V38a8 8 0 0 1 8-8z"/><path d="M86 30v22h22"/>
+      <path d="M140 30h56l22 22v78a8 8 0 0 1-8 8h-62a8 8 0 0 1-8-8V38a8 8 0 0 1 8-8z"/><path d="M196 30v22h22"/>
+      <path d="M250 100h90m-14-14l14 14-14 14" stroke="#e11d2a" stroke-width="5"/>
+      <rect x="380" y="30" width="160" height="116" rx="10"/><line x1="380" y1="58" x2="540" y2="58"/>
+      <circle cx="396" cy="44" r="3"/><circle cx="408" cy="44" r="3"/><circle cx="420" cy="44" r="3"/>
+      <path d="M460 126V86m-16 16l16-16 16 16"/>
+    </svg>
+    <p style="font-size:20pt;margin:0">Arrastra los archivos descargados<br>al portal.</p>
+    <p class="small" style="margin-top:.3in">Quálitas: XLS · GNP: CSV y un XLSX</p>
+  </div>
+</section>
+
+</body>
+</html>
