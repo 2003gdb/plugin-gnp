@@ -30,7 +30,11 @@ Policy 761604727 (annual renewal, period starts 21 Dec): GNP's receipt screen sa
 14 Dec  pendientes: gone            14 Dec  pagadas: not there (live list neither)
 ```
 
-- In the 14 Dec paid export no row has a period that starts after the export day; the pending one has 259. So GNP seems to list a receipt as paid only when its period starts (not proven; check after 21 Dec).
+- **Rule (checked against the uploads, 2026-12-14): GNP lists a receipt as paid only once its period has started, not when it is paid.**
+  - No row of the 8 Dec paid export has a period start of 8 Dec or later (latest: 7 Dec); none of the 14 Dec export has 14 Dec or later (latest: 13 Dec). The pending report does carry future periods (259 in the 14 Dec one).
+  - Direct test: 8 receipts paid between 16 Nov and 7 Dec whose period starts on 9–12 Dec were not in the 8 Dec paid export, and are in the 14 Dec one. One was paid 24 days before its period started.
+  - So 72 of the 316 rows in the 14 Dec export were paid before their period started (67 of 307 on 8 Dec): they show up in the first export after the period starts.
+  - A receipt should therefore appear in the first paid export taken the day after its period starts. Policy 761604727 (starts 21 Dec): from 22 Dec.
 - The portal does not guess: a receipt that left pending with no paid or cancelled trace shows "Pago por confirmar" in the policy's receipt history, with no alert.
 - To check one in GNP: Cobranza › Consulta y pago de recibos › search by **Número de póliza** (14 digits, with zeros; by name found nothing) and press the search button (Enter does nothing). The screen is an iframe, so read it by screenshot.
 
@@ -56,7 +60,8 @@ receipt was in an older pending report
 | Label on a receipt that is really cancelled | The cancelled report was not uploaded in time. The label lasts until the old pending upload leaves the 120-day window, or the cancelled report arrives. |
 | Label on many receipts after one upload | The pending file was partial. The import only warns (`filtered_subset_suspected`) when all rows are exigible or all are rejected, so other partial files pass. Roll back that upload (`carrier_uploads.rolled_back_at`). |
 | No label where one is expected | Needs two pending uploads: with one, nothing can have left the report. |
-| Label never goes away on a paid-in-advance receipt | GNP lists it as paid only after its period starts (not proven). Recheck after the period starts. |
+| Label on a receipt whose period has not started | Normal: GNP lists it as paid after its period starts. It should turn into "Pagado" with the first paid upload taken after that day. |
+| Label on a receipt whose period already started (seen 14 Dec: 6 monthly bank-debit receipts, periods 10–13 Dec, while 13 similar ones were listed) | Not explained by the rule. Could be GNP lag or a charge that was not applied. Look it up in GNP (Número de póliza) or wait for the next paid upload. |
 | Quálitas | Same rule, carrier-agnostic. Not checked against real Quálitas data. |
 
 Count what the portal flags for one agent and one carrier (`<agent>` = `agents.id`; a carrier has its own pending report, so mixing carriers gives false counts):
