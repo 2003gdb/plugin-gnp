@@ -61,7 +61,7 @@ receipt was in an older pending report
 | Label on many receipts after one upload | The pending file was partial. The import only warns (`filtered_subset_suspected`) when all rows are exigible or all are rejected, so other partial files pass. Roll back that upload (`carrier_uploads.rolled_back_at`). |
 | No label where one is expected | Needs two pending uploads: with one, nothing can have left the report. |
 | Label on a receipt whose period has not started | Normal: GNP lists it as paid after its period starts. It should turn into "Pagado" with the first paid upload taken after that day. |
-| Label on a receipt whose period already started (seen 14 Dec: 6 monthly bank-debit receipts, periods 10–13 Dec, while 13 similar ones were listed) | Not explained by the rule. Could be GNP lag or a charge that was not applied. Look it up in GNP (Número de póliza) or wait for the next paid upload. |
+| Label on a bank-debit receipt whose period already started (seen 14 Dec: 6 of them, periods 10–13 Dec; 13 similar ones were listed) | Checked each in GNP on 14 Dec. Two kinds: **(a)** paid on the export day, so the export did not have it yet. 4 of 6. Expected to show in the next paid upload; **not confirmed yet**. **(b)** the bank charge is not paid: "Rechazo definitivo" or "En reintento". 2 of 6. The label is wrong here, and the uploaded reports do not say which kind it is. Only GNP does: look it up (Número de póliza). |
 | Quálitas | Same rule, carrier-agnostic. Not checked against real Quálitas data. |
 
 Count what the portal flags for one agent and one carrier (`<agent>` = `agents.id`; a carrier has its own pending report, so mixing carriers gives false counts):
