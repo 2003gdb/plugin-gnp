@@ -21,10 +21,10 @@ Formato: siempre **XLS** (ícono de Excel). Detalle de columnas en [`qualitas.md
 | 3 | Reportes › Pólizas canceladas | igual que el 1 |
 | 4 | Administración › Pólizas por cobrar | no tiene rango |
 | 5 | Reportes › Pólizas por vencer | 1.º de este mes → fin del mes +2 (máximo 90 días) |
-| 6 | Reportes › Pólizas renovadas | hoy − 3 meses → hoy (máximo 90 días) |
+| 6 | Reportes › Pólizas renovadas | hoy − 3 meses → ayer (máximo 90 días; "hoy" suele pasarse de 90) |
 | 7 | Reportes › Pólizas no renovadas | igual que el 6 |
 
-Ejemplo con fecha 14 dic 2026: 1–3 = 1 dic 2025 → 14 dic 2026; 5 = 1 dic 2026 → 28 feb 2027; 6–7 = 14 sep → 14 dic 2026.
+Ejemplo con fecha 14 dic 2026: 1–3 = 1 dic 2025 → 14 dic 2026; 5 = 1 dic 2026 → 28 feb 2027; 6–7 = 14 sep → 13 dic 2026 (14 sep → 14 dic son 91 días y Quálitas lo rechaza).
 
 ### Rutina
 
