@@ -4,6 +4,7 @@
 // Every autosaved field reports here, so the agent always sees one honest answer.
 import { createContext, use, useCallback, useMemo, useState } from 'react';
 import type { JSX, ReactNode } from 'react';
+import { redirectIfSignedOut } from '@/lib/signed-out';
 import { logger } from '@/platform/logger';
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -29,6 +30,7 @@ export function SaveStatusProvider({ children }: { children: ReactNode }): JSX.E
       logger.error('autosave_failed', { error });
       result = { ok: false, error: 'Revisa tu conexión.' };
     }
+    if (!result.ok) void redirectIfSignedOut();
     setStatus((s) => ({
       inFlight: s.inFlight - 1,
       failure: result.ok ? null : { message: result.error, action },

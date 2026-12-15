@@ -10,6 +10,7 @@ import type { ClientDetail } from '@/lib/crm/client-types';
 import type { ClientField } from '@/lib/crm/field';
 import { fieldDef, parseFieldValue, type Entity } from '@/lib/crm/portfolio-fields';
 import { patchPortfolio } from '@/lib/crm/portfolio-types';
+import { redirectIfSignedOut } from '@/lib/signed-out';
 import { UndoToast, useUndoToast } from './attention-v2/undo-toast';
 import { createContactEditor } from './contact-editor';
 import { ReloadIcon } from './icons';
@@ -183,14 +184,20 @@ export function ContactEditing({
     const editor = editorFor({ entity: 'contact', id: detail.id, updatedAt: detail.updated_at });
     const result = await editor.save({ field, value });
     if (result.ok) publish({ ...patch, updated_at: result.updatedAt });
-    else if (result.code !== 'invalid') setBlocked(true);
+    else if (result.code !== 'invalid') {
+      setBlocked(true);
+      void redirectIfSignedOut();
+    }
     return result;
   }
   async function persistRow({ target, field, raw }: PolicyEdit): Promise<Result> {
     if (blocked) return { ok: false, error: 'Recarga la ficha para seguir guardando.' };
     const result = await editorFor(target).save({ field, value: raw });
     if (!result.ok) {
-      if (result.code !== 'invalid') setBlocked(true);
+      if (result.code !== 'invalid') {
+        setBlocked(true);
+        void redirectIfSignedOut();
+      }
       return result;
     }
     const patch = savedPatch(latest.current.detail, target, {
