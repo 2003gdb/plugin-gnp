@@ -46,7 +46,7 @@ Formato: CSV (y un XLSX para renovaciones). **GNP solo deja bajar el último mes
 | **Cada mes, sin falta** | Pólizas canceladas (CSV) | Recibos cancelados. Mes no subido = mes perdido. |
 | **Cada mes** | Lista_previos_renovacion (XLSX) | Renovaciones de los próximos 45 días. |
 
-Pendiente: dónde muestra GNP los estados de comisión (se está investigando).
+Comisiones de GNP: no se suben. César confirmó 10% en la mayoría de los casos y el portal la calcula.
 
 ## Resumen rápido
 

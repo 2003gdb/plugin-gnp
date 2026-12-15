@@ -3,7 +3,7 @@
 
 /**
  * Commission when the policy has no Comisión: the insurer average, 10% of prima neta.
- * PENDING (César): is 10% his real rate, or only his Excel's formula?
+ * Owner, 2026-12-14: César confirmed 10% for most cases.
  */
 export const DEFAULT_COMMISSION_RATE = 0.1;
 
