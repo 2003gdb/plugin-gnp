@@ -45,6 +45,19 @@ export function selectUploadScope(
     const prev = latest.get(key);
     if (prev === undefined || u.uploaded_at > prev.uploaded_at) latest.set(key, u);
   }
+  // Uploads saved before reports were tagged have no source report. They are the same report as a
+  // later tagged one of the same carrier and kind, so the tagged one replaces them.
+  for (const [key, legacy] of latest) {
+    if (legacy.source_report !== null) continue;
+    const replaced = [...latest.values()].some(
+      (u) =>
+        u.source_report !== null &&
+        u.carrier === legacy.carrier &&
+        u.report_kind === legacy.report_kind &&
+        u.uploaded_at > legacy.uploaded_at,
+    );
+    if (replaced) latest.delete(key);
+  }
   const receiptUploadIds: string[] = [];
   const renewalUploadIds: string[] = [];
   const cancellationUploadIds: string[] = [];
