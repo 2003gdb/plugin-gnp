@@ -18,4 +18,5 @@ GNP portal ──► only the last month ──► portal keeps each upload
 Consequences:
 - Pagados and canceladas must be uploaded **at least once a month**, or that month stays "Sin reporte" in Finanzas for good.
 - Months before the first GNP paid upload (in production: 2026-12-08, covering 2026-10-08 → 2026-12-07) stay "Sin reporte".
+- GNP pays César's commission **every 7 days** (owner, 2026-12-14). Finanzas keeps it in the month the client paid.
 - GNP has commission statements (Desempeño › Ingresos › Estados de Cuenta, behind a second password, NIP 2). Not used: César confirmed 10% for most cases (2026-12-14), so the portal keeps calculating it.
