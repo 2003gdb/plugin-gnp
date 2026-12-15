@@ -62,7 +62,7 @@ function TabButton({
       }`}
     >
       {tab.notes === undefined ? null : (
-        <span className="text-amber-800 [&>svg]:size-3.5">
+        <span className="text-red-600 [&>svg]:size-3.5">
           <WarningIcon />
         </span>
       )}

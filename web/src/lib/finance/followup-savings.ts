@@ -1,7 +1,8 @@
 // What following up clients is worth (owner, 2026-12-13):
 // - Ahorraste: items marked Contactado or Atendido that a later insurer report shows paid or renewed.
 // - Por recuperar: Por atender items still open (Pendiente and Contactado).
-// - No se recuperó: policies cancelled after an alert nobody marked.
+// - No se recuperó: policies cancelled after an unpaid-receipt alert nobody marked. A cancellation the
+//   agent confirms ("Cancelada" in Por atender, or the policy form) is a normal case, never counted.
 // Pure: it reads the same rows as the attention queue and never writes.
 import type {
   AttentionTaskItem,
@@ -67,11 +68,12 @@ export function parseItemKey(key: string): ItemKey | null {
 const isPaid = (r: QueueReceiptRow): boolean =>
   r.report_kind === 'paid_receipts' || r.paid_on !== null;
 
+// An unpaid receipt the agent could have chased. A cancellation by itself is not one: a confirmed
+// cancellation is a normal case, not lost money (owner, 2026-12-14).
 const isAlert = (r: QueueReceiptRow): boolean =>
-  r.report_kind === 'cancelled_receipts' ||
-  (r.report_kind === 'pending_receipts' &&
-    (r.channel === 'agent_collection' ||
-      (r.channel === 'bank_debit' && r.carrier_status === 'rechazado')));
+  r.report_kind === 'pending_receipts' &&
+  (r.channel === 'agent_collection' ||
+    (r.channel === 'bank_debit' && r.carrier_status === 'rechazado'));
 
 function receiptPeriod(receipts: readonly QueueReceiptRow[], key: ItemKey): string | null {
   const match = receipts.find(
