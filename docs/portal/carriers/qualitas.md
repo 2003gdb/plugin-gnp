@@ -4,6 +4,8 @@ Explored 2026-12-13, read-only, on `https://www.qualitas.com.mx/group/guest/...`
 Archivos reales: no se guardan en el repo (tienen datos de clientes).
 Everything below is verified unless marked *(inferred)*.
 
+Pago de comisión: Quálitas paga **cada 10 días**, una vez por decena (1–10, 11–20, 21–fin de mes), con un estado de cuenta por decena (owner, 2026-12-14). Finanzas la cuenta en el mes en que pagó el cliente.
+
 ## 1. Executive summary
 
 | File (as downloaded) | Screen path | Format | CRM use | Time window (verified) |
