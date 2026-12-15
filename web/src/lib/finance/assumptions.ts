@@ -3,7 +3,8 @@
 
 /**
  * Commission when the policy has no Comisión: the insurer average, 10% of prima neta.
- * Owner, 2026-12-14: César confirmed 10% for most cases.
+ * Owner, 2026-12-14: César confirmed 10% for most cases, on prima neta only (Quálitas ACR lines do
+ * not count).
  */
 export const DEFAULT_COMMISSION_RATE = 0.1;
 
