@@ -9,7 +9,8 @@ export const DEFAULT_COMMISSION_RATE = 0.1;
 
 /**
  * Months between the client paying a receipt and the commission coming in. Owner, 2026-12-14: "a
- * César le entra el cobro cuando el cliente paga": the same month.
+ * César le entra el cobro cuando el cliente paga": the same month. Owner, 2026-12-14: GNP pays every 7
+ * days, Quálitas every 10 days (per decena); at most a few days late, so the month stays the same.
  */
 export const DEPOSIT_DELAY_MONTHS = 0;
 
