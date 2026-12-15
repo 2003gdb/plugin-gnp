@@ -32,6 +32,7 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   payment_frequency: 'Periodicidad',
   payment_status: 'Estado del pago',
   payment_date: 'Fecha de pago registrada',
+  observations: 'Notas',
   cancelled: 'Marcar como cancelada',
 };
 
@@ -161,8 +162,13 @@ export function PolicyDetailsForm({
     { id: 'poliza' as const },
     { id: 'cobro' as const },
     { id: 'recibos' as const },
+    { id: 'observaciones' as const },
     ...(hasExcelExtras ? [{ id: 'mas' as const }] : []),
-  ].map((t) => ({ ...t, notes: notesByTab.get(t.id) }));
+  ].map((t) => ({
+    ...t,
+    notes: notesByTab.get(t.id),
+    filled: t.id === 'observaciones' && (policy.observations ?? '').trim() !== '',
+  }));
   const sectionsOf = (id: DetailTabId): (typeof POLICY_DETAIL_SECTIONS)[number][] =>
     DETAIL_TAB_SECTIONS[id].flatMap((title) =>
       POLICY_DETAIL_SECTIONS.filter((section) => section.title === title),

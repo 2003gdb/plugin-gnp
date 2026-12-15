@@ -223,7 +223,7 @@ export const FIELDS: readonly FieldDef[] = [
     ['beneficiary_clause', 'Beneficiario preferente', 'text', 2000],
     ['special_authorization', '¿Autorización especial?', 'bool', undefined, yesNo],
     ['cancelled', '¿Cancelada?', 'bool', undefined, yesNo],
-    ['observations', 'Observaciones', 'text', 2000],
+    ['observations', 'Observaciones', 'text', 5000],
   ]),
   ...policy('Pagos', [
     ['payment_channel', 'Vía de pago', 'text', 60],
@@ -284,6 +284,10 @@ export const isMore = (def: FieldDef): boolean => MORE.has(`${def.entity}.${def.
 /** Long free text: a box that grows with the text. */
 const LONG = new Set(['policy.observations', 'policy.beneficiary_clause', 'contact.notes']);
 export const isLong = (def: FieldDef): boolean => LONG.has(`${def.entity}.${def.field}`);
+
+/** Free text the agent writes at length: the box starts tall, like the client's notes. */
+const TALL = new Set(['policy.observations']);
+export const isTall = (def: FieldDef): boolean => TALL.has(`${def.entity}.${def.field}`);
 
 /** Counts: whole numbers only. */
 const INTEGER = new Set(['model_year', 'payments_count', 'age']);

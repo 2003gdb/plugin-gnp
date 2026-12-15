@@ -28,18 +28,3 @@ export function PolicyCell({ entry }: { readonly entry: QueueEntry }): JSX.Eleme
     </span>
   );
 }
-
-/** Column titles above the first group; the right side (motivo, acciones) has no title. */
-export function QueueColumnHeader(): JSX.Element {
-  return (
-    <div
-      aria-hidden
-      className="hidden items-center gap-2.5 border-b border-neutral-100 bg-white px-5 py-1.5 text-[11px] font-medium tracking-wide text-neutral-400 uppercase md:flex"
-    >
-      <span className="w-[15px] shrink-0" />
-      <span className="w-[17px] shrink-0" />
-      <span className={NAME_COLUMN}>Cliente</span>
-      <span className={POLICY_COLUMN}>Póliza</span>
-    </div>
-  );
-}
