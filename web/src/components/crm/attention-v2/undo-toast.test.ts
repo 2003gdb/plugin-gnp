@@ -104,4 +104,25 @@ describe('createUndoToastController', () => {
     expect(secondUndo).toHaveBeenCalledTimes(1);
     expect(timers.cancelled).toEqual([1, 2]);
   });
+
+  it('runNext closes the notice, stops the timer and runs the next action once', () => {
+    const timers = createFakeTimers();
+    const onChange = vi.fn();
+    const run = vi.fn();
+    const undo = vi.fn();
+    const controller = createUndoToastController({
+      onChange,
+      schedule: timers.schedule,
+      cancel: timers.cancel,
+    });
+
+    controller.show('Prima corregido', undo, { label: 'Siguiente: Vigencia →', run });
+    controller.runNext();
+    controller.runNext();
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(undo).not.toHaveBeenCalled();
+    expect(timers.cancelled).toEqual([1]);
+    expect(onChange).toHaveBeenLastCalledWith(null);
+  });
 });

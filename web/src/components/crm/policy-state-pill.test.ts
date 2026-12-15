@@ -62,4 +62,10 @@ describe('policyStatePill', () => {
       'vigente',
     );
   });
+
+  it('calls a carrier cancellation "reportada" until the agent confirms it', () => {
+    const input = { state: 'cancelada', urgencyDays: null, urgencyReason: 'Cancelada' } as const;
+    expect(policyStatePill(input, true)).toEqual({ tone: 'red', label: 'Cancelación reportada' });
+    expect(policyStatePill(input, false).label).toBe('Cancelada');
+  });
 });

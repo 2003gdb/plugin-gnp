@@ -74,6 +74,7 @@ describe('client filter navigation', () => {
       urgencyDays: 100,
       urgencyReason: null,
       endOn: '2027-01-01',
+      cancelled: false,
     };
     const other = {
       ...policy,

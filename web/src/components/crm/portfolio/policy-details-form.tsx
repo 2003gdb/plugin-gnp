@@ -17,6 +17,7 @@ import {
 } from './policy-detail-tabs';
 import { PolicyReceiptsPanel } from './policy-receipt-history';
 import { buildReceiptHistory, formatShortDateMx } from './policy-receipts';
+import { ReviewBanner, usePolicyReviewFlow } from './policy-review-flow';
 import { POLICY_DETAIL_SECTIONS } from './policy-sections';
 import { PortfolioKeyValues } from './section';
 
@@ -87,7 +88,7 @@ function ExcelExtras({
         <div
           id={`${reviewId}-import`}
           tabIndex={-1}
-          className="scroll-m-4 rounded pt-2 text-xs text-neutral-700 focus:outline-2 focus:outline-amber-700"
+          className="scroll-m-4 rounded pt-2 text-xs text-neutral-700 focus:outline-2 focus:outline-red-600"
         >
           <p className="font-semibold">Notas de la importación</p>
           <ul className="mt-1 list-disc space-y-1 pl-4">
@@ -132,10 +133,26 @@ export function PolicyDetailsForm({
     hasKeyValues(policy.agent_info) || hasKeyValues(policy.extra) || importNotes !== undefined;
   const [tab, setTab] = useState<DetailTabId | null>(openCancellation === true ? 'poliza' : null);
   const tabsPrefix = useId();
-  const flagged = !cancelled && reviewNotes.size > 0;
+  const labelOf = (field: string): string => fieldLabel(field) ?? field;
+  const goTo = (field: string): void => {
+    flushSync(() => {
+      setTab(field === 'import' ? 'mas' : tabOfField(field));
+    });
+    const el = document.getElementById(`${reviewId}-${field}`);
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: 'nearest' });
+  };
+  const flow = usePolicyReviewFlow({
+    policyId: policy.id,
+    notes: cancelled ? new Map() : reviewNotes,
+    labelOf,
+    goTo,
+  });
+  const liveNotes = flow.active;
+  const flagged = liveNotes.size > 0;
   const notesByTab = new Map<DetailTabId, string[]>();
   if (flagged) {
-    for (const [field, notes] of reviewNotes) {
+    for (const [field, notes] of liveNotes) {
       const id = field === 'import' ? 'mas' : tabOfField(field);
       notesByTab.set(id, [...(notesByTab.get(id) ?? []), ...notes]);
     }
@@ -157,7 +174,7 @@ export function PolicyDetailsForm({
     const def = fieldDef('policy', field);
     if (def === undefined) return null;
     const label = fieldLabel(field) ?? def.label;
-    const notes = reviewNotes.get(field);
+    const notes = liveNotes.get(field);
     const help = FIELD_HELP[field];
     const wide = field === 'beneficiary_clause' || field === 'observations' || notes !== undefined;
     return (
@@ -165,12 +182,12 @@ export function PolicyDetailsForm({
         key={field}
         id={notes === undefined ? undefined : `${reviewId}-${field}`}
         tabIndex={notes === undefined ? undefined : -1}
-        className={`min-w-0 ${wide ? 'col-span-full' : ''} ${notes === undefined ? '' : 'scroll-m-4 rounded-md focus:outline-2 focus:outline-offset-2 focus:outline-amber-700'}`}
+        className={`min-w-0 ${wide ? 'col-span-full' : ''} ${notes === undefined ? '' : 'scroll-m-4 rounded-md focus:outline-2 focus:outline-offset-2 focus:outline-red-600'}`}
       >
         <FieldRow def={{ ...def, label }} value={policy[field]} target={target} stacked />
         {help === undefined ? null : <p className="mt-1 px-2 text-xs text-neutral-600">{help}</p>}
         {notes === undefined ? null : (
-          <ul className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">
+          <ul className="mt-1 rounded-md bg-red-50 px-2 py-1 text-xs text-red-900 ring-1 ring-inset ring-red-200/80">
             {notes.map((note) => (
               <li key={note}>{note}</li>
             ))}
@@ -186,29 +203,7 @@ export function PolicyDetailsForm({
       {tab === null ? null : (
         <div className="rounded-b-lg bg-neutral-50/40 px-3.5">
           {flagged ? (
-            <div className="py-3">
-              <p className="text-xs font-semibold text-neutral-800">Datos por revisar</p>
-              <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                {Array.from(reviewNotes.keys(), (field) => (
-                  <li key={field}>
-                    <button
-                      type="button"
-                      className="rounded-sm py-1 text-left text-xs font-medium text-amber-900 underline underline-offset-2 hover:text-neutral-900 focus-visible:outline-2"
-                      onClick={() => {
-                        flushSync(() => {
-                          setTab(field === 'import' ? 'mas' : tabOfField(field));
-                        });
-                        const target = document.getElementById(`${reviewId}-${field}`);
-                        target?.focus({ preventScroll: true });
-                        target?.scrollIntoView({ block: 'nearest' });
-                      }}
-                    >
-                      Ir a {field === 'import' ? 'Notas de la importación' : fieldLabel(field)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <ReviewBanner pending={flow.pending} labelOf={labelOf} onStart={flow.start} />
           ) : null}
           {tabs
             .filter(({ id }) => id === tab)

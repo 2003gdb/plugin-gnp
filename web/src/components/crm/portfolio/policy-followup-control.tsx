@@ -15,6 +15,7 @@ import {
 } from '../attention-v2/helpers';
 import type { UndoToastController } from '../attention-v2/undo-toast';
 import { CheckIcon } from '../icons';
+import { canMarkPolicyCancelled, MarkCancelledButton } from './policy-cancel-button';
 
 const STATUS_LABEL: Record<FollowupStatus, string> = {
   pendiente: 'Pendiente',
@@ -60,6 +61,7 @@ export function PolicyFollowupItem(props: {
   readonly direct?: boolean | undefined;
   readonly showToast?: UndoToastController['show'] | undefined;
   readonly agentId?: string | undefined;
+  readonly policyUpdatedAt?: string | undefined;
   readonly onFollowupChange: (patch: FollowupStatusPatch) => void;
 }): JSX.Element {
   const { entry, fallbackContactId, agentId, onFollowupChange, showToast } = props;
@@ -202,24 +204,35 @@ export function PolicyFollowupItem(props: {
           ) : null}
         </div>
         {props.direct === true ? (
-          <button
-            ref={advanceRef}
-            type="button"
-            aria-label={`${next.label} · ${folio ?? reasonLabel}`}
-            aria-disabled={saving}
-            onClick={() => {
-              void handleChange(next.status, true);
-            }}
-            className="press ml-auto inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 text-left text-xs font-semibold text-slate-800 hover:border-slate-400 hover:bg-slate-100 focus-visible:outline-2 aria-disabled:cursor-wait"
-          >
-            {status === 'atendido' ? null : (
-              <span
-                aria-hidden="true"
-                className="size-3.5 shrink-0 rounded-full border border-[#798898] bg-white"
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+            {canMarkPolicyCancelled(entry) && props.policyUpdatedAt !== undefined ? (
+              <MarkCancelledButton
+                entry={entry}
+                contactId={contactId}
+                policyUpdatedAt={props.policyUpdatedAt}
+                agentId={agentId}
+                showToast={showToast}
               />
-            )}
-            {next.label}
-          </button>
+            ) : null}
+            <button
+              ref={advanceRef}
+              type="button"
+              aria-label={`${next.label} · ${folio ?? reasonLabel}`}
+              aria-disabled={saving}
+              onClick={() => {
+                void handleChange(next.status, true);
+              }}
+              className="press inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-2.5 py-1 text-left text-xs font-semibold text-slate-800 hover:border-slate-400 hover:bg-slate-100 focus-visible:outline-2 aria-disabled:cursor-wait"
+            >
+              {status === 'atendido' ? null : (
+                <span
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0 rounded-full border border-[#798898] bg-white"
+                />
+              )}
+              {next.label}
+            </button>
+          </div>
         ) : (
           <FollowupSelect
             label={`Seguimiento para ${reasonLabel}${detail === null ? '' : ` ${detail}`}`}
