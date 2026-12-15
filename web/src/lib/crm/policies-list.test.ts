@@ -70,6 +70,26 @@ describe('buildPolicyRows', () => {
     expect(find('999')).toEqual(['p2']);
     expect(find('nadie')).toEqual([]);
   });
+
+  it('finds a client despite a typo and puts the closest name first', () => {
+    const person = (id: string, name: string) => ({
+      ...contact,
+      id,
+      name,
+      phone: null,
+      search_text: name.toLowerCase(),
+    });
+    const raw = [
+      policy({ id: 'pa', policy_people: [{ contacts: person('c2', 'Maria Soto') }] }),
+      policy({ id: 'pb', policy_people: [{ contacts: person('c3', 'Mario Soto') }] }),
+      policy({ id: 'pc', policy_people: [{ contacts: person('c4', 'Juan Perez') }] }),
+    ];
+    const find = (q: string) =>
+      buildPolicyRows(raw, { snapshot: EMPTY_CARRIER_SNAPSHOT, today: TODAY, q }).map((r) => r.id);
+    expect(find('mario')).toEqual(['pb', 'pa']); // exact first, one typo after, no Juan
+    expect(find('marai soto')).toContain('pa');
+    expect(find('Mario Sotto')).toEqual(['pb', 'pa']);
+  });
 });
 
 describe('filterPolicyRows', () => {

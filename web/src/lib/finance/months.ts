@@ -35,8 +35,19 @@ export interface MonthTotals {
 }
 
 export interface MonthData extends MonthTotals {
-  /** Cobrado, Por cobrar, sin reporte, then "si renueva"; each by commission, largest first. */
+  /** Most urgent client first, then the client who pays most, then the dearest prima. */
   readonly rows: readonly MonthRow[];
+}
+
+/** Where each client first appears in Por atender (0 = the most urgent); clients not there are absent. */
+export function queuePositions(
+  items: readonly { readonly contactId: string | null }[],
+): Map<string, number> {
+  const positions = new Map<string, number>();
+  items.forEach(({ contactId }, at) => {
+    if (contactId !== null && !positions.has(contactId)) positions.set(contactId, at);
+  });
+  return positions;
 }
 
 export interface FinanceMonths {
@@ -48,11 +59,32 @@ export interface FinanceMonths {
 export const shiftMonth = (month: string, n: number): string =>
   monthOf(addMonths(`${month}-01`, n));
 
-const ORDER: readonly ReceiptStatus[] = ['cobrado', 'por_cobrar', 'sin_reporte', 'si_renueva'];
-const byRow = (a: MonthRow, b: MonthRow): number =>
-  a.status === b.status
-    ? b.commission - a.commission
-    : ORDER.indexOf(a.status) - ORDER.indexOf(b.status);
+/**
+ * One month's rows in the owner's order (2026-12-14): the client most urgent in Por atender first, then
+ * the client who pays most this month (all their policies added up, kept together), then the dearest
+ * prima. A row without a client counts as its own client.
+ */
+function sortRows(
+  rows: MonthRow[],
+  policies: readonly PolicyView[],
+  positions: ReadonlyMap<string, number>,
+): MonthRow[] {
+  const clientOf = (r: MonthRow): string =>
+    policies[r.policy]?.contactId ?? `policy:${policies[r.policy]?.id ?? ''}`;
+  const paid = new Map<string, number>();
+  for (const r of rows) paid.set(clientOf(r), (paid.get(clientOf(r)) ?? 0) + r.netPremium);
+  const urgency = (r: MonthRow): number => positions.get(clientOf(r)) ?? Number.MAX_SAFE_INTEGER;
+  const spent = (r: MonthRow): number => paid.get(clientOf(r)) ?? 0;
+  return rows.sort((a, b) => {
+    const steps = [
+      urgency(a) - urgency(b),
+      spent(b) - spent(a),
+      clientOf(a).localeCompare(clientOf(b)),
+      b.netPremium - a.netPremium,
+    ];
+    return steps.find((step) => step !== 0) ?? 0;
+  });
+}
 
 const TOTAL: Record<ReceiptStatus, keyof Omit<MonthTotals, 'month' | 'netPremium'>> = {
   cobrado: 'collected',
@@ -73,6 +105,7 @@ function totals(month: string, rows: readonly MonthRow[]): MonthTotals {
 export function groupByMonth(
   receipts: readonly StatusReceipt[],
   range: { readonly fromMonth: string; readonly toMonth: string },
+  positions: ReadonlyMap<string, number> = new Map(),
 ): FinanceMonths {
   const index = new Map<FinancePolicy, number>();
   const policies: PolicyView[] = [];
@@ -98,7 +131,7 @@ export function groupByMonth(
 
   const months: MonthData[] = [];
   for (let m = range.fromMonth; m <= range.toMonth; m = shiftMonth(m, 1)) {
-    const list = (rows.get(m) ?? []).sort(byRow);
+    const list = sortRows(rows.get(m) ?? [], policies, positions);
     months.push({ ...totals(m, list), rows: list });
   }
   return { policies, months };

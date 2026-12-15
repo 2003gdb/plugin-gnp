@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withStatus } from './collected';
+import { withStatus, type StatusReceipt } from './collected';
 import { groupByMonth, shiftMonth } from './months';
 import { receiptsForPolicy, type FinancePolicy } from './schedule';
 
@@ -49,6 +49,62 @@ describe('groupByMonth', () => {
       ['2027-04', 0, 100, 1],
     ]);
     expect(out.months[0]?.netPremium).toBe(1000);
+  });
+
+  describe('row order (owner, 2026-12-14)', () => {
+    const range = { fromMonth: '2027-02', toMonth: '2027-02', currentMonth: '2026-12' };
+    // One receipt of the month: who pays it, and its prima neta.
+    const receipt = (id: string, contactId: string | null, netPremium: number): StatusReceipt => ({
+      policy: { ...policy, id, contactId, clientName: contactId ?? 'Sin cliente' },
+      month: '2027-02',
+      netPremium,
+      commission: netPremium / 10,
+      projected: false,
+      estimated: false,
+      status: 'por_cobrar',
+    });
+    const order = (
+      receipts: StatusReceipt[],
+      positions: ReadonlyMap<string, number> = new Map(),
+    ): string[] => {
+      const out = groupByMonth(receipts, range, positions);
+      return (out.months[0]?.rows ?? []).map((r) => out.policies[r.policy]?.id ?? '');
+    };
+
+    it('puts the most urgent client of Por atender first, whatever it pays', () => {
+      const receipts = [receipt('rich', 'a', 5000), receipt('late', 'b', 100), receipt('mid', 'c', 900)];
+      const positions = new Map([
+        ['b', 0],
+        ['c', 1],
+      ]);
+      expect(order(receipts, positions)).toEqual(['late', 'mid', 'rich']);
+    });
+
+    it('then the client who pays most in the month, all their policies added up', () => {
+      const receipts = [
+        receipt('big-1', 'a', 3000),
+        receipt('single', 'b', 4000),
+        receipt('big-2', 'a', 2500),
+        receipt('small', 'c', 100),
+      ];
+      // a: 5500 across two policies, b: 4000, c: 100; each client's policies stay together.
+      expect(order(receipts)).toEqual(['big-1', 'big-2', 'single', 'small']);
+    });
+
+    it('then the most expensive prima within one client, and treats a row without client alone', () => {
+      const receipts = [
+        receipt('cheap', 'a', 1000),
+        receipt('dear', 'a', 3000),
+        receipt('orphan', null, 4000),
+      ];
+      expect(order(receipts)).toEqual(['dear', 'cheap', 'orphan']);
+    });
+
+    it('no longer groups by Cobrado, Por cobrar and the rest', () => {
+      const paid: StatusReceipt = { ...receipt('paid', 'a', 9000), status: 'cobrado' };
+      const open = receipt('open', 'b', 100);
+      expect(order([paid, open], new Map([['b', 0]]))).toEqual(['open', 'paid']);
+    });
   });
 
   it('keeps empty months', () => {

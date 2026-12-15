@@ -9,7 +9,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
 import { withStatus } from './collected';
 import { computeFollowupSavings, type FollowupSavings } from './followup-savings';
-import { groupByMonth, shiftMonth, type FinanceMonths } from './months';
+import { groupByMonth, queuePositions, shiftMonth, type FinanceMonths } from './months';
 import { loadPaidReceipts } from './paid-data';
 import { monthOf, policyAmounts, receiptsForPolicy, type FinancePolicy } from './schedule';
 
@@ -135,9 +135,10 @@ export async function loadFinance(
     currentMonth,
   };
   const scheduled = policies.flatMap((p) => receiptsForPolicy(p, range));
-  const grouped = groupByMonth(withStatus({ scheduled, paid, policies, range }), range);
-
   const queue = buildAttentionQueue({ ...inputs, today, hasBotEngine: false });
+  // Rows follow the order of Por atender: the client it asks to attend first comes first.
+  const positions = queuePositions([...queue.urgent, ...queue.next, ...queue.contacted]);
+  const grouped = groupByMonth(withStatus({ scheduled, paid, policies, range }), range, positions);
   const savings = computeFollowupSavings({
     today,
     openItems: [...queue.urgent, ...queue.next, ...queue.contacted],

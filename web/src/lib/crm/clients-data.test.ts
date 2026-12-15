@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Database } from '@/types/database';
 import {
   ACTION,
@@ -150,66 +150,74 @@ it('gets one filtered page with its policy summaries, then its dependents', asyn
   expect(page.rows[1]).toMatchObject({ policy: null, lines: [] });
 });
 
-function searchFixture(matches: string[]) {
-  const requests: { url: URL; method: string }[] = [];
+/** One agent with three clients; `exact` are the ids the serie, placas or póliza search finds. */
+function searchFixture(exact: string[] = []) {
+  const requests: URL[] = [];
+  const texts = [
+    { id: 'maria', search_text: 'maria lopez' },
+    { id: 'mario', search_text: 'mario lopez' },
+    { id: 'juan', search_text: 'juan perez' },
+  ];
   const db = createClient<Database>('https://crm.test', 'test-key', {
     global: {
-      fetch: (input, init) => {
+      fetch: (input) => {
         const url = new URL(input instanceof Request ? input.url : input);
-        requests.push({ url, method: init?.method ?? 'GET' });
+        requests.push(url);
         if (url.pathname.endsWith('/agent_portfolio_matches'))
-          return Promise.resolve(Response.json(matches));
-        if (url.search.includes('crm_search_text'))
-          return Promise.resolve(
-            Response.json(
-              { code: '42703', message: 'column contacts.crm_search_text does not exist' },
-              { status: 400 },
-            ),
-          );
-        return Promise.resolve(Response.json([]));
+          return Promise.resolve(Response.json(exact));
+        if (url.searchParams.has('group_main_id')) return Promise.resolve(Response.json([]));
+        const ids = url.searchParams.get('id');
+        if (ids === null) return Promise.resolve(Response.json(texts)); // the light scan
+        // The database answers in its own order, not the ranking's.
+        const rows = ids
+          .slice('in.('.length, -1)
+          .split(',')
+          .reverse()
+          .map((id) => ({
+            id,
+            name: id,
+            wa_id: null,
+            client_type: 'cliente',
+            insurers: [],
+            policy_people: [],
+          }));
+        return Promise.resolve(Response.json(rows));
       },
     },
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  return { db, requests };
+  const search = (q: string) =>
+    queryClients(db, 'owner-agent', {
+      query: { type: 'cliente', insurer: null, q, attention: null },
+      offset: 0,
+    });
+  return { search, requests };
 }
 
-it.each([{ matches: [] }, { matches: ['matched-client'] }])(
-  'preserves tenant, filters, related rows and pagination when the deployed search needs its old column ($matches)',
-  async ({ matches }) => {
-    const { db, requests } = searchFixture(matches);
-    const page = await queryClients(db, 'owner-agent', {
-      query: { type: 'cliente', insurer: 'GNP', q: 'María', attention: null },
-      offset: PAGE_SIZE,
-    });
-    expect(page).toEqual({ rows: [], more: false });
-    expect(requests.map(({ url }) => url.pathname)).toEqual([
-      '/rest/v1/rpc/agent_portfolio_matches',
-      '/rest/v1/contacts',
-      '/rest/v1/contacts',
-    ]);
-    const reads = requests.slice(1);
-    expect(reads.map(({ method }) => method)).toEqual(['GET', 'GET']);
-    for (const { url } of reads) {
-      expect(url.searchParams.get('agent_id')).toBe('eq.owner-agent');
-      expect(url.searchParams.get('client_type')).toBe('eq.cliente');
-      expect(url.searchParams.get('insurers')).toBe('cs.{GNP}');
-      expect(url.searchParams.get('offset')).toBe(String(PAGE_SIZE));
-      expect(url.searchParams.get('limit')).toBe(String(PAGE_SIZE + 1));
-    }
-    const normalized = reads.map(({ url }) =>
-      [...url.searchParams].map(([key, value]) => [
-        key.replace('crm_search_text', 'search_text'),
-        value.replace('crm_search_text', 'search_text'),
-      ]),
-    );
-    expect(normalized[0]).toEqual(normalized[1]);
-    const fallback = reads[1]?.url.searchParams;
-    expect(fallback?.get(matches.length === 0 ? 'search_text' : 'or')).toBe(
-      matches.length === 0 ? 'ilike.%maria%' : '(search_text.ilike.%maria%,id.in.(matched-client))',
-    );
-  },
-);
+describe('searching clients', () => {
+  it('finds names despite typos and lists the closest first', async () => {
+    const { search, requests } = searchFixture();
+    const page = await search('mario lopes');
+    expect(page.rows.map((r) => r.id)).toEqual(['mario', 'maria']);
+    expect(page.more).toBe(false);
+    const read = requests.find((url) => url.searchParams.get('id') !== null);
+    expect(read?.searchParams.get('id')).toBe('in.(mario,maria)');
+    expect(read?.searchParams.get('agent_id')).toBe('eq.owner-agent');
+    expect(read?.searchParams.get('client_type')).toBe('eq.cliente');
+  });
+
+  it('puts clients found by serie, placas or póliza first', async () => {
+    const { search } = searchFixture(['juan']);
+    const page = await search('mario');
+    expect(page.rows.map((r) => r.id)).toEqual(['juan', 'mario', 'maria']);
+  });
+
+  it('reads no clients when nothing is close', async () => {
+    const { search, requests } = searchFixture();
+    expect(await search('zzzzzz')).toEqual({ rows: [], more: false });
+    expect(requests.some((url) => url.searchParams.get('id') !== null)).toBe(false);
+  });
+});
 
 it('filters by estado across all contacts and sorts por_renovar by global urgency', async () => {
   const today = new Date();
