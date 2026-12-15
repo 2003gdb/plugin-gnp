@@ -27,6 +27,7 @@ import type {
 import {
   buildCarrierPolicySnapshot,
   EMPTY_CARRIER_SNAPSHOT,
+  withUnconfirmedPayments,
   type CarrierPolicySnapshot,
 } from './carrier-status';
 
@@ -41,8 +42,9 @@ async function loadSnapshot(
   const db = createAdminClient();
   const scope = await fetchUploadScope(db, agentId);
   if (scope === null || scope.rows.length === 0) return EMPTY_CARRIER_SNAPSHOT;
-  const [receipts, renewals, cancellations] = await Promise.all([
+  const [receipts, previousPending, renewals, cancellations] = await Promise.all([
     fetchReceipts(db, { agentId, uploadIds: scope.receiptUploadIds, policyNumbers }),
+    fetchReceipts(db, { agentId, uploadIds: scope.supersededPendingUploadIds, policyNumbers }),
     fetchRenewals(db, { agentId, uploadIds: scope.renewalUploadIds, policyNumbers }),
     fetchPolicyCancellations(db, {
       agentId,
@@ -50,7 +52,10 @@ async function loadSnapshot(
       policyNumbers,
     }),
   ]);
-  return buildCarrierPolicySnapshot(receipts, renewals, cancellations);
+  return withUnconfirmedPayments(
+    buildCarrierPolicySnapshot(receipts, renewals, cancellations),
+    previousPending,
+  );
 }
 
 /**

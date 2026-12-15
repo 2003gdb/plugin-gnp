@@ -56,6 +56,38 @@ describe('buildReceiptHistory', () => {
   });
 });
 
+describe('receipt whose payment is to confirm', () => {
+  // Real case, policy 761604727: the receipt left the pending report and is not in the paid one.
+  const toConfirm = receipt({
+    externalFolio: '031043282990',
+    reportKind: 'unconfirmed_payment',
+    carrierStatus: 'pendiente_exigible',
+    amountCentavos: 646741,
+    periodStart: '2026-12-21',
+    periodEnd: '2027-12-21',
+    channel: 'agent_collection',
+  });
+
+  it('shows "Pago por confirmar" with a hover explanation, between exigible and upcoming', () => {
+    const rows = buildReceiptHistory([
+      receipt({ externalFolio: 'next', periodStart: '2027-02-20' }),
+      toConfirm,
+      receipt({ externalFolio: 'due', carrierStatus: 'pendiente_exigible' }),
+    ]);
+    expect(rows.map((r) => [r.kind, r.badge])).toEqual([
+      ['exigible', 'Pendiente exigible'],
+      ['por_confirmar', 'Pago por confirmar'],
+      ['proximo', 'Próximo'],
+    ]);
+    expect(rows[1]?.hint).toContain('pagados');
+    expect(rows[0]?.hint).toBeNull();
+  });
+
+  it('is never offered as the next payment', () => {
+    expect(nextUpcomingReceipt([toConfirm])).toBeNull();
+  });
+});
+
 describe('nextUpcomingReceipt', () => {
   it('picks the earliest upcoming receipt with amount and auto-debit flag', () => {
     const next = nextUpcomingReceipt([

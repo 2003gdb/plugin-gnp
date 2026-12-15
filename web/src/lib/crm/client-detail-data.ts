@@ -10,11 +10,16 @@ import { logger } from '@/platform/logger';
 import type { Database } from '@/types/database';
 import { requireCrmReader } from './agenda-session';
 import { loadCarrierSnapshotForPolicies } from './attention-queue-data';
-import { classifyPolicy, mexicoToday, snapshotFor } from './carrier-status';
+import {
+  classifyPolicy,
+  mexicoToday,
+  snapshotFor,
+  type ReceiptObservationSummary,
+} from './carrier-status';
 import { contactLinks } from './client-links';
 import { EMPTY_CONTACT_LINKS, type ClientDetail, type ClientRecord } from './client-types';
 import { loadPortfolio } from './portfolio-data';
-import { carrierStateOf, type Portfolio } from './portfolio-types';
+import { carrierStateOf, type Portfolio, type PolicyCarrierReceipt } from './portfolio-types';
 import { contractedLines, contractedPolicies } from './policy-lines';
 
 type Db = SupabaseClient<Database>;
@@ -36,6 +41,24 @@ async function loadRenewedNumbers(
   return (data ?? [])
     .map((row) => row.previous_policy_number)
     .filter((num): num is string => num !== null);
+}
+
+function toCarrierReceipt(
+  r: ReceiptObservationSummary,
+  reportKind: PolicyCarrierReceipt['reportKind'] = r.report_kind,
+): PolicyCarrierReceipt {
+  return {
+    externalFolio: r.external_folio,
+    reportKind,
+    carrierStatus: r.carrier_status,
+    amountCentavos: r.amount_centavos ?? null,
+    currency: r.currency ?? 'MXN',
+    periodStart: r.period_start,
+    periodEnd: r.period_end,
+    paidOn: r.paid_on ?? null,
+    cancelledOn: r.cancelled_on ?? null,
+    channel: r.channel,
+  };
 }
 
 async function enrichPortfolioCarrierState(
@@ -61,11 +84,12 @@ async function enrichPortfolioCarrierState(
   }
   const today = mexicoToday();
   const policies = portfolio.policies.map((p) => {
-    const { receipts: rawReceipts, renewal, cancellation } = snapshotFor(
-      snapshot,
-      p.insurer,
-      p.policy_number,
-    );
+    const {
+      receipts: rawReceipts,
+      renewal,
+      cancellation,
+      unconfirmed,
+    } = snapshotFor(snapshot, p.insurer, p.policy_number);
     const c = classifyPolicy({
       policy: p,
       receipts: rawReceipts,
@@ -74,20 +98,12 @@ async function enrichPortfolioCarrierState(
       today,
       renewedPolicyNumbers: renewedNumbers,
     });
-    const carrier_receipts = rawReceipts
-      .filter((r) => !r.is_additional_contribution)
-      .map((r) => ({
-        externalFolio: r.external_folio,
-        reportKind: r.report_kind,
-        carrierStatus: r.carrier_status,
-        amountCentavos: r.amount_centavos ?? null,
-        currency: r.currency ?? 'MXN',
-        periodStart: r.period_start,
-        periodEnd: r.period_end,
-        paidOn: r.paid_on ?? null,
-        cancelledOn: r.cancelled_on ?? null,
-        channel: r.channel,
-      }));
+    // A cancelled policy has nothing left to pay, so a receipt to confirm would only be noise.
+    const toConfirm = c.state === 'cancelada' ? [] : unconfirmed;
+    const carrier_receipts = [
+      ...rawReceipts.filter((r) => !r.is_additional_contribution).map((r) => toCarrierReceipt(r)),
+      ...toConfirm.map((r) => toCarrierReceipt(r, 'unconfirmed_payment')),
+    ];
     return {
       ...p,
       carrier_state: carrierStateOf(c),

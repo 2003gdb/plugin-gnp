@@ -1,7 +1,8 @@
 // Pure helpers for displaying carrier-reported receipts and payment labels in the Pólizas tab.
 import type { PolicyCarrierReceipt } from '@/lib/crm/portfolio-types';
 
-export type ReceiptDisplayKind = 'rechazado' | 'exigible' | 'proximo' | 'pagado' | 'cancelado';
+export type ReceiptDisplayKind =
+  'rechazado' | 'exigible' | 'por_confirmar' | 'proximo' | 'pagado' | 'cancelado';
 
 export interface ReceiptDisplayRow {
   readonly key: string;
@@ -10,6 +11,8 @@ export interface ReceiptDisplayRow {
   readonly folioLabel: string;
   readonly dateLabel: string | null;
   readonly amountLabel: string | null;
+  /** Hover explanation for the badge, when the badge alone is not enough. */
+  readonly hint: string | null;
 }
 
 const MXN = new Intl.NumberFormat('es-MX', {
@@ -44,6 +47,7 @@ function formatDayMonthMx(iso: string | null): string | null {
 }
 
 export function classifyReceipt(r: PolicyCarrierReceipt): ReceiptDisplayKind {
+  if (r.reportKind === 'unconfirmed_payment') return 'por_confirmar';
   if (r.reportKind === 'paid_receipts' || r.carrierStatus === 'pagado') return 'pagado';
   if (r.reportKind === 'cancelled_receipts' || r.carrierStatus === 'cancelado') return 'cancelado';
   if (r.carrierStatus === 'rechazado') return 'rechazado';
@@ -54,17 +58,24 @@ export function classifyReceipt(r: PolicyCarrierReceipt): ReceiptDisplayKind {
 const KIND_ORDER: Record<ReceiptDisplayKind, number> = {
   rechazado: 0,
   exigible: 1,
-  proximo: 2,
-  pagado: 3,
-  cancelado: 4,
+  por_confirmar: 2,
+  proximo: 3,
+  pagado: 4,
+  cancelado: 5,
 };
 
 const KIND_BADGE: Record<ReceiptDisplayKind, string> = {
   rechazado: 'Rechazado',
   exigible: 'Pendiente exigible',
+  por_confirmar: 'Pago por confirmar',
   proximo: 'Próximo',
   pagado: 'Pagado',
   cancelado: 'Cancelado',
+};
+
+const KIND_HINT: Partial<Record<ReceiptDisplayKind, string>> = {
+  por_confirmar:
+    'Ya no aparece en los recibos pendientes de la aseguradora ni en los pagados. Probablemente se pagó; confírmalo en su portal.',
 };
 
 function receiptDateLabel(r: PolicyCarrierReceipt, kind: ReceiptDisplayKind): string | null {
@@ -110,6 +121,7 @@ export function buildReceiptHistory(
       folioLabel: `Recibo ${r.externalFolio}`,
       dateLabel: receiptDateLabel(r, kind),
       amountLabel: formatCentavos(r.amountCentavos, r.currency),
+      hint: KIND_HINT[kind] ?? null,
     };
   });
 }

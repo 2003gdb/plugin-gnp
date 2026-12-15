@@ -23,12 +23,27 @@ export interface UploadScope {
   readonly receiptUploadIds: readonly string[];
   readonly renewalUploadIds: readonly string[];
   readonly cancellationUploadIds: readonly string[];
+  /** Older pending snapshots in the window: read only to see which receipts left the report. */
+  readonly supersededPendingUploadIds: readonly string[];
   /** Every active upload, for the "última carga" freshness. */
   readonly rows: readonly QueueUploadRow[];
 }
 
 function isSnapshotKind(kind: CarrierReportKind): boolean {
   return kind === 'pending_receipts' || kind === 'renewals';
+}
+
+/** Pending snapshots inside the window that are not the chosen one for their report. */
+function supersededPending(
+  active: readonly UploadMeta[],
+  chosen: ReadonlySet<UploadMeta>,
+  cutoff: string,
+): string[] {
+  return active
+    .filter(
+      (u) => u.report_kind === 'pending_receipts' && u.uploaded_at >= cutoff && !chosen.has(u),
+    )
+    .map((u) => u.id);
 }
 
 export function selectUploadScope(
@@ -45,6 +60,20 @@ export function selectUploadScope(
     const prev = latest.get(key);
     if (prev === undefined || u.uploaded_at > prev.uploaded_at) latest.set(key, u);
   }
+  // Uploads saved before reports were tagged have no source report. They are the same report as a
+  // later tagged one of the same carrier and kind, so the tagged one replaces them.
+  for (const [key, legacy] of latest) {
+    if (legacy.source_report !== null) continue;
+    const replaced = [...latest.values()].some(
+      (u) =>
+        u.source_report !== null &&
+        u.carrier === legacy.carrier &&
+        u.report_kind === legacy.report_kind &&
+        u.uploaded_at > legacy.uploaded_at,
+    );
+    if (replaced) latest.delete(key);
+  }
+  const supersededPendingUploadIds = supersededPending(active, new Set(latest.values()), cutoff);
   const receiptUploadIds: string[] = [];
   const renewalUploadIds: string[] = [];
   const cancellationUploadIds: string[] = [];
@@ -63,6 +92,7 @@ export function selectUploadScope(
     receiptUploadIds,
     renewalUploadIds,
     cancellationUploadIds,
+    supersededPendingUploadIds,
     rows: active.map((u) => ({
       carrier: u.carrier,
       report_kind: u.report_kind,
