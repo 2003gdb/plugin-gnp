@@ -29,11 +29,11 @@ export function SavingsStrip({
   savings: FollowupSavings;
   attentionHref: string;
 }): JSX.Element {
-  const { saved, atRisk, lost } = savings;
+  const { saved, atRisk } = savings;
   return (
     <section
       aria-label="Seguimiento de clientes"
-      className="grid divide-y divide-neutral-200/80 rounded-xl border border-neutral-200/80 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+      className="grid divide-y divide-neutral-200/80 rounded-xl border border-neutral-200/80 sm:grid-cols-2 sm:divide-x sm:divide-y-0"
     >
       <Figure label="Ahorraste" amount={saved.amount} tone="text-emerald-700">
         {saved.count === 0
@@ -51,11 +51,6 @@ export function SavingsStrip({
             {plural(atRisk.count, 'cliente por atender', 'clientes por atender')}
           </Link>
         )}
-      </Figure>
-      <Figure label="No se recuperó" amount={lost.amount} tone="text-neutral-500">
-        {lost.count === 0
-          ? 'Ninguna póliza cancelada'
-          : plural(lost.count, 'póliza cancelada', 'pólizas canceladas')}
       </Figure>
     </section>
   );
