@@ -64,4 +64,26 @@ describe('selectUploadScope', () => {
     );
     expect([...scope.receiptUploadIds].sort()).toEqual(['a', 'b']);
   });
+
+  // Superseded pending snapshots are read only to see which receipts left the report.
+  it('lists the superseded pending snapshots inside the event window', () => {
+    const scope = selectUploadScope(
+      [
+        upload('legacy', null, '2026-12-08T22:33:47Z'),
+        upload('new', 'gnp_pendientes', '2026-12-14T22:09:56Z'),
+        upload('ancient', 'gnp_pendientes', '2026-06-01T00:00:00Z'),
+      ],
+      '2026-12-15',
+    );
+    expect(scope.receiptUploadIds).toEqual(['new']);
+    expect(scope.supersededPendingUploadIds).toEqual(['legacy']);
+  });
+
+  it('has none when only one snapshot exists', () => {
+    const scope = selectUploadScope(
+      [upload('a', 'gnp_pendientes', '2026-12-14T00:00:00Z')],
+      '2026-12-15',
+    );
+    expect(scope.supersededPendingUploadIds).toEqual([]);
+  });
 });

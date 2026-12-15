@@ -45,6 +45,8 @@ export interface CarrierPolicySnapshot {
   readonly receiptsByPolicy: ReadonlyMap<string, readonly ReceiptObservationSummary[]>;
   readonly renewalByPolicy: ReadonlyMap<string, RenewalObservationSummary>;
   readonly cancellationByPolicy: ReadonlyMap<string, PolicyCancellationSummary>;
+  /** Receipts that left the pending report with no paid or cancelled trace: payment to confirm. */
+  readonly unconfirmedByPolicy: ReadonlyMap<string, readonly ReceiptObservationSummary[]>;
 }
 
 /** What the carrier reported for one policy (matched by insurer key + policy number key). */
@@ -56,12 +58,14 @@ export function snapshotFor(
   readonly receipts: readonly ReceiptObservationSummary[];
   readonly renewal: RenewalObservationSummary | undefined;
   readonly cancellation: PolicyCancellationSummary | undefined;
+  readonly unconfirmed: readonly ReceiptObservationSummary[];
 } {
   const key = carrierPolicyKey(insurer, policyNumber);
   return {
     receipts: snapshot.receiptsByPolicy.get(key) ?? [],
     renewal: snapshot.renewalByPolicy.get(key),
     cancellation: snapshot.cancellationByPolicy.get(key),
+    unconfirmed: snapshot.unconfirmedByPolicy.get(key) ?? [],
   };
 }
 
@@ -83,6 +87,7 @@ export const EMPTY_CARRIER_SNAPSHOT: CarrierPolicySnapshot = {
   receiptsByPolicy: new Map(),
   renewalByPolicy: new Map(),
   cancellationByPolicy: new Map(),
+  unconfirmedByPolicy: new Map(),
 };
 
 const REPORT_KIND_TIE_PRIORITY: Readonly<Record<ReceiptObservationSummary['report_kind'], number>> =
@@ -169,6 +174,29 @@ export function deduplicateLatestCancellations<T extends PolicyCancellationSumma
   return latest;
 }
 
+/**
+ * Receipts seen in a superseded pending report that the current reports no longer carry: not
+ * pending, not paid, not cancelled. The carrier does not say why (e.g. GNP lists a receipt as paid
+ * only once its period starts), so the portal asks the agent to confirm instead of guessing.
+ */
+function unconfirmedByPolicyKey(
+  previousPending: readonly ReceiptObservationSummary[],
+  latestReceipts: ReadonlyMap<string, ReceiptObservationSummary>,
+): Map<string, ReceiptObservationSummary[]> {
+  const unseen = deduplicateLatestReceipts(
+    previousPending.filter((r) => r.report_kind === 'pending_receipts'),
+  );
+  const out = new Map<string, ReceiptObservationSummary[]>();
+  for (const [folioKey, obs] of unseen) {
+    if (obs.is_additional_contribution || latestReceipts.has(folioKey)) continue;
+    const key = carrierPolicyKey(obs.carrier, obs.policy_number);
+    const group = out.get(key);
+    if (group === undefined) out.set(key, [obs]);
+    else group.push(obs);
+  }
+  return out;
+}
+
 /** Builds a policy-indexed snapshot from raw active (non-rolled-back) carrier observations. */
 export function buildCarrierPolicySnapshot(
   receipts: readonly ReceiptObservationSummary[],
@@ -187,5 +215,18 @@ export function buildCarrierPolicySnapshot(
     receiptsByPolicy,
     renewalByPolicy: deduplicateLatestRenewals(renewals),
     cancellationByPolicy: deduplicateLatestCancellations(cancellations),
+    unconfirmedByPolicy: new Map(),
   };
+}
+
+/** The same snapshot plus the receipts that left the pending report since `previousPending`. */
+export function withUnconfirmedPayments(
+  snapshot: CarrierPolicySnapshot,
+  previousPending: readonly ReceiptObservationSummary[],
+): CarrierPolicySnapshot {
+  const current = new Map<string, ReceiptObservationSummary>();
+  for (const group of snapshot.receiptsByPolicy.values()) {
+    for (const r of group) current.set(`${insurerKey(r.carrier)}|${r.external_folio}`, r);
+  }
+  return { ...snapshot, unconfirmedByPolicy: unconfirmedByPolicyKey(previousPending, current) };
 }

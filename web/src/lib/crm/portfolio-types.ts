@@ -22,10 +22,14 @@ export function carrierStateOf(c: PolicyClassification): PolicyCarrierState {
     reasonDetail: c.reasonDetail ?? null,
   };
 }
-/** One carrier-reported receipt (paid, pending, rejected, cancelled) for a policy. */
+/**
+ * One carrier-reported receipt (paid, pending, rejected, cancelled) for a policy. `unconfirmed_payment`
+ * is a pending receipt that left the carrier's report with no paid or cancelled trace.
+ */
 export interface PolicyCarrierReceipt {
   readonly externalFolio: string;
-  readonly reportKind: 'pending_receipts' | 'paid_receipts' | 'cancelled_receipts';
+  readonly reportKind:
+    'pending_receipts' | 'paid_receipts' | 'cancelled_receipts' | 'unconfirmed_payment';
   readonly carrierStatus: string | null;
   readonly amountCentavos: number | null;
   readonly currency: string;

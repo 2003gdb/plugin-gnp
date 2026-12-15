@@ -23,12 +23,27 @@ export interface UploadScope {
   readonly receiptUploadIds: readonly string[];
   readonly renewalUploadIds: readonly string[];
   readonly cancellationUploadIds: readonly string[];
+  /** Older pending snapshots in the window: read only to see which receipts left the report. */
+  readonly supersededPendingUploadIds: readonly string[];
   /** Every active upload, for the "última carga" freshness. */
   readonly rows: readonly QueueUploadRow[];
 }
 
 function isSnapshotKind(kind: CarrierReportKind): boolean {
   return kind === 'pending_receipts' || kind === 'renewals';
+}
+
+/** Pending snapshots inside the window that are not the chosen one for their report. */
+function supersededPending(
+  active: readonly UploadMeta[],
+  chosen: ReadonlySet<UploadMeta>,
+  cutoff: string,
+): string[] {
+  return active
+    .filter(
+      (u) => u.report_kind === 'pending_receipts' && u.uploaded_at >= cutoff && !chosen.has(u),
+    )
+    .map((u) => u.id);
 }
 
 export function selectUploadScope(
@@ -58,6 +73,7 @@ export function selectUploadScope(
     );
     if (replaced) latest.delete(key);
   }
+  const supersededPendingUploadIds = supersededPending(active, new Set(latest.values()), cutoff);
   const receiptUploadIds: string[] = [];
   const renewalUploadIds: string[] = [];
   const cancellationUploadIds: string[] = [];
@@ -76,6 +92,7 @@ export function selectUploadScope(
     receiptUploadIds,
     renewalUploadIds,
     cancellationUploadIds,
+    supersededPendingUploadIds,
     rows: active.map((u) => ({
       carrier: u.carrier,
       report_kind: u.report_kind,

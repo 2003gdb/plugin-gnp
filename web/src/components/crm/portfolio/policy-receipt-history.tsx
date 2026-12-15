@@ -6,6 +6,7 @@ import { PortfolioKeyValues } from './section';
 const BADGE_STYLE: Record<ReceiptDisplayKind, string> = {
   rechazado: 'bg-red-50 text-red-700',
   exigible: 'bg-amber-50 text-amber-800',
+  por_confirmar: 'bg-white text-neutral-700 ring-1 ring-neutral-300',
   proximo: 'bg-neutral-100 text-neutral-600',
   pagado: 'bg-emerald-50 text-emerald-700',
   cancelado: 'bg-neutral-100 text-neutral-500 line-through',
@@ -31,6 +32,7 @@ export function PolicyReceiptHistory({
           >
             <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
               <span
+                title={r.hint ?? undefined}
                 className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${BADGE_STYLE[r.kind]}`}
               >
                 {r.badge}
