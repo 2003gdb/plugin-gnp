@@ -1,8 +1,6 @@
 // What following up clients is worth (owner, 2026-12-13):
 // - Ahorraste: items marked Contactado or Atendido that a later insurer report shows paid or renewed.
 // - Por recuperar: Por atender items still open (Pendiente and Contactado).
-// - No se recuperó: policies cancelled after an unpaid-receipt alert nobody marked. A cancellation the
-//   agent confirms ("Cancelada" in Por atender, or the policy form) is a normal case, never counted.
 // Pure: it reads the same rows as the attention queue and never writes.
 import type {
   AttentionTaskItem,
@@ -10,23 +8,17 @@ import type {
   QueueReceiptRow,
   QueueRenewalRow,
 } from '@/lib/crm/attention-queue';
-import {
-  nextTermCommission,
-  policyAmounts,
-  remainingTermCommission,
-  type FinancePolicy,
-} from './schedule';
+import { nextTermCommission, remainingTermCommission, type FinancePolicy } from './schedule';
 
 export interface SavingsFigure {
   readonly amount: number;
-  /** Distinct clients (Ahorraste, Por recuperar) or policies (No se recuperó). */
+  /** Distinct clients. */
   readonly count: number;
 }
 
 export interface FollowupSavings {
   readonly saved: SavingsFigure;
   readonly atRisk: SavingsFigure;
-  readonly lost: SavingsFigure;
 }
 
 export interface SavingsInput {
@@ -67,13 +59,6 @@ export function parseItemKey(key: string): ItemKey | null {
 
 const isPaid = (r: QueueReceiptRow): boolean =>
   r.report_kind === 'paid_receipts' || r.paid_on !== null;
-
-// An unpaid receipt the agent could have chased. A cancellation by itself is not one: a confirmed
-// cancellation is a normal case, not lost money (owner, 2026-12-14).
-const isAlert = (r: QueueReceiptRow): boolean =>
-  r.report_kind === 'pending_receipts' &&
-  (r.channel === 'agent_collection' ||
-    (r.channel === 'bank_debit' && r.carrier_status === 'rechazado'));
 
 function receiptPeriod(receipts: readonly QueueReceiptRow[], key: ItemKey): string | null {
   const match = receipts.find(
@@ -207,47 +192,11 @@ function tallySaved(
   return tally.figure();
 }
 
-/** Policy numbers the agent marked Contactado or Atendido at least once. */
-function followedNumbers(followups: readonly QueueFollowupRow[]): Set<string> {
-  const followed = new Set<string>();
-  for (const f of followups) {
-    const key = f.undone_at === null ? parseItemKey(f.item_key) : null;
-    if (key !== null) followed.add(key.policyNumber);
-  }
-  return followed;
-}
-
-/** The first day each policy showed an alert in an insurer report. */
-function firstAlerts(receipts: readonly QueueReceiptRow[]): Map<string, string> {
-  const alerted = new Map<string, string>();
-  for (const r of receipts) {
-    if (isAlert(r) && !alerted.has(r.policy_number)) {
-      alerted.set(r.policy_number, r.period_start ?? r.observed_at.slice(0, 10));
-    }
-  }
-  return alerted;
-}
-
-function tallyLost(input: SavingsInput): SavingsFigure {
-  const followed = followedNumbers(input.followups);
-  const alerted = firstAlerts(input.receipts);
-  const tally = new Tally();
-  for (const policy of input.policies) {
-    const number = policy.policyNumber ?? '';
-    const since = alerted.get(number);
-    const counts = policy.cancelled && since !== undefined && !followed.has(number);
-    if (!counts || policyAmounts(policy) === null) continue;
-    tally.add(remainingTermCommission(policy, policy.cancelDate ?? since), policy.id);
-  }
-  return tally.figure();
-}
-
 export function computeFollowupSavings(input: SavingsInput): FollowupSavings {
   const index = indexPolicies(input.policies);
   const atRisk = tallyAtRisk(input, index);
   return {
     saved: tallySaved(input, index, atRisk.openKeys),
     atRisk: atRisk.figure,
-    lost: tallyLost(input),
   };
 }
