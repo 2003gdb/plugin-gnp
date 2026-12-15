@@ -10,7 +10,7 @@ import type { ClientDetail } from '@/lib/crm/client-types';
 import type { ClientField } from '@/lib/crm/field';
 import { fieldDef, parseFieldValue, type Entity } from '@/lib/crm/portfolio-fields';
 import { patchPortfolio } from '@/lib/crm/portfolio-types';
-import { UndoToast, useUndoToast } from './attention-v2/undo-toast';
+import { UndoToast, useUndoToast, type NextAction } from './attention-v2/undo-toast';
 import { createContactEditor } from './contact-editor';
 import { ReloadIcon } from './icons';
 import {
@@ -31,6 +31,12 @@ export interface RowTarget {
   readonly updatedAt: string;
 }
 
+export interface ReviewStep {
+  readonly message: string;
+  readonly next?: NextAction | undefined;
+}
+type SaveHook = (field: string) => ReviewStep | null;
+
 interface Editing {
   readonly readOnly: boolean;
   /** Commercial fields (name and lines) are the agent's only. */
@@ -39,6 +45,8 @@ interface Editing {
   readonly blocked: boolean;
   readonly reload: () => void;
   readonly showToast: ReturnType<typeof useUndoToast>['show'];
+  /** A policy form's review flow (by policy id): told which field just saved, it may offer the next one. */
+  readonly setSaveHook: (rowId: string, hook: SaveHook | null) => void;
   readonly restoredPolicyFields: ReadonlyMap<string, number>;
   save(field: ClientField, value: unknown, patch: Partial<ClientDetail>): Promise<Result>;
   /** A profile or quote field: the agent, or an admin in "ver como". */
@@ -161,6 +169,7 @@ export function ContactEditing({
     () => new Map(),
   );
   const toast = useUndoToast(8000);
+  const saveHooks = useRef(new Map<string, SaveHook>());
   const reportSave = useSave();
   const latest = useRef({ detail, onChange });
   useEffect(() => {
@@ -261,9 +270,14 @@ export function ContactEditing({
     const normalized = typeof parsed.value === 'object' ? raw : String(parsed.value);
     const value = parsed.value === null ? '' : normalized;
     return policyHistory.save({ target, field, raw: value }, policyIO, (change) => {
-      toast.show('Cambio guardado', () => {
-        undoPolicyEdit(change);
-      });
+      const step = saveHooks.current.get(target.id)?.(field) ?? null;
+      toast.show(
+        step?.message ?? 'Cambio guardado',
+        () => {
+          undoPolicyEdit(change);
+        },
+        step?.next,
+      );
     });
   }
 
@@ -277,12 +291,16 @@ export function ContactEditing({
         save,
         saveRow,
         showToast: toast.show,
+        setSaveHook: (rowId, hook) => {
+          if (hook === null) saveHooks.current.delete(rowId);
+          else saveHooks.current.set(rowId, hook);
+        },
         restoredPolicyFields,
       }}
     >
       {blocked ? <Blocked onReload={onReload} /> : null}
       {children}
-      <UndoToast notice={toast.notice} onUndo={toast.runUndo} />
+      <UndoToast notice={toast.notice} onUndo={toast.runUndo} onNext={toast.runNext} />
     </EditingContext>
   );
 }

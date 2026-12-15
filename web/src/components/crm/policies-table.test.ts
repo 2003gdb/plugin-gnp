@@ -20,6 +20,7 @@ function makePolicy(overrides: Partial<PolicyListRow> = {}): PolicyListRow {
     urgencyDays: 200,
     urgencyReason: null,
     endOn: '2027-06-01',
+    cancelled: false,
     ...overrides,
   };
 }
@@ -64,5 +65,20 @@ describe('policySummary', () => {
       insurers: ['GNP', 'Quálitas'],
     });
     expect(policySummary(rows, 'otro')).toBeUndefined();
+  });
+});
+
+describe('cancellation tag', () => {
+  const cancelled = { state: 'cancelada' as const, urgencyReason: 'Cancelada' };
+
+  it('says "Cancelación reportada" until the agent confirms the cancellation', () => {
+    const html = render([makePolicy(cancelled)]);
+    expect(html).toContain('Cancelación reportada');
+  });
+
+  it('says "Cancelada" once the agent confirmed it', () => {
+    const html = render([makePolicy({ ...cancelled, cancelled: true })]);
+    expect(html).toContain('Cancelada');
+    expect(html).not.toContain('Cancelación reportada');
   });
 });

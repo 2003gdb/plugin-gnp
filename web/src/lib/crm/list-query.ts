@@ -4,6 +4,7 @@ import { CLIENT_TYPES, LINES } from '@/types';
 import type { ClientType, Line } from '@/types';
 import { REASONS, type Reason } from './attention-reasons';
 import { isPortfolioState, type PortfolioState } from './carrier-status';
+import { normalizeSearch } from './fuzzy';
 
 /** The "Por atender" tab: every bot conversation that needs César, or one reason only. */
 export type AttentionFilter = 'todas' | Reason;
@@ -136,14 +137,7 @@ export function listPaths(viewAs?: string): ListPaths {
  * column: lowercase, no accents, no dashes (plates). Wildcards and PostgREST separators are dropped.
  */
 export function searchPattern(q: string): string | null {
-  const clean = q
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .replace(/-/g, '')
-    .replace(/[,()%_*\\:."']/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const clean = normalizeSearch(q);
   return clean === '' ? null : `%${clean}%`;
 }
 

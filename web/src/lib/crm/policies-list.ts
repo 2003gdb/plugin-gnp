@@ -10,7 +10,8 @@ import {
   type CarrierPolicySnapshot,
   type PortfolioState,
 } from './carrier-status';
-import { searchPattern, type ListQuery } from './list-query';
+import { fuzzyMatcher, normalizeSearch } from './fuzzy';
+import type { ListQuery } from './list-query';
 
 export interface RawPolicy {
   readonly id: string;
@@ -51,31 +52,33 @@ export interface PolicyListRow {
   readonly urgencyDays: number | null;
   readonly urgencyReason: string | null;
   readonly endOn: string | null;
+  /** The agent confirmed the cancellation (the carrier's report alone does not). */
+  readonly cancelled: boolean;
 }
 
-/** Same normalization as contacts.search_text: lowercase, no accents, no dashes. */
-const normalize = (text: string): string => searchPattern(text)?.slice(1, -1) ?? '';
-
-function matchesSearch(raw: RawPolicy, term: string): boolean {
-  const person = raw.policy_people[0]?.contacts;
-  const haystack = normalize(
-    [person?.name, person?.search_text, person?.phone, raw.policy_number].join(' '),
-  );
-  return haystack.includes(term);
-}
-
-/** Current policies (renewed terms left out), sorted most urgent first; `q` narrows by search. */
+/**
+ * Current policies (renewed terms left out), sorted most urgent first. `q` narrows by fuzzy search
+ * (a typo or two still finds the person) and then puts the closest match first, urgency breaking ties.
+ */
 export function buildPolicyRows(
   raw: readonly RawPolicy[],
   { snapshot, today, q = '' }: { snapshot: CarrierPolicySnapshot; today: string; q?: string },
 ): PolicyListRow[] {
   const renewed = new Set(raw.flatMap((p) => p.previous_policy_number ?? []));
-  const term = normalize(q);
+  const searching = normalizeSearch(q) !== '';
+  const match = fuzzyMatcher(q);
+  const scores = new Map<string, number>();
   const rows = raw.flatMap((p): PolicyListRow[] => {
     const person = p.policy_people[0]?.contacts;
     if (person == null) return [];
     if (p.policy_number !== null && renewed.has(p.policy_number)) return [];
-    if (term !== '' && !matchesSearch(p, term)) return [];
+    if (searching) {
+      const score = match(
+        [person.name, person.search_text, person.phone, p.policy_number].join(' '),
+      );
+      if (score === 0) return [];
+      scores.set(p.id, score);
+    }
     const number = p.policy_number;
     const { receipts, renewal, cancellation } = snapshotFor(snapshot, p.insurer, number);
     const c = classifyPolicy({
@@ -102,15 +105,18 @@ export function buildPolicyRows(
         urgencyDays: c.daysUntil,
         urgencyReason: c.reason,
         endOn: p.end_on,
+        cancelled: p.cancelled,
       },
     ];
   });
-  return rows.sort((a, b) =>
-    compareClientUrgency(
+  return rows.sort((a, b) => {
+    const closer = (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0);
+    if (closer !== 0) return closer;
+    return compareClientUrgency(
       { urgencyRank: a.urgencyRank, urgencyDays: a.urgencyDays, name: a.clientName },
       { urgencyRank: b.urgencyRank, urgencyDays: b.urgencyDays, name: b.clientName },
-    ),
-  );
+    );
+  });
 }
 
 /** The Pólizas filters other than search: insurer, ramo, estado and the client's stage. */

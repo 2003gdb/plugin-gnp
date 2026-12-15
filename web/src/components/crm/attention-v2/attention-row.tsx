@@ -4,8 +4,9 @@
 // (opens ClientDrawer), status/reason pill, and compact right contact controls.
 import type { JSX } from 'react';
 import type { Tab } from '@/lib/crm/list-query';
-import { REJECTED_PAYMENT_LABEL } from '../policy-state-pill';
+import { REJECTED_PAYMENT_LABEL, REPORTED_CANCELLATION_LABEL } from '../policy-state-pill';
 import { AttentionInfo } from './attention-info';
+import { NAME_COLUMN, PolicyCell } from './attention-policy-cell';
 import { RowContactActions, type PhoneSavedPayload } from './attention-row-actions';
 import {
   followupStatusInfo,
@@ -121,7 +122,7 @@ function ClientNameCell(props: {
   readonly onPrefetchClient: (contactId: string) => void;
 }): JSX.Element {
   const { item } = props.entry;
-  const baseClass = `min-w-0 flex-1 truncate py-1 text-left text-[13.5px] font-medium tracking-[-0.006em] ${
+  const baseClass = `${NAME_COLUMN} truncate py-1 text-left text-[13.5px] font-medium tracking-[-0.006em] ${
     props.struck
       ? 'text-neutral-400 line-through'
       : 'text-neutral-900 hover:text-black hover:underline hover:decoration-neutral-300 hover:underline-offset-[3px]'
@@ -195,7 +196,7 @@ function StatusTag({ entry }: { readonly entry: QueueEntry }): JSX.Element {
     : category === 'rechazo'
       ? REJECTED_PAYMENT_LABEL
       : category === 'cancelacion'
-        ? 'Cancelada'
+        ? REPORTED_CANCELLATION_LABEL
         : shortTag;
   return (
     <AttentionInfo label={text} text={followupStatusInfo(entry)}>
@@ -211,8 +212,12 @@ export function AttentionRow(props: AttentionRowProps): JSX.Element {
   const { entry, isCue, isCompleting, isLeaving, readOnly } = props;
   const checked = entry.status !== 'pendiente' || isCompleting;
   const canToggle = !readOnly && entry.item.contactId !== null && !isCompleting;
+  // A cancellation's cause is not repeated beside the name (owner, 2026-12-14); the tag explains it.
   const detailLabel =
-    entry.item.detail ?? (props.showReceiptDetail === true ? pendingItemDetail(entry.item) : null);
+    entry.item.category === 'cancelacion'
+      ? null
+      : (entry.item.detail ??
+        (props.showReceiptDetail === true ? pendingItemDetail(entry.item) : null));
 
   return (
     <li
@@ -239,6 +244,7 @@ export function AttentionRow(props: AttentionRowProps): JSX.Element {
         onOpenClient={props.onOpenClient}
         onPrefetchClient={props.onPrefetchClient}
       />
+      <PolicyCell entry={entry} />
       <StatusTag entry={entry} />
       <RowContactActions {...props} />
     </li>

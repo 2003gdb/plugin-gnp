@@ -24,7 +24,7 @@ import { contractedLines } from './policy-lines';
 import { clientAge } from './client-age';
 import { withDependents } from './client-dependents';
 import type { ClientPage, ClientRow } from './client-types';
-import { compatibleContactSearch, type ContactSearchColumn } from './contact-search';
+import { collectRanked, rankedClientIds } from './clients-ranked';
 
 export const PAGE_SIZE = 50;
 const STATE_SCAN_BATCH = 500;
@@ -50,12 +50,13 @@ function clientsQuery(
     query,
     from,
     to,
-    search,
+    ids,
   }: {
     query: ListQuery;
     from: number;
     to: number;
-    search?: { pattern: string; matches: string[]; column: ContactSearchColumn };
+    /** Only these clients (the ranked search results). */
+    ids?: readonly string[];
   },
 ) {
   const contacts = db.from('contacts');
@@ -78,13 +79,7 @@ function clientsQuery(
           })
         : q.eq('matching_line.policies.line', query.line);
   }
-  if (search !== undefined) {
-    const { column, pattern, matches } = search;
-    q =
-      matches.length === 0
-        ? q.ilike(column, pattern)
-        : q.or(`${column}.ilike.${pattern},id.in.(${matches.join(',')})`);
-  }
+  if (ids !== undefined) q = q.in('id', ids);
   return q;
 }
 
@@ -126,17 +121,10 @@ async function fetchContactRange(
     readonly query: ListQuery;
     readonly from: number;
     readonly to: number;
-    readonly pattern: string | null;
-    readonly matches: string[];
+    readonly ids?: readonly string[];
   },
 ): Promise<RawContactRow[]> {
-  const { query, from, to, pattern, matches } = params;
-  const { data, error } =
-    pattern === null
-      ? await clientsQuery(db, agentId, { query, from, to })
-      : await compatibleContactSearch((column) =>
-          clientsQuery(db, agentId, { query, from, to, search: { column, pattern, matches } }),
-        );
+  const { data, error } = await clientsQuery(db, agentId, params);
   if (error !== null) {
     logger.error('clients_list_failed', { code: error.code });
     throw new Error('No se pudieron cargar los clientes.');
@@ -144,25 +132,36 @@ async function fetchContactRange(
   return data;
 }
 
-async function fetchAllMatchingContacts(
+/**
+ * The clients matching the filters. With a search (`ranking`: ids, closest first) they come in that
+ * order, reading ids a chunk at a time until `need` rows are found; without one, in the list's order.
+ */
+async function fetchContacts(
   db: Db,
   agentId: string,
   params: {
     readonly query: ListQuery;
-    readonly pattern: string | null;
-    readonly matches: string[];
+    readonly ranking: readonly string[] | null;
+    readonly need: number;
   },
 ): Promise<RawContactRow[]> {
+  const { query, ranking, need } = params;
+  if (ranking !== null) {
+    return collectRanked(ranking, need, (ids) =>
+      fetchContactRange(db, agentId, { query, from: 0, to: ids.length - 1, ids }),
+    );
+  }
   const rows: RawContactRow[] = [];
-  for (let from = 0; ; from += STATE_SCAN_BATCH) {
+  for (let from = 0; rows.length < need; from += STATE_SCAN_BATCH) {
     const batch = await fetchContactRange(db, agentId, {
-      ...params,
+      query,
       from,
       to: from + STATE_SCAN_BATCH - 1,
     });
     rows.push(...batch);
-    if (batch.length < STATE_SCAN_BATCH) return rows;
+    if (batch.length < STATE_SCAN_BATCH) break;
   }
+  return rows;
 }
 
 async function portfolioMatches(db: Db, agentId: string, pattern: string): Promise<string[]> {
@@ -173,6 +172,14 @@ async function portfolioMatches(db: Db, agentId: string, pattern: string): Promi
   if (matches.error !== null)
     logger.error('portfolio_matches_failed', { code: matches.error.code });
   return matches.error === null ? matches.data : [];
+}
+
+/** Client ids for a search, closest first (fuzzy, owner 2026-12-14); null when nothing is searched. */
+async function searchRanking(db: Db, agentId: string, q: string): Promise<string[] | null> {
+  const pattern = searchPattern(q);
+  if (pattern === null) return null;
+  const exact = await portfolioMatches(db, agentId, pattern);
+  return rankedClientIds(db, agentId, { q, exact });
 }
 
 /**
@@ -199,16 +206,16 @@ export async function queryClients(
     const policies = await queryPolicies(db, agentId, { query, snapshot, today });
     return { rows: [], more: false, policies };
   }
-  const pattern = searchPattern(query.q);
-  const matches = pattern === null ? [] : await portfolioMatches(db, agentId, pattern);
+  const ranking = await searchRanking(db, agentId, query.q);
   const targetEstado = query.estado ?? null;
 
   if (targetEstado !== null) {
-    const all = await fetchAllMatchingContacts(db, agentId, { query, pattern, matches });
+    const all = await fetchContacts(db, agentId, { query, ranking, need: Infinity });
     const matched = all
       .map((raw) => classifyContactRow(raw, snapshot, today))
       .filter((entry) => entry.row.portfolioState === targetEstado);
-    if (targetEstado === 'por_renovar') {
+    // With a search the closest match stays first; otherwise the most urgent.
+    if (targetEstado === 'por_renovar' && ranking === null) {
       matched.sort((a, b) =>
         compareClientUrgency(
           { urgencyRank: a.urgencyRank, urgencyDays: a.urgencyDays, name: a.row.name },
@@ -228,13 +235,12 @@ export async function queryClients(
   }
 
   // One extra row tells whether another page exists, without counting the table.
-  const data = await fetchContactRange(db, agentId, {
-    query,
-    from: offset,
-    to: offset + PAGE_SIZE,
-    pattern,
-    matches,
-  });
+  const data =
+    ranking === null
+      ? await fetchContactRange(db, agentId, { query, from: offset, to: offset + PAGE_SIZE })
+      : (await fetchContacts(db, agentId, { query, ranking, need: offset + PAGE_SIZE + 1 })).slice(
+          offset,
+        );
   const rows = data.slice(0, PAGE_SIZE).map((raw) => classifyContactRow(raw, snapshot, today).row);
   return { rows: await withDependents(db, agentId, rows), more: data.length > PAGE_SIZE };
 }
@@ -245,9 +251,8 @@ export async function queryMatchingClientIds(
   agentId: string,
   query: ListQuery,
 ): Promise<string[]> {
-  const pattern = searchPattern(query.q);
-  const matches = pattern === null ? [] : await portfolioMatches(db, agentId, pattern);
-  const rows = await fetchAllMatchingContacts(db, agentId, { query, pattern, matches });
+  const ranking = await searchRanking(db, agentId, query.q);
+  const rows = await fetchContacts(db, agentId, { query, ranking, need: Infinity });
   const state = query.estado ?? null;
   const snapshot =
     state === null ? EMPTY_CARRIER_SNAPSHOT : await loadCarrierPolicySnapshot(agentId);

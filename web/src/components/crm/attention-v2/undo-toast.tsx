@@ -5,15 +5,23 @@ import { useEffect, useState, type JSX } from 'react';
 
 export const UNDO_TOAST_MS = 5000;
 
+/** A second action on the notice, e.g. "Siguiente: Fecha de pago →" in the review flow. */
+export interface NextAction {
+  readonly label: string;
+  readonly run: () => void;
+}
+
 export interface ToastNotice {
   readonly id: number;
   readonly message: string;
   readonly undo?: (() => void) | undefined;
+  readonly next?: NextAction | undefined;
 }
 
 export interface UndoToastController {
-  readonly show: (message: string, undo?: () => void) => void;
+  readonly show: (message: string, undo?: () => void, next?: NextAction) => void;
   readonly runUndo: () => void;
+  readonly runNext: () => void;
   readonly dispose: () => void;
 }
 
@@ -39,12 +47,12 @@ export function createUndoToastController(deps: {
     }
   }
 
-  function show(message: string, undo?: () => void): void {
+  function show(message: string, undo?: () => void, next?: NextAction): void {
     clearTimer();
     nextId += 1;
-    const next: ToastNotice = { id: nextId, message, undo };
-    noticeRef.current = next;
-    deps.onChange(next);
+    const notice: ToastNotice = { id: nextId, message, undo, next };
+    noticeRef.current = notice;
+    deps.onChange(notice);
     timerId = deps.schedule(() => {
       timerId = null;
       noticeRef.current = null;
@@ -60,13 +68,22 @@ export function createUndoToastController(deps: {
     undo?.();
   }
 
-  return { show, runUndo, dispose: clearTimer };
+  function runNext(): void {
+    clearTimer();
+    const next = noticeRef.current?.next;
+    noticeRef.current = null;
+    deps.onChange(null);
+    next?.run();
+  }
+
+  return { show, runUndo, runNext, dispose: clearTimer };
 }
 
 export function useUndoToast(timeoutMs = UNDO_TOAST_MS): {
   readonly notice: ToastNotice | null;
-  readonly show: (message: string, undo?: () => void) => void;
+  readonly show: (message: string, undo?: () => void, next?: NextAction) => void;
   readonly runUndo: () => void;
+  readonly runNext: () => void;
 } {
   const [notice, setNotice] = useState<ToastNotice | null>(null);
   const [controller] = useState(() =>
@@ -87,15 +104,22 @@ export function useUndoToast(timeoutMs = UNDO_TOAST_MS): {
     [controller],
   );
 
-  return { notice, show: controller.show, runUndo: controller.runUndo };
+  return {
+    notice,
+    show: controller.show,
+    runUndo: controller.runUndo,
+    runNext: controller.runNext,
+  };
 }
 
 export function UndoToast({
   notice,
   onUndo,
+  onNext,
 }: {
   readonly notice: ToastNotice | null;
   readonly onUndo: () => void;
+  readonly onNext?: (() => void) | undefined;
 }): JSX.Element {
   const visible = notice !== null;
   return (
@@ -116,6 +140,15 @@ export function UndoToast({
           className="cursor-pointer border-0 bg-transparent text-xs font-semibold text-emerald-400 transition-[color] duration-120 hover:text-emerald-300"
         >
           Deshacer
+        </button>
+      ) : null}
+      {notice?.next !== undefined && onNext !== undefined ? (
+        <button
+          type="button"
+          onClick={onNext}
+          className="cursor-pointer rounded-md border-0 bg-white/10 px-2 py-0.5 text-xs font-semibold text-white transition-[background-color] duration-120 hover:bg-white/20"
+        >
+          {notice.next.label}
         </button>
       ) : null}
     </div>

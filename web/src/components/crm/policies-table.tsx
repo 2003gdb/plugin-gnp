@@ -53,7 +53,7 @@ function Row({ row, href, open, onOpen, onPrefetch }: RowProps): JSX.Element {
   }
   const phone = formatPhone(row.phone ?? row.waId);
   const number = row.number === null ? null : formatPolicyNumber(row.number);
-  const state = policyStatePill(row);
+  const state = policyStatePill(row, !row.cancelled);
   return (
     <tr
       onPointerEnter={() => {
