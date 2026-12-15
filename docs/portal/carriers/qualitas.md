@@ -158,7 +158,7 @@ Three-line header; each claim = 3 rows: (Día, Ej, Ramo, Siniestro, Reporte, Pó
 - Consulta de pólizas: per-policy only. Shows RFC, No. asegurado, "Teléfono celular del asegurado" (empty in the one checked), address, VIN, motor, placas, póliza anterior/renovada, coberturas, receipt list with Estado (`PAGADO` / "Pagar en línea"). Has "Cancelar póliza" control — avoid.
 - Listado de clientes: search only, no export; Editar/Eliminar.
 - Producción acumulada / Índice de cancelación: aggregates.
-- Comisiones y bonos: commissions (Excel per decena) — exists, not downloaded.
+- Comisiones y bonos: commission statement per decena (Excel). Not used (2026-12-14): a sampled decena showed COMIS. = 10% of prima neta, the same rate the portal calculates.
 - Calendario: same report types per month; redundant.
 - Renovaciones QR, QSeguimiento: no permission.
 - Turista variants, cotizaciones, inspección, training/marketing: out of scope.

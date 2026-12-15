@@ -33,7 +33,8 @@ Ejemplo con fecha 14 dic 2026: 1–3 = 1 dic 2025 → 14 dic 2026; 5 = 1 dic 202
 | **Cada semana** | Pólizas por cobrar (#4) | Llena Por atender. Solo muestra de hoy al próximo mes. |
 | **Cada mes**, primeros días | Emitidas, pagadas y canceladas del mes anterior (#1–3) | Mantiene Finanzas al día. Quálitas guarda 13 meses: si se pasa un mes, no se pierde. |
 | **Cada mes** | Por vencer, renovadas y no renovadas (#5–7) | Renovaciones. Solo deja ver ±90 días. |
-| **3 veces al mes** (o juntas cada mes) | Ingresos y gráficas › Comisiones y bonos: un Excel por decena | Comisión real pagada. **El portal todavía no lo lee** (cambio pendiente). |
+
+Comisiones de Quálitas: no se suben. Su estado de cuenta da el mismo 10% que el portal ya calcula.
 
 ## GNP
 
@@ -52,5 +53,5 @@ Comisiones de GNP: no se suben. César confirmó 10% en la mayoría de los casos
 
 | | Cada semana | Cada mes | Primera vez |
 |---|---|---|---|
-| Quálitas | Por cobrar | Emitidas, pagadas, canceladas, por vencer, renovadas, no renovadas (+ comisiones) | Los 7 reportes con su rango máximo |
+| Quálitas | Por cobrar | Emitidas, pagadas, canceladas, por vencer, renovadas, no renovadas | Los 7 reportes con su rango máximo |
 | GNP | Pendientes | Pagadas, canceladas, previos de renovación | Los 4 (solo hay el último mes) |
