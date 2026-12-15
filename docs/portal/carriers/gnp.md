@@ -33,3 +33,49 @@ Policy 761604727 (annual renewal, period starts 21 Dec): GNP's receipt screen sa
 - In the 14 Dec paid export no row has a period that starts after the export day; the pending one has 259. So GNP seems to list a receipt as paid only when its period starts (not proven; check after 21 Dec).
 - The portal does not guess: a receipt that left pending with no paid or cancelled trace shows "Pago por confirmar" in the policy's receipt history, with no alert.
 - To check one in GNP: Cobranza › Consulta y pago de recibos › search by **Número de póliza** (14 digits, with zeros; by name found nothing) and press the search button (Enter does nothing). The screen is an iframe, so read it by screenshot.
+
+## Decision: "Pago por confirmar" (2026-12-14, owner)
+
+The portal does not know a receipt was paid when it only stops being reported as pending. It says so and asks the agent to confirm.
+
+```
+receipt was in an older pending report
+  └─ not in the latest pending report
+       └─ not in paid, not in cancelled   ──►  "Pago por confirmar"
+```
+
+- Shown: policy card › Recibos tab, grey badge, hover explains it. Code: `withUnconfirmedPayments` (`carrier-snapshot.ts`), read in `loadSnapshot` (`attention-queue-data.ts`).
+- Not shown: Por atender (no alert), Estado pill, Finanzas. Hidden when the policy is cancelled.
+- Why not "paid": the portal never infers paid from absence (`carrier-policy-status.ts`). The first fix (PR #42, commit `8ed09c8`) only stopped reading a stale pending report, which made the receipt vanish from Por atender; this label keeps it visible.
+- Case that started it: 35 receipts left GNP's pending report between 8 and 14 Dec. 21 are in paid, 2 in cancelled, 12 in neither. The 12 are paid-in-advance renewals (6, period not started) and monthly receipts due 10–13 Dec that the paid list did not have yet (6).
+
+### If it ever looks wrong
+
+| Symptom | Likely cause |
+|---|---|
+| Label on a receipt that is really cancelled | The cancelled report was not uploaded in time. The label lasts until the old pending upload leaves the 120-day window, or the cancelled report arrives. |
+| Label on many receipts after one upload | The pending file was partial. The import only warns (`filtered_subset_suspected`) when all rows are exigible or all are rejected, so other partial files pass. Roll back that upload (`carrier_uploads.rolled_back_at`). |
+| No label where one is expected | Needs two pending uploads: with one, nothing can have left the report. |
+| Label never goes away on a paid-in-advance receipt | GNP lists it as paid only after its period starts (not proven). Recheck after the period starts. |
+| Quálitas | Same rule, carrier-agnostic. Not checked against real Quálitas data. |
+
+Count what the portal flags for one agent and one carrier (`<agent>` = `agents.id`; a carrier has its own pending report, so mixing carriers gives false counts):
+
+```sql
+with prev as (
+  select distinct o.external_folio f from carrier_receipt_observations o
+  join carrier_uploads u on u.id = o.upload_id
+  where u.agent_id = '<agent>' and u.carrier = 'gnp' and u.report_kind = 'pending_receipts'
+    and u.rolled_back_at is null),
+latest as (
+  select o.external_folio f from carrier_receipt_observations o
+  join carrier_uploads u on u.id = o.upload_id
+  where u.agent_id = '<agent>' and u.carrier = 'gnp' and u.rolled_back_at is null
+    and (u.report_kind in ('paid_receipts','cancelled_receipts')
+         or u.id = (select id from carrier_uploads where agent_id = '<agent>' and carrier = 'gnp'
+                    and report_kind = 'pending_receipts' and rolled_back_at is null
+                    order by uploaded_at desc limit 1)))
+select count(*) from prev where f not in (select f from latest);
+```
+
+Undo: remove the `withUnconfirmedPayments(...)` call in `loadSnapshot`. The label disappears and nothing else changes. The stale-report fix (`selectUploadScope`) stays.
