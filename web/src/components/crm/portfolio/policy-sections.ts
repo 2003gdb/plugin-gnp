@@ -1,7 +1,7 @@
 // The groups of a policy's fields, shared by the details on the card and the new policy review, so
 // a field added to a group appears in both.
 import type { JSX } from 'react';
-import { CalendarIcon, ListIcon, PaymentIcon, PolicyIcon, XCircleIcon } from '../icons';
+import { CalendarIcon, ListIcon, NoteIcon, PaymentIcon, PolicyIcon, XCircleIcon } from '../icons';
 
 export const POLICY_DETAIL_SECTIONS = [
   {
@@ -42,8 +42,12 @@ export const POLICY_DETAIL_SECTIONS = [
       'indemnity_type',
       'special_authorization',
       'beneficiary_clause',
-      'observations',
     ],
+  },
+  {
+    title: 'Observaciones',
+    Icon: NoteIcon,
+    fields: ['observations'],
   },
   {
     title: 'Cancelación',

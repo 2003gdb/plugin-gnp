@@ -7,6 +7,7 @@ import type { JSX, ReactNode } from 'react';
 import {
   isLong,
   isMoney,
+  isTall,
   parseFieldValue,
   showValue,
   type FieldDef,
@@ -118,6 +119,7 @@ export function FieldControl(props: {
       placeholder="—"
       maxLength={def.max ?? 200}
       multiline={isLong(def)}
+      tall={isTall(def)}
       disabled={props.disabled}
       suggestions={props.suggestions}
       dirty={props.dirty}

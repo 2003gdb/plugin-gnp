@@ -45,7 +45,7 @@ export function TextInput(props: TextInputProps): JSX.Element {
       <textarea
         {...common}
         rows={1}
-        className={`${CONTROL} field-sizing-content ${props.tall === true ? 'min-h-28' : 'min-h-9'} resize-none`}
+        className={`${CONTROL} block field-sizing-content ${props.tall === true ? 'min-h-28' : 'min-h-9'} resize-none`}
         onChange={(event) => {
           props.onChange(event.target.value);
         }}

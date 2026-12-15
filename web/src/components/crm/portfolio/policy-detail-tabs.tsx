@@ -1,14 +1,15 @@
 import type { JSX } from 'react';
-import { ChevronIcon, WarningIcon } from '../icons';
+import { ChevronIcon, NoteIcon, WarningIcon } from '../icons';
 import { InfoTooltip } from '../info-tooltip';
 
-export type DetailTabId = 'poliza' | 'cobro' | 'recibos' | 'mas';
+export type DetailTabId = 'poliza' | 'cobro' | 'recibos' | 'observaciones' | 'mas';
 
 // Section titles shown in each tab. Recibos and Más hold the carrier/Excel blocks, not form sections.
 export const DETAIL_TAB_SECTIONS: Readonly<Record<DetailTabId, readonly string[]>> = {
   poliza: ['Datos de la póliza', 'Cancelación', 'Vigencia', 'Datos complementarios'],
   cobro: ['Cobro', 'Prima y comisión'],
   recibos: [],
+  observaciones: ['Observaciones'],
   mas: [],
 };
 
@@ -16,10 +17,11 @@ export const DETAIL_TAB_LABELS: Readonly<Record<DetailTabId, string>> = {
   poliza: 'Póliza',
   cobro: 'Cobro',
   recibos: 'Recibos',
+  observaciones: 'Observaciones',
   mas: 'Más',
 };
 
-const TAB_IDS: readonly DetailTabId[] = ['poliza', 'cobro', 'recibos', 'mas'];
+const TAB_IDS: readonly DetailTabId[] = ['poliza', 'cobro', 'recibos', 'observaciones', 'mas'];
 
 export function tabOfSection(title: string): DetailTabId {
   return TAB_IDS.find((id) => DETAIL_TAB_SECTIONS[id].includes(title)) ?? 'poliza';
@@ -28,6 +30,8 @@ export function tabOfSection(title: string): DetailTabId {
 export interface DetailTab {
   readonly id: DetailTabId;
   readonly notes?: readonly string[] | undefined;
+  /** The tab already has content from the agent: shows a small note icon. */
+  readonly filled?: boolean | undefined;
 }
 
 export const tabButtonId = (prefix: string, id: DetailTabId): string => `${prefix}-tab-${id}`;
@@ -67,6 +71,12 @@ function TabButton({
         </span>
       )}
       {DETAIL_TAB_LABELS[tab.id]}
+      {tab.filled === true ? (
+        <span className="text-neutral-500 [&>svg]:size-3.5">
+          <NoteIcon />
+          <span className="sr-only">con notas</span>
+        </span>
+      ) : null}
       <span aria-hidden className={`[&>svg]:size-3.5 ${open ? '-rotate-90' : 'rotate-90'}`}>
         <ChevronIcon />
       </span>

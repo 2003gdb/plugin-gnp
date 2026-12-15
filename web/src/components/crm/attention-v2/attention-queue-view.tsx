@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { isFiltered, listHref, type ListQuery, type Tab } from '@/lib/crm/list-query';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
 import { AttentionGroup, UrgentWinCard } from './attention-group';
-import { QueueColumnHeader } from './attention-policy-cell';
 import { AttentionRow, type PhoneSavedPayload } from './attention-row';
 import { ConfettiCanvas } from './confetti-canvas';
 import {
@@ -139,7 +138,6 @@ function MilestoneSections(props: {
   };
   return (
     <>
-      <QueueColumnHeader />
       <AttentionGroup
         title="Urgentes"
         description="Casos que requieren revisión o seguimiento prioritario."
