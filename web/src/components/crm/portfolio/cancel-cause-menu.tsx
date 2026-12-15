@@ -17,18 +17,13 @@ export function CancelCauseMenu(props: {
     first.current?.focus();
   }, []);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose();
-    };
     const onPointer = (e: PointerEvent): void => {
       const box = ref.current?.parentElement;
       if (box !== null && box !== undefined && e.target instanceof Node && !box.contains(e.target))
         onClose();
     };
-    document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onPointer);
     return () => {
-      document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onPointer);
     };
   }, [onClose]);
@@ -40,6 +35,13 @@ export function CancelCauseMenu(props: {
       ref={ref}
       role="group"
       aria-label="¿Por qué se canceló?"
+      // Escape closes only this list, not the client card around it.
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
       className="absolute top-full right-0 z-20 mt-1 w-72 rounded-lg border border-neutral-200 bg-white p-1 shadow-[0_8px_24px_-6px_rgb(0_0_0/0.16)]"
     >
       <p className="px-2.5 pt-1.5 pb-1 text-xs font-semibold text-neutral-900">
