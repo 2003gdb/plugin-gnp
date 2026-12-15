@@ -68,7 +68,12 @@ function MonthNav(props: {
 function Row(props: { row: MonthRow; policy: PolicyView; client: ClientLink }): JSX.Element {
   const { row, policy, client } = props;
   const contactId = policy.contactId;
-  const muted = row.status === 'cobrado' ? 'text-neutral-700' : 'text-neutral-400';
+  const discount = row.status === 'descuento';
+  const muted = discount
+    ? 'text-red-700'
+    : row.status === 'cobrado'
+      ? 'text-neutral-700'
+      : 'text-neutral-400';
   return (
     <tr className="transition-colors hover:bg-neutral-50/70">
       <td className="max-w-64 py-2.5 pr-4 pl-5">
@@ -97,13 +102,19 @@ function Row(props: { row: MonthRow; policy: PolicyView; client: ClientLink }): 
       <td className="hidden px-4 py-2.5 whitespace-nowrap text-neutral-600 md:table-cell">
         {frequencyLabel(policy.paymentFrequency) ?? NONE}
       </td>
-      <td className={`px-4 py-2.5 text-right whitespace-nowrap tabular-nums ${muted}`}>
+      <td
+        className={`px-4 py-2.5 text-right whitespace-nowrap tabular-nums ${muted}`}
+        title={discount ? 'Prima neta que se le regresa al cliente' : undefined}
+      >
         {row.netPremium > 0 ? formatPesos(row.netPremium) : NONE}
       </td>
       <td className={`py-2.5 pr-5 pl-4 text-right whitespace-nowrap tabular-nums ${muted}`}>
         {formatPesos(row.commission)}
         {row.estimated ? (
-          <span className="ml-1.5 text-[11.5px] text-neutral-400" title="10% de la prima neta">
+          <span
+            className="ml-1.5 text-[11.5px] text-neutral-400"
+            title={discount ? '10% de la prima neta que se regresa' : '10% de la prima neta'}
+          >
             estimada
           </span>
         ) : null}
@@ -125,6 +136,7 @@ const TAGS: Record<ReceiptStatus, [string, string]> = {
   por_cobrar: ['Por cobrar', 'bg-neutral-100 text-neutral-600'],
   sin_reporte: ['Sin reporte', 'bg-neutral-100 text-neutral-500'],
   si_renueva: ['Si renueva', 'bg-neutral-100 text-neutral-500'],
+  descuento: ['Descuento', 'bg-red-50 text-red-700'],
 };
 
 function StatusTag({ status }: { status: ReceiptStatus }): JSX.Element {

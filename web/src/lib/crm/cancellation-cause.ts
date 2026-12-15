@@ -20,3 +20,12 @@ export function causeLabel(code: string | null, text: string | null): string | n
   const fromCode = code === null ? '' : code.trim();
   return fromCode === '' ? null : fromCode;
 }
+
+/** Our cause for a carrier's label (Quálitas codes), so César confirms it with one click. */
+export function suggestedCancelCause(label: string | null | undefined): string | null {
+  const text = (label ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  if (text.includes('falta de pago')) return 'falta_pago';
+  if (text.includes('sustitucion')) return 'sustitucion';
+  if (text.includes('solicitud')) return 'a_peticion';
+  return null;
+}
