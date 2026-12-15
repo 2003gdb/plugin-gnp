@@ -29,6 +29,18 @@ export const POLICY_LINES = [
   ['otro', 'Otro'],
 ] as const;
 
+/**
+ * Why a policy was cancelled (owner, 2026-12-15); matches policies_cancel_cause_check. Finanzas
+ * discounts commission only for a_peticion and aseguradora (see lib/finance/clawback.ts).
+ */
+export const CANCEL_CAUSES = [
+  ['falta_pago', 'Falta de pago'],
+  ['a_peticion', 'A petición del cliente (incluye venta del auto)'],
+  ['perdida_total', 'Pérdida total o robo'],
+  ['sustitucion', 'Sustitución por otra póliza'],
+  ['aseguradora', 'La canceló la aseguradora'],
+] as const;
+
 /** A relative's tie to the group's main person. */
 export const RELATIONSHIPS = [
   ['pareja', 'Esposa(o)'],
@@ -223,6 +235,7 @@ export const FIELDS: readonly FieldDef[] = [
     ['beneficiary_clause', 'Beneficiario preferente', 'text', 2000],
     ['special_authorization', '¿Autorización especial?', 'bool', undefined, yesNo],
     ['cancelled', '¿Cancelada?', 'bool', undefined, yesNo],
+    ['cancel_cause', 'Causa de cancelación', 'select', undefined, CANCEL_CAUSES],
     ['observations', 'Observaciones', 'text', 5000],
   ]),
   ...policy('Pagos', [

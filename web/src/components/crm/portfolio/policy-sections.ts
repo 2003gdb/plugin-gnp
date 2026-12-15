@@ -52,7 +52,7 @@ export const POLICY_DETAIL_SECTIONS = [
   {
     title: 'Cancelación',
     Icon: XCircleIcon,
-    fields: ['cancelled'],
+    fields: ['cancelled', 'cancel_cause'],
   },
 ] as const;
 

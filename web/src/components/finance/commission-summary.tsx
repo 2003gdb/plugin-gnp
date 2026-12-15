@@ -1,11 +1,13 @@
-// One line of commission by status: "Cobrado $X · Por cobrar $Y · si renuevan +$Z". Parts at zero are
-// left out; Cobrado shows unless the month only has "sin reporte" money.
+// One line of commission by status: "Cobrado $X · Por cobrar $Y · Descuento −$D · si renuevan +$Z".
+// Parts at zero are left out; Cobrado shows unless the month only has "sin reporte" money. Descuento is
+// commission the insurer takes back for cancelled policies (owner, 2026-12-15).
 import type { JSX } from 'react';
 import type { MonthTotals } from '@/lib/finance/months';
 import { formatPesos } from './money';
 
-type Totals = Pick<MonthTotals, 'collected' | 'pending' | 'unreported' | 'projected'>;
+type Totals = Pick<MonthTotals, 'collected' | 'pending' | 'unreported' | 'projected' | 'clawback'>;
 
+/** What the month's bar measures: money coming in, before discounts. */
 export const total = (t: Totals): number => t.collected + t.pending + t.unreported + t.projected;
 
 function parts(t: Totals): [string, number][] {
@@ -13,6 +15,7 @@ function parts(t: Totals): [string, number][] {
   if (t.collected > 0 || t.unreported === 0) out.push(['Cobrado', t.collected]);
   if (t.pending > 0) out.push(['Por cobrar', t.pending]);
   if (t.unreported > 0) out.push(['Sin reporte', t.unreported]);
+  if (t.clawback > 0) out.push(['Descuento', -t.clawback]);
   return out;
 }
 

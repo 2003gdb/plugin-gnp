@@ -10,7 +10,8 @@ import {
   type ScheduledReceipt,
 } from './schedule';
 
-export type ReceiptStatus = 'cobrado' | 'por_cobrar' | 'sin_reporte' | 'si_renueva';
+/** `descuento`: commission the insurer takes back for a cancelled policy (negative; see clawback.ts). */
+export type ReceiptStatus = 'cobrado' | 'por_cobrar' | 'sin_reporte' | 'si_renueva' | 'descuento';
 
 export interface StatusReceipt extends ScheduledReceipt {
   readonly status: ReceiptStatus;

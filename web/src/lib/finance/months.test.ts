@@ -13,6 +13,7 @@ const policy: FinancePolicy = {
   endOn: '2027-03-15',
   cancelled: false,
   cancelDate: null,
+  cancelCause: null,
   netPremium: 12000,
   commission: 1200,
   renewed: false,
@@ -20,7 +21,15 @@ const policy: FinancePolicy = {
   clientName: 'Juan',
 };
 
-const EMPTY = { netPremium: 0, collected: 0, pending: 0, unreported: 0, projected: 0, rows: [] };
+const EMPTY = {
+  netPremium: 0,
+  collected: 0,
+  pending: 0,
+  unreported: 0,
+  projected: 0,
+  clawback: 0,
+  rows: [],
+};
 
 describe('shiftMonth', () => {
   it('crosses years', () => {
@@ -49,6 +58,21 @@ describe('groupByMonth', () => {
       ['2027-04', 0, 100, 1],
     ]);
     expect(out.months[0]?.netPremium).toBe(1000);
+  });
+
+  it('keeps a discount apart: positive in clawback, out of prima neta', () => {
+    const range = { fromMonth: '2027-02', toMonth: '2027-02', currentMonth: '2026-12' };
+    const discount: StatusReceipt = {
+      policy,
+      month: '2027-02',
+      netPremium: 4800,
+      commission: -480,
+      projected: false,
+      estimated: true,
+      status: 'descuento',
+    };
+    const [month] = groupByMonth([discount], range).months;
+    expect([month?.clawback, month?.netPremium, month?.collected]).toEqual([480, 0, 0]);
   });
 
   describe('row order (owner, 2026-12-14)', () => {

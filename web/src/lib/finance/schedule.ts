@@ -13,6 +13,8 @@ export interface FinancePolicy {
   readonly endOn: string | null;
   readonly cancelled: boolean;
   readonly cancelDate: string | null;
+  /** Why it was cancelled (policies.cancel_cause), or null when nobody said. */
+  readonly cancelCause: string | null;
   readonly netPremium: number | null;
   readonly commission: number | null;
   /** True when a newer policy already carries the next term (no projection for this one). */
@@ -39,7 +41,7 @@ export interface PolicyAmounts {
   readonly estimated: boolean;
 }
 
-interface Term {
+export interface Term {
   readonly start: string;
   readonly months: number;
 }
@@ -92,7 +94,7 @@ export function monthsBetween(from: string, to: string): number {
  * The current term, from its dates. One known date, or an end on or before the start (a typing
  * mistake in the Excel), stands for a one-year term.
  */
-function currentTerm(policy: FinancePolicy): Term | null {
+export function currentTerm(policy: FinancePolicy): Term | null {
   const start = policy.startOn ?? (policy.endOn === null ? null : addMonths(policy.endOn, -12));
   if (start === null) return null;
   const months = policy.endOn === null ? 12 : monthsBetween(start, policy.endOn);
@@ -100,7 +102,7 @@ function currentTerm(policy: FinancePolicy): Term | null {
 }
 
 /** Receipt due dates of one term starting at `start`. */
-function dueDates(term: Term, interval: number): string[] {
+export function dueDates(term: Term, interval: number): string[] {
   const step = Math.min(interval, term.months);
   const count = Math.max(1, Math.ceil(term.months / step));
   return Array.from({ length: count }, (_, i) => addMonths(term.start, i * step));
