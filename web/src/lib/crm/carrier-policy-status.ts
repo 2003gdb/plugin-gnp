@@ -8,6 +8,13 @@ import {
   type RenewalObservationSummary,
 } from './carrier-snapshot';
 import { causeLabel } from './cancellation-cause';
+import {
+  evaluateReceiptGrace,
+  formatCollectionGraceTag,
+  formatReceiptGraceInfo,
+  formatRejectionGraceTag,
+  type ReceiptGraceInfo,
+} from './receipt-grace';
 
 /** Unified renewal horizon across CRM table, attention queue, and finance reports. */
 export const RENEWAL_WINDOW_DAYS = 45;
@@ -60,21 +67,48 @@ function formatRenewalTag(days: number): string {
   return `Renueva en ${String(days)}d`;
 }
 
-function formatCollectionTag(days: number): string {
-  if (days < 0) return `Vencido ${String(Math.abs(days))}d`;
-  if (days === 0) return 'Vence hoy';
-  if (days === 1) return 'Pago mañana';
-  return `Pago en ${String(days)}d`;
+const GRACE_PHASE_RANK: Readonly<Record<ReceiptGraceInfo['phase'], number>> = {
+  grace_expired: 0,
+  in_grace: 1,
+  upcoming: 2,
+  unknown: 3,
+};
+
+function compareGraceUrgency(a: ReceiptGraceInfo, b: ReceiptGraceInfo): number {
+  const phaseDiff = GRACE_PHASE_RANK[a.phase] - GRACE_PHASE_RANK[b.phase];
+  if (phaseDiff !== 0) return phaseDiff;
+  if (a.phase === 'in_grace' && b.phase === 'in_grace') {
+    const leftA = a.daysLeftInGrace ?? Number.POSITIVE_INFINITY;
+    const leftB = b.daysLeftInGrace ?? Number.POSITIVE_INFINITY;
+    if (leftA !== leftB) return leftA - leftB;
+  }
+  const dueA = a.daysUntilDue ?? Number.POSITIVE_INFINITY;
+  const dueB = b.daysUntilDue ?? Number.POSITIVE_INFINITY;
+  return dueA - dueB;
 }
 
-function earliestDay(receipts: readonly ReceiptObservationSummary[], today: string): number | null {
-  let minDays: number | null = null;
+function mostUrgentGrace(
+  receipts: readonly ReceiptObservationSummary[],
+  today: string,
+): ReceiptGraceInfo | null {
+  let best: ReceiptGraceInfo | null = null;
   for (const r of receipts) {
-    if (r.period_start === null) continue;
-    const days = calendarDaysBetween(today, r.period_start);
-    if (minDays === null || days < minDays) minDays = days;
+    const g = evaluateReceiptGrace(r, today);
+    if (best === null || compareGraceUrgency(g, best) < 0) best = g;
   }
-  return minDays;
+  return best;
+}
+
+function graceDetail(kind: 'cobranza' | 'rechazo', grace: ReceiptGraceInfo): string | undefined {
+  if (grace.phase !== 'in_grace' && grace.phase !== 'grace_expired') return undefined;
+  return formatReceiptGraceInfo({
+    kind,
+    graceState: grace.phase,
+    daysUntil: grace.daysUntilDue,
+    graceDaysLeft: grace.daysLeftInGrace,
+    graceEnd: grace.graceEnd,
+    hasZeroGrace: grace.hasZeroGrace,
+  });
 }
 
 function hasNonEmptyString(value: string | null | undefined): boolean {
@@ -121,32 +155,39 @@ function classifyPendingIssues(
     (r) => r.channel === 'bank_debit' && r.carrier_status === 'rechazado',
   );
   if (bankRejections.length > 0) {
+    const grace = mostUrgentGrace(bankRejections, today);
+    const detail = grace === null ? undefined : graceDetail('rechazo', grace);
+    const urgencyRank =
+      grace?.phase === 'grace_expired' ? 8 : grace?.phase === 'in_grace' ? 14 : 18;
     return {
       state: 'por_renovar',
-      urgencyRank: 10,
-      daysUntil: earliestDay(bankRejections, today),
-      reason: 'Rechazo',
+      urgencyRank,
+      daysUntil: grace?.daysUntilDue ?? null,
+      reason: grace === null ? 'Cobro Rechazado' : formatRejectionGraceTag(grace),
+      ...(detail === undefined ? {} : { reasonDetail: detail }),
     };
   }
-  const agentPending = activePending.filter(isAgentCollection);
-  const agentDays = earliestDay(agentPending, today);
-  if (agentDays !== null && agentDays <= AGENT_COLLECTION_URGENT_DAYS) {
-    return {
-      state: 'por_renovar',
-      urgencyRank: 25,
-      daysUntil: agentDays,
-      reason: formatCollectionTag(agentDays),
-    };
+  const agentPending = activePending.filter((r) => isAgentCollection(r) && r.period_start !== null);
+  const grace = mostUrgentGrace(agentPending, today);
+  if (grace?.daysUntilDue == null || grace.daysUntilDue > AGENT_COLLECTION_NEXT_DAYS) {
+    return null;
   }
-  if (agentDays !== null && agentDays <= AGENT_COLLECTION_NEXT_DAYS) {
-    return {
-      state: 'por_renovar',
-      urgencyRank: 45,
-      daysUntil: agentDays,
-      reason: formatCollectionTag(agentDays),
-    };
-  }
-  return null;
+  const detail = graceDetail('cobranza', grace);
+  const urgencyRank =
+    grace.phase === 'grace_expired'
+      ? 10
+      : grace.phase === 'in_grace'
+        ? 16
+        : grace.daysUntilDue <= AGENT_COLLECTION_URGENT_DAYS
+          ? 25
+          : 45;
+  return {
+    state: 'por_renovar',
+    urgencyRank,
+    daysUntil: grace.daysUntilDue,
+    reason: formatCollectionGraceTag(grace),
+    ...(detail === undefined ? {} : { reasonDetail: detail }),
+  };
 }
 
 function classifyRenewalWindow(daysToEnd: number): PolicyClassification | null {

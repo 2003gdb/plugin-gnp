@@ -124,12 +124,66 @@ describe('honest 4-state policy classification', () => {
       renewal: undefined,
       today: TODAY,
     });
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       state: 'por_renovar',
-      urgencyRank: 10,
+      urgencyRank: 14,
       daysUntil: -3,
-      reason: 'Rechazo',
+      reason: 'Cobro Rechazado · cancela en 27d',
     });
+    expect(result.reasonDetail).toContain('sigue vigente');
+  });
+
+  it('separates overdue receipts inside grace from those past grace (GNP 30d and Quálitas grace_end)', () => {
+    const inGrace = classifyPolicy({
+      policy: policy({ end_on: '2027-06-01' }),
+      receipts: [
+        receipt({
+          channel: 'agent_collection',
+          carrier_status: 'pendiente_exigible',
+          period_start: '2026-11-28',
+        }),
+      ],
+      renewal: undefined,
+      today: TODAY,
+    });
+    expect(inGrace.state).toBe('por_renovar');
+    expect(inGrace.urgencyRank).toBe(16);
+    expect(inGrace.reason).toBe('Vencido · cancela en 20d');
+    expect(inGrace.reasonDetail).toContain('sigue vigente');
+
+    const pastGrace = classifyPolicy({
+      policy: policy({ end_on: '2027-06-01' }),
+      receipts: [
+        receipt({
+          channel: 'agent_collection',
+          carrier_status: 'pendiente_exigible',
+          period_start: '2026-11-01',
+        }),
+      ],
+      renewal: undefined,
+      today: TODAY,
+    });
+    expect(pastGrace.state).toBe('por_renovar');
+    expect(pastGrace.urgencyRank).toBe(10);
+    expect(pastGrace.reason).toBe('Sin cobertura · 37d');
+    expect(pastGrace.reasonDetail).toContain('sin cobertura');
+
+    const qualitasZeroGrace = classifyPolicy({
+      policy: policy({ insurer: 'Quálitas', end_on: '2027-06-01' }),
+      receipts: [
+        receipt({
+          carrier: 'qualitas',
+          channel: 'unknown',
+          carrier_status: 'pendiente_exigible',
+          period_start: '2026-12-06',
+          grace_end: '2026-12-06',
+        }),
+      ],
+      renewal: undefined,
+      today: TODAY,
+    });
+    expect(qualitasZeroGrace.reason).toBe('Sin cobertura · 2d');
+    expect(qualitasZeroGrace.reasonDetail).toContain('no tiene plazo adicional');
   });
 
   it('never marks a policy cancelada while it still has an active pending receipt', () => {
@@ -287,7 +341,7 @@ describe('multi-policy client precedence & global urgency sorting', () => {
       today: TODAY,
     });
     expect(porRenovarBeatsCancelada.state).toBe('por_renovar');
-    expect(porRenovarBeatsCancelada.urgencyReason).toBe('Rechazo');
+    expect(porRenovarBeatsCancelada.urgencyReason).toBe('Cobro Rechazado');
   });
 
   it('sorts global urgency with rejections and soonest renewals first', () => {

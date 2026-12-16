@@ -192,38 +192,110 @@ describe('Momento 2 attention queue builder', () => {
       }),
     );
 
+    // Order inside Urgentes: sin cobertura / cancelación reportada first, then overdue still-covered
+    // (soonest to cancel first), then renewals and bot cases.
     expect(queue.urgent.map((item) => item.category)).toEqual([
-      'rechazo',
       'cancelacion',
-      'renovacion',
       'cobranza',
+      'rechazo',
+      'renovacion',
       'bot',
     ]);
-    expect(queue.urgent[0]).toMatchObject({
-      shortTag: 'Rechazo',
+    expect(queue.urgent[0]?.shortTag).toBe('Cancelado');
+    expect(queue.urgent[1]).toMatchObject({
+      shortTag: 'Vencido · cancela en 26d',
       tone: 'red',
+      graceState: 'in_grace',
+      graceDaysLeft: 26,
+      suggestedSnoozeDays: 2,
+    });
+    expect(queue.urgent[2]).toMatchObject({
+      shortTag: 'Cobro Rechazado · cancela en 27d',
+      tone: 'red',
+      graceState: 'in_grace',
+      graceDaysLeft: 27,
       suggestedSnoozeDays: 2,
       phone: '+525511111111',
       waDigits: '525511111111',
     });
-    expect(queue.urgent[1]?.shortTag).toBe('Cancelado');
-    expect(queue.urgent[0]?.policySummary).toContain('1000000001');
-    expect(queue.urgent[0]?.policySummary).not.toContain('00001000000001');
-    expect(queue.urgent[2]).toMatchObject({
+    expect(queue.urgent[2]?.policySummary).toContain('1000000001');
+    expect(queue.urgent[2]?.policySummary).not.toContain('00001000000001');
+    expect(queue.urgent[3]).toMatchObject({
       shortTag: 'Renueva en 3d',
       suggestedSnoozeDays: 3,
       phone: null,
       waDigits: null,
-    });
-    expect(queue.urgent[3]).toMatchObject({
-      shortTag: 'Vencido 4d',
-      suggestedSnoozeDays: 2,
     });
     expect(queue.urgent[4]).toMatchObject({
       shortTag: 'Te busca',
       conversationId: 'conv-1',
     });
     expect(queue.counts).toEqual({ urgent: 5, next: 0, contacted: 0, done: 0 });
+  });
+
+  it('orders sin cobertura and reported cancellations above overdue still-covered receipts inside Urgentes', () => {
+    const queue = buildAttentionQueue(
+      baseInput({
+        contacts: [
+          makeContact('c1', 'Sin cobertura'),
+          makeContact('c2', 'Cancelada'),
+          makeContact('c3', 'Cancela pronto'),
+          makeContact('c4', 'Cancela después'),
+          makeContact('c5', 'Renovación'),
+        ],
+        policies: [
+          makePolicy({ id: 'p1', policy_number: '00001000000091' }),
+          makePolicy({ id: 'p2', policy_number: '00001000000092' }),
+          makePolicy({ id: 'p3', policy_number: '00001000000093' }),
+          makePolicy({ id: 'p4', policy_number: '00001000000094' }),
+          makePolicy({ id: 'p5', policy_number: '00001000000095', end_on: addCalendarDays(TODAY, 3) }),
+        ],
+        policyPeople: [
+          makeLink('p1', 'c1'),
+          makeLink('p2', 'c2'),
+          makeLink('p3', 'c3'),
+          makeLink('p4', 'c4'),
+          makeLink('p5', 'c5'),
+        ],
+        receipts: [
+          makeReceipt({
+            policy_number: '00001000000091',
+            external_folio: '900000000001',
+            channel: 'agent_collection',
+            carrier_status: 'pendiente_exigible',
+            period_start: addCalendarDays(TODAY, -35),
+          }),
+          makeReceipt({
+            policy_number: '00001000000092',
+            external_folio: '900000000002',
+            report_kind: 'cancelled_receipts',
+            carrier_status: 'cancelado',
+          }),
+          makeReceipt({
+            policy_number: '00001000000093',
+            external_folio: '900000000003',
+            channel: 'agent_collection',
+            carrier_status: 'pendiente_exigible',
+            period_start: addCalendarDays(TODAY, -25),
+          }),
+          makeReceipt({
+            policy_number: '00001000000094',
+            external_folio: '900000000004',
+            channel: 'bank_debit',
+            carrier_status: 'rechazado',
+            period_start: addCalendarDays(TODAY, -10),
+          }),
+        ],
+      }),
+    );
+
+    expect(queue.urgent.map((i) => [i.clientName, i.shortTag, i.tone])).toEqual([
+      ['Cancelada', 'Cancelado', 'red'],
+      ['Sin cobertura', 'Sin cobertura · 35d', 'red'],
+      ['Cancela pronto', 'Vencido · cancela en 5d', 'red'],
+      ['Cancela después', 'Cobro Rechazado · cancela en 20d', 'red'],
+      ['Renovación', 'Renueva en 3d', 'red'],
+    ]);
   });
 
   it('omits bot cases completely when hasBotEngine is false', () => {
@@ -536,7 +608,8 @@ describe('Momento 2 attention queue builder', () => {
       baseMilestone: 'urgent',
       followupStatus: 'contactado',
       tone: 'blue',
-      shortTag: 'Rechazo',
+      shortTag: 'Cobro Rechazado · sin cobertura',
+      graceState: 'grace_expired',
       externalFolio: '300000000001',
     });
     expect(queue.urgent).toHaveLength(1);

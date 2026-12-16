@@ -13,6 +13,7 @@ import type {
 import { selectUploadScope, type UploadMeta, type UploadScope } from './attention-upload-scope';
 import { mexicoToday } from './carrier-status';
 import { policyNumberKey } from './carrier-keys';
+import { readGraceEnd } from './receipt-grace';
 
 export type AdminDb = ReturnType<typeof createAdminClient>;
 
@@ -198,7 +199,7 @@ export async function fetchReceipts(
         db
           .from('carrier_receipt_observations')
           .select(
-            'upload_id, carrier, report_kind, policy_number, external_folio, line, client_name, amount_centavos, currency, period_start, period_end, channel, carrier_status, raw_carrier_status, paid_on, cancelled_on, is_additional_contribution, observed_at',
+            'upload_id, carrier, report_kind, policy_number, external_folio, line, client_name, amount_centavos, currency, period_start, period_end, channel, carrier_status, raw_carrier_status, paid_on, cancelled_on, is_additional_contribution, observed_at, extra',
           )
           .eq('agent_id', agentId)
           .in('upload_id', ids)
@@ -211,9 +212,11 @@ export async function fetchReceipts(
       const kind = parseReceiptKind(r.report_kind);
       if (kind === null || !wanted(r.policy_number)) continue;
       const sourceAsOf = cutoffByUpload?.get(r.upload_id);
+      const graceEnd = readGraceEnd(r.extra);
       rows.push({
         ...r,
         ...(sourceAsOf === undefined ? {} : { source_as_of: sourceAsOf }),
+        ...(graceEnd === null ? {} : { grace_end: graceEnd }),
         report_kind: kind,
         channel: parseChannel(r.channel),
       });
