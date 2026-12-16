@@ -127,7 +127,9 @@ describe('Quálitas in Por atender', () => {
         contacts: [contact],
       }),
     );
-    expect(q.urgent.map((i) => [i.category, i.shortTag])).toEqual([['cobranza', 'Vencido 7d']]);
+    expect(q.urgent.map((i) => [i.category, i.shortTag, i.graceState])).toEqual([
+      ['cobranza', 'Vencido · cancela en 23d', 'in_grace'],
+    ]);
     expect(q.next.map((i) => [i.category, i.shortTag])).toEqual([['cobranza', 'Pago en 7d']]);
     expect([...q.urgent, ...q.next].some((i) => i.category === 'rechazo')).toBe(false);
     expect(q.urgent[0]?.contactId).toBe('c1');

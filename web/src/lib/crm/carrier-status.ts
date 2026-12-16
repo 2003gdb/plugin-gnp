@@ -15,6 +15,7 @@ import {
 export * from './carrier-calendar';
 export * from './carrier-policy-status';
 export * from './carrier-snapshot';
+export * from './receipt-grace';
 
 export interface ClientClassification {
   readonly state: PortfolioState;

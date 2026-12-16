@@ -11,7 +11,6 @@ import { RowContactActions, type PhoneSavedPayload } from './attention-row-actio
 import {
   followupStatusInfo,
   originalReasonLabel,
-  pendingItemDetail,
   type QueueEntry,
 } from './helpers';
 
@@ -19,7 +18,6 @@ export type { PhoneSavedPayload } from './attention-row-actions';
 
 export interface AttentionRowProps {
   readonly entry: QueueEntry;
-  readonly showReceiptDetail?: boolean | undefined;
   readonly isCue: boolean;
   readonly isCompleting: boolean;
   readonly isLeaving: boolean;
@@ -174,8 +172,7 @@ function ClientNameCell(props: {
 function StatusTag({ entry }: { readonly entry: QueueEntry }): JSX.Element {
   const { category, shortTag } = entry.item;
   if (entry.status === 'contactado') {
-    const reason =
-      category === 'rechazo' ? REJECTED_PAYMENT_LABEL : originalReasonLabel(entry.item);
+    const reason = originalReasonLabel(entry.item);
     return (
       <AttentionInfo label={`Contactado · ${reason}`} text={followupStatusInfo(entry)}>
         <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-sky-50 py-0.5 pr-2 pl-1.5 text-[11.5px] font-medium text-sky-800 ring-1 ring-inset ring-sky-200/80 tabular-nums">
@@ -194,7 +191,9 @@ function StatusTag({ entry }: { readonly entry: QueueEntry }): JSX.Element {
   const text = isDone
     ? 'Atendido'
     : category === 'rechazo'
-      ? REJECTED_PAYMENT_LABEL
+      ? shortTag === 'Rechazo'
+        ? REJECTED_PAYMENT_LABEL
+        : shortTag
       : category === 'cancelacion'
         ? REPORTED_CANCELLATION_LABEL
         : shortTag;
@@ -212,12 +211,8 @@ export function AttentionRow(props: AttentionRowProps): JSX.Element {
   const { entry, isCue, isCompleting, isLeaving, readOnly } = props;
   const checked = entry.status !== 'pendiente' || isCompleting;
   const canToggle = !readOnly && entry.item.contactId !== null && !isCompleting;
-  // A cancellation's cause is not repeated beside the name (owner, 2026-12-14); the tag explains it.
-  const detailLabel =
-    entry.item.category === 'cancelacion'
-      ? null
-      : (entry.item.detail ??
-        (props.showReceiptDetail === true ? pendingItemDetail(entry.item) : null));
+  // Keep every row consistent (owner, 2026-12-16): never append receipt numbers/amounts beside the name.
+  const detailLabel = entry.item.category === 'cancelacion' ? null : (entry.item.detail ?? null);
 
   return (
     <li

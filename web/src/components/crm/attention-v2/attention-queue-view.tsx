@@ -10,7 +10,6 @@ import { AttentionRow, type PhoneSavedPayload } from './attention-row';
 import { ConfettiCanvas } from './confetti-canvas';
 import {
   computeUrgentProgress,
-  duplicateReceiptKeys,
   groupQueueEntries,
   toQueueEntries,
   type AttentionSubFilter,
@@ -68,7 +67,6 @@ function EmptyQueueState(props: {
 
 interface RowListProps {
   readonly list: readonly QueueEntry[];
-  readonly duplicateKeys: ReadonlySet<string>;
   readonly cueKey: string | null;
   readonly completing: ReadonlySet<string>;
   readonly leaving: ReadonlySet<string>;
@@ -96,7 +94,6 @@ function AttentionRowList(props: RowListProps): JSX.Element {
         <AttentionRow
           key={entry.item.itemKey}
           entry={entry}
-          showReceiptDetail={props.duplicateKeys.has(entry.item.itemKey)}
           isCue={props.cueKey === entry.item.itemKey}
           isCompleting={props.completing.has(entry.item.itemKey)}
           isLeaving={props.leaving.has(entry.item.itemKey)}
@@ -121,18 +118,21 @@ function MilestoneSections(props: {
   readonly entries: readonly QueueEntry[];
   readonly filter: AttentionSubFilter;
   readonly progress: UrgentProgress;
-  readonly rowProps: Omit<RowListProps, 'list' | 'duplicateKeys'>;
+  readonly rowProps: Omit<RowListProps, 'list'>;
 }): JSX.Element {
   const [openGroups, setOpenGroups] = useState({
+    cancelled: true,
     urgent: true,
     next: true,
     contacted: true,
     done: false,
   });
   const grouped = groupQueueEntries(props.entries, props.filter);
-  const duplicateKeys = duplicateReceiptKeys(props.entries);
+  const showCancelled = grouped.cancelled.length > 0;
   const showWin =
-    grouped.urgent.length === 0 && (props.progress.isComplete || props.progress.total === 0);
+    grouped.cancelled.length === 0 &&
+    grouped.urgent.length === 0 &&
+    (props.progress.isComplete || props.progress.total === 0);
   const toggle = (key: keyof typeof openGroups) => (): void => {
     setOpenGroups((g) => ({ ...g, [key]: !g[key] }));
   };
@@ -149,11 +149,7 @@ function MilestoneSections(props: {
         {showWin ? (
           <UrgentWinCard nextCount={grouped.next.length} />
         ) : (
-          <AttentionRowList
-            {...props.rowProps}
-            duplicateKeys={duplicateKeys}
-            list={grouped.urgent}
-          />
+          <AttentionRowList {...props.rowProps} list={grouped.urgent} />
         )}
       </AttentionGroup>
       <AttentionGroup
@@ -163,21 +159,27 @@ function MilestoneSections(props: {
         open={openGroups.next}
         onToggle={toggle('next')}
       >
-        <AttentionRowList {...props.rowProps} duplicateKeys={duplicateKeys} list={grouped.next} />
+        <AttentionRowList {...props.rowProps} list={grouped.next} />
       </AttentionGroup>
+      {showCancelled ? (
+        <AttentionGroup
+          title="Canceladas"
+          description="Pólizas con cancelación reportada por la aseguradora o con el plazo de pago vencido sin cobertura."
+          count={grouped.cancelled.length}
+          open={openGroups.cancelled}
+          onToggle={toggle('cancelled')}
+        >
+          <AttentionRowList {...props.rowProps} list={grouped.cancelled} />
+        </AttentionGroup>
+      ) : null}
       <AttentionGroup
         title="Contactados"
         description="Clientes que ya contactaste mientras el pendiente sigue abierto. Márcalos como atendidos desde la ficha o espera la confirmación del reporte."
         count={grouped.contacted.length}
         open={openGroups.contacted}
-        accent="blue"
         onToggle={toggle('contacted')}
       >
-        <AttentionRowList
-          {...props.rowProps}
-          duplicateKeys={duplicateKeys}
-          list={grouped.contacted}
-        />
+        <AttentionRowList {...props.rowProps} list={grouped.contacted} />
       </AttentionGroup>
       <AttentionGroup
         title="Atendidos"
@@ -186,7 +188,7 @@ function MilestoneSections(props: {
         open={openGroups.done}
         onToggle={toggle('done')}
       >
-        <AttentionRowList {...props.rowProps} duplicateKeys={duplicateKeys} list={grouped.done} />
+        <AttentionRowList {...props.rowProps} list={grouped.done} />
       </AttentionGroup>
     </>
   );

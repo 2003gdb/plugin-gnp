@@ -1,19 +1,35 @@
 // Receipt-driven attention candidates: bank rejections and agent collection.
 import { carrierPolicyKey } from './carrier-keys';
-import { calendarDaysBetween, isAgentCollection } from './carrier-status';
-import { formatCentavos, formatCollectionShortTag } from './attention-format';
+import { isAgentCollection } from './carrier-status';
+import { formatCentavos } from './attention-format';
 import type { CandidateTask, PolicyIndex, QueueReceiptRow } from './attention-queue-types';
 import { resolveReceiptTarget, type ResolvedTarget } from './attention-targets';
+import {
+  evaluateReceiptGrace,
+  formatCollectionGraceTag,
+  formatRejectionGraceTag,
+} from './receipt-grace';
 
 const AGENT_COLLECTION_URGENT_DAYS = 3;
 const AGENT_COLLECTION_NEXT_DAYS = 15;
+
+function graceFields(grace: ReturnType<typeof evaluateReceiptGrace>) {
+  const graceState =
+    grace.phase === 'in_grace' || grace.phase === 'grace_expired' ? grace.phase : null;
+  return {
+    graceState,
+    graceDaysLeft: grace.daysLeftInGrace,
+    graceEnd: grace.graceEnd,
+    ...(grace.hasZeroGrace ? { hasZeroGrace: true } : {}),
+  };
+}
 
 function buildRejectionCandidate(
   obs: QueueReceiptRow,
   target: ResolvedTarget,
   today: string,
 ): CandidateTask {
-  const days = obs.period_start !== null ? calendarDaysBetween(today, obs.period_start) : null;
+  const grace = evaluateReceiptGrace(obs, today);
   return {
     latestObservedAt: obs.observed_at,
     endOn: null,
@@ -26,14 +42,15 @@ function buildRejectionCandidate(
       ...target,
       policyNumber: obs.policy_number,
       externalFolio: obs.external_folio,
-      shortTag: 'Rechazo',
+      shortTag: formatRejectionGraceTag(grace),
       tone: 'red',
       amountSummary: formatCentavos(obs.amount_centavos, obs.currency),
       suggestedSnoozeDays: 2,
       contactedAt: null,
       resolvedAt: null,
       snoozeUntil: null,
-      daysUntil: days,
+      daysUntil: grace.daysUntilDue,
+      ...graceFields(grace),
     },
   };
 }
@@ -43,10 +60,9 @@ function buildCollectionCandidate(
   target: ResolvedTarget,
   today: string,
 ): CandidateTask | null {
-  if (obs.period_start === null) return null;
-  const days = calendarDaysBetween(today, obs.period_start);
-  if (days > AGENT_COLLECTION_NEXT_DAYS) return null;
-  const isUrgent = days <= AGENT_COLLECTION_URGENT_DAYS;
+  const grace = evaluateReceiptGrace(obs, today);
+  if (grace.daysUntilDue === null || grace.daysUntilDue > AGENT_COLLECTION_NEXT_DAYS) return null;
+  const isUrgent = grace.daysUntilDue <= AGENT_COLLECTION_URGENT_DAYS;
   return {
     latestObservedAt: obs.observed_at,
     endOn: null,
@@ -59,14 +75,15 @@ function buildCollectionCandidate(
       ...target,
       policyNumber: obs.policy_number,
       externalFolio: obs.external_folio,
-      shortTag: formatCollectionShortTag(days),
+      shortTag: formatCollectionGraceTag(grace),
       tone: isUrgent ? 'red' : 'amber',
       amountSummary: formatCentavos(obs.amount_centavos, obs.currency),
       suggestedSnoozeDays: isUrgent ? 2 : 7,
       contactedAt: null,
       resolvedAt: null,
       snoozeUntil: null,
-      daysUntil: days,
+      daysUntil: grace.daysUntilDue,
+      ...graceFields(grace),
     },
   };
 }

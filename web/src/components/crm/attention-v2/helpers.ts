@@ -6,6 +6,12 @@ import type {
   AttentionTaskItem,
   FollowupStatus,
 } from '@/lib/crm/attention-queue';
+import {
+  formatReceiptGraceInfo,
+  isGraceExpiredReasonLabel,
+  isGraceReasonLabel,
+  REJECTED_PAYMENT_TAG,
+} from '@/lib/crm/receipt-grace';
 import type { ClientRow } from '@/lib/crm/client-types';
 
 export type AttentionSubFilter =
@@ -128,16 +134,18 @@ export function matchesSubFilter(category: AttentionCategory, filter: AttentionS
   return category === filter;
 }
 
-/** Splits entries into the four collapsible milestone groups after applying the active sub-filter. */
+/** Splits entries into collapsible sections: cancelled/lapsed, urgent, next, contacted, and done. */
 export function groupQueueEntries(
   entries: readonly QueueEntry[],
   filter: AttentionSubFilter,
 ): {
+  readonly cancelled: readonly QueueEntry[];
   readonly urgent: readonly QueueEntry[];
   readonly next: readonly QueueEntry[];
   readonly contacted: readonly QueueEntry[];
   readonly done: readonly QueueEntry[];
 } {
+  const cancelled: QueueEntry[] = [];
   const urgent: QueueEntry[] = [];
   const next: QueueEntry[] = [];
   const contacted: QueueEntry[] = [];
@@ -146,10 +154,15 @@ export function groupQueueEntries(
     if (!matchesSubFilter(entry.item.category, filter)) continue;
     if (entry.status === 'contactado') contacted.push(entry);
     else if (entry.status === 'atendido') done.push(entry);
-    else if (entry.origin === 'urgent') urgent.push(entry);
-    else next.push(entry);
+    else if (entry.origin === 'next') next.push(entry);
+    else if (
+      entry.item.category === 'cancelacion' ||
+      entry.item.graceState === 'grace_expired'
+    ) {
+      cancelled.push(entry);
+    } else urgent.push(entry);
   }
-  return { urgent, next, contacted, done };
+  return { cancelled, urgent, next, contacted, done };
 }
 
 /** Computes Hito 1 progress bar stats strictly over urgent-origin items. */
@@ -177,12 +190,15 @@ export function computeUrgentProgress(entries: readonly QueueEntry[]): UrgentPro
 export function originalReasonLabel(item: AttentionTaskItem): string {
   switch (item.category) {
     case 'rechazo':
-      return 'Rechazo';
+      return item.shortTag === 'Rechazo' ? REJECTED_PAYMENT_TAG : item.shortTag;
     case 'cancelacion':
       return 'Cancelada';
     case 'renovacion':
       return item.shortTag.startsWith('Renueva') ? item.shortTag : `Renovación · ${item.shortTag}`;
     case 'cobranza':
+      if (isGraceReasonLabel(item.shortTag) || isGraceExpiredReasonLabel(item.shortTag)) {
+        return item.shortTag;
+      }
       return item.shortTag === 'Cobranza' ? 'Cobranza' : `Cobranza · ${item.shortTag}`;
     case 'bot':
       return item.shortTag;
@@ -205,6 +221,19 @@ export function followupStatusInfo(entry: QueueEntry): string {
   }
   if (entry.status === 'atendido') {
     return `Marcaste este caso (${reason}) como atendido. Puede volver si requiere seguimiento.`;
+  }
+  if (
+    (entry.item.category === 'cobranza' || entry.item.category === 'rechazo') &&
+    (entry.item.graceState === 'in_grace' || entry.item.graceState === 'grace_expired')
+  ) {
+    return formatReceiptGraceInfo({
+      kind: entry.item.category,
+      graceState: entry.item.graceState,
+      daysUntil: entry.item.daysUntil,
+      graceDaysLeft: entry.item.graceDaysLeft ?? null,
+      graceEnd: entry.item.graceEnd ?? null,
+      hasZeroGrace: entry.item.hasZeroGrace,
+    });
   }
   if (entry.item.category !== 'bot') return CATEGORY_INFO[entry.item.category];
   switch (entry.item.shortTag) {
@@ -267,10 +296,22 @@ export function buildWhatsAppMessage(item: AttentionTaskItem): string {
   const policyPart = item.policySummary !== '' ? ` (${item.policySummary})` : '';
   switch (item.category) {
     case 'rechazo':
+      if (item.graceState === 'in_grace') {
+        return `${greeting}, te escribo porque hubo un rechazo en el cobro de tu póliza${policyPart}; todavía sigue vigente si se regulariza a tiempo. ¿Lo revisamos hoy?`;
+      }
+      if (item.graceState === 'grace_expired') {
+        return `${greeting}, te escribo porque hubo un rechazo en el cobro de tu póliza${policyPart} y ya venció el plazo de pago. ¿Revisamos cómo reactivarla?`;
+      }
       return `${greeting}, te escribo porque hubo un rechazo en el cobro de tu póliza${policyPart}. ¿Lo revisamos juntos?`;
     case 'renovacion':
       return `${greeting}, tu póliza${policyPart} está próxima a renovar. ¿Revisamos juntos las opciones?`;
     case 'cobranza':
+      if (item.graceState === 'in_grace') {
+        return `${greeting}, te escribo porque tu póliza${policyPart} tiene un pago vencido; todavía sigue vigente si se paga a tiempo. ¿Te apoyo con los datos para evitar que se cancele?`;
+      }
+      if (item.graceState === 'grace_expired') {
+        return `${greeting}, te escribo porque venció el plazo de pago de tu póliza${policyPart} y quedó sin cobertura. ¿Revisamos cómo reactivarla?`;
+      }
       return `${greeting}, te escribo para recordarte el pago pendiente de tu póliza${policyPart}. ¿Te apoyo con los datos?`;
     case 'cancelacion':
       return `${greeting}, vi un aviso de cancelación en tu póliza${policyPart}. ¿Lo revisamos hoy?`;

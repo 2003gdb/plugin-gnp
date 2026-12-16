@@ -68,7 +68,26 @@ const URGENT_CATEGORY_ORDER: Readonly<Record<AttentionCategory, number>> = {
   bot: 5,
 };
 
+/**
+ * Tier inside Urgentes (owner, 2026-12-16):
+ * 0 — already past grace (sin cobertura) or reported cancellation
+ * 1 — overdue unpaid receipts still covered (soonest to cancel first)
+ * 2 — other urgent items (pre-due rejections, <=7d renewals, 0..3d payments, bot chats)
+ */
+function urgentTier(item: AttentionTaskItem): number {
+  if (item.graceState === 'grace_expired' || item.category === 'cancelacion') return 0;
+  if (item.graceState === 'in_grace') return 1;
+  return 2;
+}
+
 function compareUrgent(a: AttentionTaskItem, b: AttentionTaskItem): number {
+  const tierDiff = urgentTier(a) - urgentTier(b);
+  if (tierDiff !== 0) return tierDiff;
+  if (a.graceState === 'in_grace' && b.graceState === 'in_grace') {
+    const leftA = a.graceDaysLeft ?? Number.POSITIVE_INFINITY;
+    const leftB = b.graceDaysLeft ?? Number.POSITIVE_INFINITY;
+    if (leftA !== leftB) return leftA - leftB;
+  }
   const catDiff = URGENT_CATEGORY_ORDER[a.category] - URGENT_CATEGORY_ORDER[b.category];
   if (catDiff !== 0) return catDiff;
   const daysA = a.daysUntil ?? Number.POSITIVE_INFINITY;
