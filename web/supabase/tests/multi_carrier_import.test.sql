@@ -17,6 +17,7 @@ returns jsonb language sql as $$
     'carrier', p_carrier, 'insurer_label', p_label, 'report_kind', p_kind,
     'source_report', 'test_report', 'file_name', 'f.csv',
     'file_sha256', repeat(p_sha, 64), 'header_signature', 'sig', 'detection_mode', 'exact',
+    'source_as_of', (now() at time zone 'America/Mexico_City')::date,
     case p_kind when 'renewals' then 'renewals'
                 when 'policy_cancellations' then 'policy_cancellations'
                 when 'issued_policies' then 'issued_policies'
@@ -268,6 +269,87 @@ begin
   assert not exists (select 1 from public.contacts where agent_id = a and name = 'KARLA CATORCE'), 'contact gone';
   assert (select count(*) from public.carrier_policy_observations where upload_id = up) = 0, 'observations gone';
   raise notice 'PASS 13 issued: already_imported and rollback';
+end $$;
+
+-- A dated snapshot cannot be replaced by an older export, even if the upload arrives last.
+-- Exact retries stay idempotent and historical paid reports keep the payment's own date.
+do $$
+declare
+  a uuid := (select agent from t);
+  today date := (now() at time zone 'America/Mexico_City')::date;
+  rows jsonb := jsonb_build_array(pg_temp.receipt('900000071', 'DATE-1', 'FECHA PRUEBA'));
+  fresh jsonb := pg_temp.payload('gnp', 'GNP', 'pending_receipts', 'e', rows);
+  old jsonb := pg_temp.payload('gnp', 'GNP', 'pending_receipts', 'f', rows)
+    || jsonb_build_object('source_as_of', today - 10);
+  rejected text;
+  result jsonb;
+begin
+  result := public.apply_carrier_upload(a, a, fresh);
+  assert not (result ->> 'already_imported')::boolean;
+  begin
+    perform public.apply_carrier_upload_batch(a, a, jsonb_build_array(old));
+  exception when raise_exception then
+    rejected := sqlerrm;
+  end;
+  assert rejected = 'report_date_older', 'older snapshot must be rejected';
+  assert not exists (
+    select 1 from public.carrier_uploads where agent_id = a and report_kind = 'pending_receipts'
+      and file_sha256 = repeat('f', 64)
+  ), 'rejected snapshots leave no ledger entry';
+  assert (select source_as_of from public.carrier_uploads where id = (result ->> 'upload_id')::uuid) = today;
+
+  rejected := null;
+  begin
+    perform public.apply_carrier_upload(a, a, old - 'source_as_of');
+  exception when raise_exception then
+    rejected := sqlerrm;
+  end;
+  assert rejected = 'report_date_required', 'recognized files without a cutoff need an explicit day';
+
+  rejected := null;
+  begin
+    perform public.apply_carrier_upload(a, a, old || jsonb_build_object('source_as_of', today + 1));
+  exception when raise_exception then
+    rejected := sqlerrm;
+  end;
+  assert rejected = 'report_date_future', 'future cutoffs must be rejected';
+
+  assert (public.apply_carrier_upload(a, a, fresh - 'source_as_of') ->> 'already_imported')::boolean;
+
+  result := public.apply_carrier_upload(a, a, pg_temp.payload(
+    'gnp', 'GNP', 'paid_receipts', 'f',
+    jsonb_build_array(rows->0 || jsonb_build_object('paid_on', today - 180, 'carrier_status', 'pagado'))
+  ) || jsonb_build_object('source_as_of', today - 179));
+  assert not (result ->> 'already_imported')::boolean;
+  assert (select paid_on from public.carrier_receipt_observations where upload_id = (result ->> 'upload_id')::uuid) = today - 180;
+
+  raise notice 'PASS report cutoff and historical payments';
+end $$;
+
+-- A current export can legitimately contain historical renewal cycles; retain the observation
+-- but do not shorten an existing term.
+do $$
+declare
+  a uuid := (select agent from t);
+  rows jsonb := jsonb_build_array(jsonb_build_object(
+    'policy_number', '900000072', 'client_name', 'VIGENCIA PRUEBA', 'source_row_number', 1,
+    'channel', 'unknown', 'renewal_status', 'por_renovar', 'raw_carrier_status', 'POR VENCER',
+    'end_on', '2027-01-20'));
+  current_payload jsonb := pg_temp.payload('qualitas', 'Quálitas', 'renewals', 'd', rows)
+    || jsonb_build_object('source_report', 'qualitas_por_vencer');
+  old_payload jsonb := pg_temp.payload('qualitas', 'Quálitas', 'renewals', 'e',
+    jsonb_build_array(rows->0 || jsonb_build_object(
+      'end_on', '2026-11-30', 'renewal_status', 'cancelada_no_renovable',
+      'raw_carrier_status', 'NO RENOVADA')))
+    || jsonb_build_object('source_report', 'qualitas_no_renovadas');
+  result jsonb;
+begin
+  perform public.apply_carrier_upload(a, a, current_payload);
+  result := public.apply_carrier_upload(a, a, old_payload);
+  assert (result -> 'counts' ->> 'observations')::integer = 1;
+  assert (result -> 'counts' ->> 'updated_policies')::integer = 0;
+  assert (select end_on from public.policies where agent_id = a and policy_number = '900000072') = '2027-01-20';
+  raise notice 'PASS previous renewal cycle preserves the current term';
 end $$;
 
 rollback;

@@ -25,8 +25,12 @@ export function buildAttentionQueue(input: BuildAttentionQueueInput): AttentionQ
   const today = input.today ?? mexicoToday();
   const freshness = computeFreshness(input.uploads, today);
   const latestReceipts = deduplicateLatestReceipts(input.receipts);
-  const latestRenewals = deduplicateLatestRenewals(input.renewals);
   const index = buildPolicyIndex(input.policies, input.policyPeople, input.contacts);
+  const latestRenewals = deduplicateLatestRenewals(input.renewals);
+  for (const [key, renewal] of latestRenewals) {
+    const end = index.policyByKey.get(key)?.end_on;
+    if (end != null && renewal.end_on < end) latestRenewals.delete(key);
+  }
 
   const { candidates: receiptCandidates, policiesWithActivePending } = collectReceiptCandidates(
     latestReceipts,

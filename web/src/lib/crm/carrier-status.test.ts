@@ -217,6 +217,19 @@ describe('honest 4-state policy classification', () => {
     expect(result.state).toBe('bien');
   });
 
+  it('keeps a confirmed payment when a pending export reintroduces the same receipt', () => {
+    const paid = receipt({
+      report_kind: 'paid_receipts',
+      paid_on: '2026-12-07',
+      observed_at: '2026-12-08T10:00:00Z',
+    });
+    const pending = receipt({
+      report_kind: 'pending_receipts',
+      observed_at: '2026-12-09T10:00:00Z',
+    });
+    expect([...deduplicateLatestReceipts([paid, pending]).values()]).toEqual([paid]);
+  });
+
   it('deduplicates append-only receipts by latest observed_at per folio', () => {
     const latest = deduplicateLatestReceipts([
       receipt({

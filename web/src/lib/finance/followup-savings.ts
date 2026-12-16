@@ -8,6 +8,7 @@ import type {
   QueueReceiptRow,
   QueueRenewalRow,
 } from '@/lib/crm/attention-queue';
+import { mexicoToday } from '@/lib/crm/carrier-calendar';
 import { nextTermCommission, remainingTermCommission, type FinancePolicy } from './schedule';
 
 export interface SavingsFigure {
@@ -125,13 +126,16 @@ interface SavedCase {
 /** What a followed-up alert recovered, or null while the insurer has not shown it paid or renewed. */
 function savedValue({ key, followup, policy }: SavedCase, input: SavingsInput): number | null {
   const after = (observedAt: string): boolean => observedAt > followup.contacted_at;
+  const contactDay = mexicoToday(new Date(followup.contacted_at));
+  const paidAfterContact = (receipt: QueueReceiptRow): boolean =>
+    isPaid(receipt) && after(receipt.observed_at) &&
+    (receipt.paid_on === null || receipt.paid_on >= contactDay);
   if (key.kind === 'rechazo' || key.kind === 'cobranza') {
     const paid = input.receipts.some(
       (r) =>
         r.policy_number === key.policyNumber &&
         r.external_folio === key.folio &&
-        isPaid(r) &&
-        after(r.observed_at),
+        paidAfterContact(r),
     );
     return paid
       ? remainingTermCommission(policy, receiptPeriod(input.receipts, key) ?? input.today)
@@ -144,7 +148,8 @@ function savedValue({ key, followup, policy }: SavedCase, input: SavingsInput): 
         (r) =>
           r.policy_number === key.policyNumber &&
           (r.renewal_status === 'renovada' || (r.renewed_policy_number ?? '') !== '') &&
-          after(r.observed_at),
+          after(r.observed_at) &&
+          (r.source_as_of === undefined || r.source_as_of >= contactDay),
       );
     return renewed ? nextTermCommission(policy) : null;
   }
@@ -152,7 +157,7 @@ function savedValue({ key, followup, policy }: SavedCase, input: SavingsInput): 
   const kept =
     !policy.cancelled &&
     input.receipts.some(
-      (r) => r.policy_number === key.policyNumber && isPaid(r) && after(r.observed_at),
+      (r) => r.policy_number === key.policyNumber && paidAfterContact(r),
     );
   return kept ? remainingTermCommission(policy, followup.contacted_at.slice(0, 10)) : null;
 }

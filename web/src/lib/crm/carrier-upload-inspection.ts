@@ -9,6 +9,7 @@ import type {
   HeaderMappingProposal,
   ParseStats,
 } from '@/lib/carrier-import/types';
+import { reportIssueMessage } from './carrier-report-date';
 import { hasRepeatedRenewal, type ParsedUploadedFile } from './carrier-upload-payload';
 
 export interface RecommendedReport {
@@ -31,25 +32,23 @@ export interface FileInspectionSummary {
   readonly proposedMapping: HeaderMappingProposal;
   readonly stats: ParseStats;
   readonly rowErrorCount: number;
+  readonly sourceAsOf: string | null;
   readonly fileError?: string | undefined;
   readonly guidance: readonly string[];
 }
 
 const GUARDRAIL_GUIDANCE: Readonly<Record<GuardrailCode, string>> = {
   scientific_notation_corrupted:
-    'Este archivo fue re-guardado en Excel y corrompió los números de póliza o folio (notación científica). Descárgalo directo del portal de la aseguradora sin abrirlo ni guardarlo en Excel.',
-  empty_report:
-    'El archivo no contiene filas con datos válidos. Verifica que descargaste el reporte con registros.',
+    'Al guardar este archivo en Excel se cambiaron algunos números de póliza o folio. Vuelve a descargarlo y súbelo directamente.',
+  empty_report: 'El reporte no contiene datos válidos. Verifica las fechas y vuelve a descargarlo.',
   filtered_subset_suspected:
-    'Este archivo parece incluir solo un subconjunto filtrado de recibos. Confirma si deseas importarlo así o descarga el reporte completo sin filtros.',
+    'El reporte parece estar filtrado. Si necesitas todos los recibos, descarga el reporte sin filtros.',
   header_fallback_used:
-    'Algunas columnas cambiaron de nombre respecto al formato estándar. Revisa el mapeo propuesto antes de confirmar.',
-  webseal_preamble_stripped:
-    'Se ignoró el encabezado técnico inicial del portal antes de los títulos.',
+    'Algunos encabezados cambiaron. Revisa las columnas detectadas antes de guardar.',
+  webseal_preamble_stripped: '',
   duplicate_folio_in_file:
     'El reporte tiene folios repetidos. Revisa el archivo de origen antes de continuar.',
-  partial_row_errors:
-    'Algunas filas tenían formato incompleto y se omitieron; el resto del archivo se leyó correctamente.',
+  partial_row_errors: 'Algunas filas incompletas quedarán fuera de la carga.',
 };
 
 const FILE_ERROR_GUIDANCE: Readonly<Record<string, string>> = {
@@ -62,15 +61,6 @@ const FILE_ERROR_GUIDANCE: Readonly<Record<string, string>> = {
   header_not_found: 'No encontramos los encabezados esperados en este archivo.',
 };
 
-/** "No reconocimos *a.xls*. Sube uno de: GNP · A, B / Quálitas · C, D" from the registry. */
-export function unrecognizedMessage(fileName: string): string {
-  const sets = CARRIERS.map((carrier) => {
-    const titles = carrier.reports.filter((r) => r.recommended).map((r) => r.title);
-    return `${carrier.label} · ${titles.join(', ')}`;
-  });
-  return `No reconocimos *${fileName}*. Sube uno de: ${sets.join(' / ')}`;
-}
-
 function recommendedFor(carrier: CarrierId | null): readonly RecommendedReport[] {
   const spec = CARRIERS.find((c) => c.id === carrier);
   if (spec === undefined) return [];
@@ -79,7 +69,7 @@ function recommendedFor(carrier: CarrierId | null): readonly RecommendedReport[]
     .map(({ sourceReport, title, screen }) => ({ sourceReport, title, screen }));
 }
 
-function guidanceFor({ fileName, parsed }: ParsedUploadedFile): string[] {
+function guidanceFor({ parsed }: ParsedUploadedFile): string[] {
   const guidance: string[] = [];
   if (parsed.fileError !== undefined) {
     guidance.push(
@@ -88,9 +78,12 @@ function guidanceFor({ fileName, parsed }: ParsedUploadedFile): string[] {
     );
   } else if (parsed.detectionMode === 'unrecognized') {
     // Row checks mean nothing for a file we could not read as a known report.
-    return [unrecognizedMessage(fileName)];
+    return ['No reconocimos este reporte. Consulta la guía y vuelve a descargar el archivo.'];
   }
-  for (const code of parsed.guardrails) guidance.push(GUARDRAIL_GUIDANCE[code]);
+  for (const code of parsed.guardrails) {
+    const message = GUARDRAIL_GUIDANCE[code];
+    if (message !== '') guidance.push(message);
+  }
   if (hasRepeatedRenewal(parsed)) {
     guidance.push(
       'El reporte tiene más de una renovación para la misma póliza. Revisa el archivo de origen.',
@@ -100,12 +93,16 @@ function guidanceFor({ fileName, parsed }: ParsedUploadedFile): string[] {
 }
 
 /** Builds a strictly PII-free inspection summary for one parsed file. */
-export function inspectUploadedFile(entry: ParsedUploadedFile): FileInspectionSummary {
+export function inspectUploadedFile(
+  entry: ParsedUploadedFile,
+  issue: string | null = null,
+): FileInspectionSummary {
   const { fileName, parsed } = entry;
   const found =
     parsed.carrier !== null && parsed.sourceReport !== null
       ? findReport(CARRIERS, parsed.carrier, parsed.sourceReport)
       : null;
+  const message = issue === null ? undefined : reportIssueMessage(issue);
   return {
     fileName,
     carrier: parsed.carrier,
@@ -120,6 +117,7 @@ export function inspectUploadedFile(entry: ParsedUploadedFile): FileInspectionSu
     stats: parsed.stats,
     rowErrorCount: parsed.rowErrors.length,
     ...(parsed.fileError !== undefined ? { fileError: parsed.fileError } : {}),
-    guidance: guidanceFor(entry),
+    sourceAsOf: parsed.sourceAsOf,
+    guidance: message === undefined ? guidanceFor(entry) : [message],
   };
 }

@@ -12,7 +12,8 @@ export const MAX_XLSX_ROWS = 50_000;
 export type XlsxErrorCode = 'file_too_large' | 'invalid_xlsx' | 'too_many_rows';
 
 export type ReadXlsxResult =
-  { readonly ok: true; readonly table: Table } | { readonly ok: false; readonly code: XlsxErrorCode };
+  | { readonly ok: true; readonly table: Table; readonly createdAt: Date | null }
+  | { readonly ok: false; readonly code: XlsxErrorCode };
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(bytes.byteLength);
@@ -80,11 +81,15 @@ export async function readXlsxTable(
   } catch {
     return { ok: false, code: 'invalid_xlsx' };
   }
+  const createdAt =
+    workbook.created instanceof Date && Number.isFinite(workbook.created.getTime())
+      ? workbook.created
+      : null;
   const worksheet = workbook.worksheets[0];
-  if (worksheet === undefined) return { ok: true, table: EMPTY_TABLE };
+  if (worksheet === undefined) return { ok: true, table: EMPTY_TABLE, createdAt };
 
   const located = locateTable(worksheetToGrid(worksheet), { maxRows: MAX_XLSX_ROWS, ...options });
-  if (located.ok) return { ok: true, table: located.table };
+  if (located.ok) return { ok: true, table: located.table, createdAt };
   if (located.code === 'too_many_rows') return { ok: false, code: 'too_many_rows' };
-  return { ok: true, table: EMPTY_TABLE };
+  return { ok: true, table: EMPTY_TABLE, createdAt };
 }

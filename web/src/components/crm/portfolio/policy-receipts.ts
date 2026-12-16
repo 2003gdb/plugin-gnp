@@ -2,7 +2,13 @@
 import type { PolicyCarrierReceipt } from '@/lib/crm/portfolio-types';
 
 export type ReceiptDisplayKind =
-  'rechazado' | 'exigible' | 'por_confirmar' | 'proximo' | 'pagado' | 'cancelado';
+  | 'rechazado'
+  | 'exigible'
+  | 'conflicto_pago'
+  | 'por_confirmar'
+  | 'proximo'
+  | 'pagado'
+  | 'cancelado';
 
 export interface ReceiptDisplayRow {
   readonly key: string;
@@ -48,7 +54,9 @@ function formatDayMonthMx(iso: string | null): string | null {
 
 export function classifyReceipt(r: PolicyCarrierReceipt): ReceiptDisplayKind {
   if (r.reportKind === 'unconfirmed_payment') return 'por_confirmar';
-  if (r.reportKind === 'paid_receipts' || r.carrierStatus === 'pagado') return 'pagado';
+  if (r.reportKind === 'paid_receipts' || r.carrierStatus === 'pagado') {
+    return r.pendingAfterPaid === true ? 'conflicto_pago' : 'pagado';
+  }
   if (r.reportKind === 'cancelled_receipts' || r.carrierStatus === 'cancelado') return 'cancelado';
   if (r.carrierStatus === 'rechazado') return 'rechazado';
   if (r.carrierStatus === 'pendiente_exigible') return 'exigible';
@@ -58,15 +66,17 @@ export function classifyReceipt(r: PolicyCarrierReceipt): ReceiptDisplayKind {
 const KIND_ORDER: Record<ReceiptDisplayKind, number> = {
   rechazado: 0,
   exigible: 1,
-  por_confirmar: 2,
-  proximo: 3,
-  pagado: 4,
-  cancelado: 5,
+  conflicto_pago: 2,
+  por_confirmar: 3,
+  proximo: 4,
+  pagado: 5,
+  cancelado: 6,
 };
 
 const KIND_BADGE: Record<ReceiptDisplayKind, string> = {
   rechazado: 'Rechazado',
   exigible: 'Pendiente exigible',
+  conflicto_pago: 'Pagado · revisar',
   por_confirmar: 'Pago por confirmar',
   proximo: 'Próximo',
   pagado: 'Pagado',
@@ -74,12 +84,14 @@ const KIND_BADGE: Record<ReceiptDisplayKind, string> = {
 };
 
 const KIND_HINT: Partial<Record<ReceiptDisplayKind, string>> = {
+  conflicto_pago:
+    'Apareció como pagado, pero volvió a salir pendiente en un reporte posterior. Confírmalo en el portal de la aseguradora.',
   por_confirmar:
     'Ya no aparece en los recibos pendientes de la aseguradora ni en los pagados. Probablemente se pagó; confírmalo en su portal.',
 };
 
 function receiptDateLabel(r: PolicyCarrierReceipt, kind: ReceiptDisplayKind): string | null {
-  if (kind === 'pagado' && r.paidOn !== null) {
+  if ((kind === 'pagado' || kind === 'conflicto_pago') && r.paidOn !== null) {
     const d = formatShortDateMx(r.paidOn);
     return d === null ? null : `pagado ${d}`;
   }

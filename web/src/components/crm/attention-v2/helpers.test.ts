@@ -119,6 +119,7 @@ describe('Momento 2 sub-filter tabs and grouping', () => {
         daysSinceLastUpload: 0,
         isStale: false,
         hasAnyUpload: true,
+        reportChecklist: [],
       },
       counts: { urgent: 2, next: 1, contacted: 1, done: 1 },
       hasBotEngine: false,

@@ -11,6 +11,12 @@ import {
   type ParsedCarrierFileResult,
   type ParseFileOptions,
 } from '@/lib/carrier-import';
+import { mexicoToday } from '@/lib/crm/carrier-calendar';
+import {
+  isSnapshotReport,
+  reportContentIssue,
+  reportIssueMessage,
+} from '@/lib/crm/carrier-report-date';
 import { inspectUploadedFile } from '@/lib/crm/carrier-upload-inspection';
 import { acquireUploadSlot } from '@/lib/crm/carrier-upload-limit';
 import {
@@ -105,16 +111,17 @@ async function parseFormFile(
 ): Promise<ParsedUploadedFile> {
   const fileName = file.name.trim() !== '' ? file.name.trim().slice(0, 255) : 'archivo';
   const override = confirmedMappings[fileName];
-  const options: ParseFileOptions =
-    override === undefined
-      ? { fileName }
+  const options: ParseFileOptions = {
+    fileName,
+    ...(override === undefined
+      ? {}
       : {
-          fileName,
           confirmedMapping: override.mapping,
-          ...(override.reportKind !== undefined
-            ? { confirmedReportKind: override.reportKind }
-            : {}),
-        };
+          ...(override.reportKind === undefined
+            ? {}
+            : { confirmedReportKind: override.reportKind }),
+        }),
+  };
   const parsed =
     file.size > MAX_XLSX_BYTES
       ? tooLargeResult()
@@ -140,6 +147,9 @@ async function applyFile(agentId: string, entry: ParsedUploadedFile): Promise<Ap
     p_files: [payload],
   });
   if (error !== null) {
+    if (error.code === 'P0001' && reportIssueMessage(error.message) !== undefined) {
+      return { ok: false, code: error.message };
+    }
     logger.error('carrier_upload_apply_failed', { agent: agentId, code: error.code });
     return { ok: false, code: 'apply_failed' };
   }
@@ -206,12 +216,44 @@ async function readUploadRequest(request: NextRequest): Promise<ParsedRequest> {
   };
 }
 
+async function reviewUpload(agentId: string, entry: ParsedUploadedFile): Promise<Response> {
+  const { carrier, reportKind, sourceReport, sourceAsOf, fileSha256 } = entry.parsed;
+  if (!isSnapshotReport(reportKind) || carrier === null || sourceReport === null) {
+    return json({ stage: 'needs_confirmation', files: [inspectUploadedFile(entry)] });
+  }
+  const { data: issue, error } = await createAdminClient().rpc('carrier_report_date_issue', {
+    p_agent: agentId,
+    p_carrier: carrier,
+    p_kind: reportKind,
+    p_report: sourceReport,
+    p_sha: fileSha256,
+    p_cutoff: sourceAsOf,
+  });
+  if (error !== null) {
+    logger.error('carrier_upload_date_check_failed', { code: error.code });
+    return json(
+      {
+        stage: 'error',
+        error: 'No se pudo verificar la fecha del reporte. Intenta de nuevo.',
+      },
+      500,
+    );
+  }
+  return json({
+    stage: issue !== null ? 'blocked' : 'needs_confirmation',
+    files: [inspectUploadedFile(entry, issue)],
+  });
+}
+
 async function handleUpload(request: NextRequest, agentId: string): Promise<Response> {
   const parsedRequest = await readUploadRequest(request);
   if (!parsedRequest.ok) return parsedRequest.response;
 
-  const entry = await parseFormFile(parsedRequest.file, parsedRequest.confirmedMappings);
-  const stage = evaluateUploadStage([entry], parsedRequest.confirmGuardrails);
+  const { file, confirmedMappings, confirmGuardrails, confirmStage } = parsedRequest;
+  const entry = await parseFormFile(file, confirmedMappings);
+  const { parsed } = entry;
+  const contentIssue = reportContentIssue(parsed, mexicoToday());
+  const stage = evaluateUploadStage([entry], confirmGuardrails);
   if (stage === 'blocked' && entry.parsed.detectionMode === 'unrecognized') {
     logger.warn('carrier_upload_unrecognized', {
       agent: agentId,
@@ -219,15 +261,18 @@ async function handleUpload(request: NextRequest, agentId: string): Promise<Resp
       headerSignature: entry.parsed.headerSignature.slice(0, 500),
     });
   }
-  if (stage === 'blocked' || stage === 'needs_confirmation' || !parsedRequest.confirmStage) {
-    return json({
-      stage: stage === 'blocked' ? 'blocked' : 'needs_confirmation',
-      files: [inspectUploadedFile(entry)],
-    });
+  if (stage === 'blocked' || contentIssue !== null) {
+    return json({ stage: 'blocked', files: [inspectUploadedFile(entry, contentIssue)] });
   }
-
+  if (stage === 'needs_confirmation' || !confirmStage) return reviewUpload(agentId, entry);
   const applied = await applyFile(agentId, entry);
-  if (!applied.ok) return json({ stage: 'error', code: applied.code, error: SAVE_ERROR }, 500);
+  if (!applied.ok) {
+    const message = reportIssueMessage(applied.code);
+    return json(
+      { stage: 'error', code: applied.code, error: message ?? SAVE_ERROR },
+      message === undefined ? 500 : 409,
+    );
+  }
   return json(applied.body);
 }
 

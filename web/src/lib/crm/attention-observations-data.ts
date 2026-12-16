@@ -105,21 +105,21 @@ interface RawUpload {
   readonly carrier: string;
   readonly report_kind: string;
   readonly source_report: string | null;
+  readonly source_as_of?: string | null | undefined;
   readonly uploaded_at: string;
 }
 
-function loadUploads(db: AdminDb, agentId: string): Promise<RawUpload[]> {
-  return allRows(
-    (from, to) =>
-      db
-        .from('carrier_uploads')
-        .select('id, carrier, report_kind, source_report, uploaded_at')
-        .eq('agent_id', agentId)
-        .is('rolled_back_at', null)
-        .order('uploaded_at', { ascending: false })
-        .range(from, to),
-    'carrier_uploads',
-  );
+function loadUploads(db: AdminDb, agentId: string, withCutoff = true): Promise<RawUpload[]> {
+  return allRows((from, to) => {
+    const table = db.from('carrier_uploads');
+    const selected = withCutoff
+      ? table.select('id, carrier, report_kind, source_report, source_as_of, uploaded_at')
+      : table.select('id, carrier, report_kind, source_report, uploaded_at');
+    return selected.eq('agent_id', agentId)
+      .is('rolled_back_at', null)
+      .order('uploaded_at', { ascending: false })
+      .range(from, to);
+  }, 'carrier_uploads');
 }
 
 /** Same read for a database without the multi-carrier migration yet (no `source_report`). */
@@ -147,7 +147,12 @@ export async function fetchUploadScope(db: AdminDb, agentId: string): Promise<Up
     if (!(error instanceof Error)) throw error;
     if (isMissingRelation(error.cause)) return null;
     if (!isMissingColumn(error.cause)) throw error;
-    raw = await loadUploadsLegacy(db, agentId);
+    try {
+      raw = await loadUploads(db, agentId, false);
+    } catch (legacyError: unknown) {
+      if (!(legacyError instanceof Error) || !isMissingColumn(legacyError.cause)) throw legacyError;
+      raw = await loadUploadsLegacy(db, agentId);
+    }
   }
   const uploads: UploadMeta[] = [];
   for (const row of raw) {
@@ -159,6 +164,7 @@ export async function fetchUploadScope(db: AdminDb, agentId: string): Promise<Up
       report_kind: kind,
       source_report: row.source_report,
       uploaded_at: row.uploaded_at,
+      source_as_of: row.source_as_of,
     });
   }
   return selectUploadScope(uploads, mexicoToday());
@@ -181,6 +187,7 @@ export interface ObservationScope {
 export async function fetchReceipts(
   db: AdminDb,
   scope: ObservationScope,
+  cutoffByUpload?: ReadonlyMap<string, string>,
 ): Promise<QueueReceiptRow[]> {
   const { agentId, uploadIds, policyNumbers } = scope;
   const wanted = matcher(policyNumbers);
@@ -203,7 +210,13 @@ export async function fetchReceipts(
     for (const r of raw) {
       const kind = parseReceiptKind(r.report_kind);
       if (kind === null || !wanted(r.policy_number)) continue;
-      rows.push({ ...r, report_kind: kind, channel: parseChannel(r.channel) });
+      const sourceAsOf = cutoffByUpload?.get(r.upload_id);
+      rows.push({
+        ...r,
+        ...(sourceAsOf === undefined ? {} : { source_as_of: sourceAsOf }),
+        report_kind: kind,
+        channel: parseChannel(r.channel),
+      });
     }
   }
   return rows;
@@ -212,6 +225,7 @@ export async function fetchReceipts(
 export async function fetchRenewals(
   db: AdminDb,
   scope: ObservationScope,
+  cutoffByUpload: ReadonlyMap<string, string>,
 ): Promise<QueueRenewalRow[]> {
   const { agentId, uploadIds, policyNumbers } = scope;
   const wanted = matcher(policyNumbers);
@@ -235,6 +249,7 @@ export async function fetchRenewals(
       if (!wanted(r.policy_number)) continue;
       rows.push({
         ...r,
+        source_as_of: cutoffByUpload.get(r.upload_id),
         renewal_status: parseRenewalStatus(r.renewal_status),
         channel: parseChannel(r.channel),
       });

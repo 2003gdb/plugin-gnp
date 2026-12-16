@@ -222,7 +222,11 @@ export function classifyPolicy(input: {
   readonly today: string;
   readonly renewedPolicyNumbers?: ReadonlySet<string> | undefined;
 }): PolicyClassification {
-  const { policy, receipts, renewal, cancellation, today, renewedPolicyNumbers } = input;
+  const { policy, receipts, cancellation, today, renewedPolicyNumbers } = input;
+  const renewal =
+    policy.end_on === null || (input.renewal !== undefined && input.renewal.end_on >= policy.end_on)
+      ? input.renewal
+      : undefined;
   const activePending = receipts.filter(
     (r) => r.report_kind === 'pending_receipts' && !r.is_additional_contribution,
   );

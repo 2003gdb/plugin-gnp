@@ -19,15 +19,27 @@ const SAVE_ERROR = 'No se pudo guardar. Intenta de nuevo.';
 const NETWORK_ERROR = 'No pudimos conectar. Revisa tu conexión e intenta de nuevo.';
 
 export interface ReviewItem {
+  readonly id: number;
   readonly file: File;
   readonly inspection: FileInspection | null;
   /** Lines shown under the file: errors when blocked, warnings otherwise. */
   readonly lines: readonly string[];
   readonly blocked: boolean;
+  readonly confirmedSubset?: boolean | undefined;
+}
+
+export function isReadyToSave(item: ReviewItem): boolean {
+  if (item.blocked || item.inspection === null) return false;
+  return (
+    !item.inspection.guardrails.includes('filtered_subset_suspected') ||
+    item.confirmedSubset === true
+  );
 }
 
 export interface SaveResult {
   readonly name: string;
+  readonly carrierLabel: string | null;
+  readonly reportTitle: string | null;
   readonly status: 'saved' | 'already' | 'failed';
   readonly uploadId?: string;
   readonly counts?: ApplyCounts;
@@ -47,7 +59,11 @@ export type ModalState =
       readonly done: number;
       readonly total: number;
     }
-  | { readonly phase: 'review'; readonly items: readonly ReviewItem[] }
+  | {
+      readonly phase: 'review';
+      readonly items: readonly ReviewItem[];
+      readonly error: string | null;
+    }
   | {
       readonly phase: 'done';
       readonly results: readonly SaveResult[];
@@ -62,12 +78,15 @@ type Sent =
 
 async function sendFile(
   file: File,
-  confirm?: { readonly inspection: FileInspection },
+  confirm?: {
+    readonly inspection: FileInspection;
+    readonly confirmedSubset?: boolean | undefined;
+  },
 ): Promise<Sent> {
   const formData = new FormData();
   formData.append('files', file);
   if (confirm !== undefined) {
-    formData.set('confirmGuardrails', 'true');
+    formData.set('confirmGuardrails', String(confirm.confirmedSubset === true));
     formData.set('confirmStage', 'true');
     formData.set(
       'confirmedMappings',
@@ -85,35 +104,56 @@ async function sendFile(
   }
 }
 
-async function reviewFile(file: File): Promise<ReviewItem> {
+async function reviewFile(file: File, id: number): Promise<ReviewItem> {
   const sent = await sendFile(file);
-  if (!sent.ok) return { file, inspection: null, lines: [sent.message], blocked: true };
+  if (!sent.ok) return { id, file, inspection: null, lines: [sent.message], blocked: true };
   const { data } = sent;
   if (data.stage === 'needs_confirmation' || data.stage === 'blocked') {
     const inspection = data.files[0] ?? null;
     return {
+      id,
       file,
       inspection,
-      lines: inspection?.guidance ?? [],
+      lines: inspection?.guidance ?? ['No pudimos revisar el archivo. Vuelve a agregarlo.'],
       blocked: data.stage === 'blocked' || inspection === null,
     };
   }
   const message = data.stage === 'error' ? data.error : SAVE_ERROR;
-  return { file, inspection: null, lines: [message], blocked: true };
+  return { id, file, inspection: null, lines: [message], blocked: true };
 }
 
 async function saveFile(item: ReviewItem): Promise<SaveResult> {
-  const name = item.file.name;
-  if (item.inspection === null) return { name, status: 'failed', message: SAVE_ERROR };
-  const sent = await sendFile(item.file, { inspection: item.inspection });
-  if (!sent.ok) return { name, status: 'failed', message: sent.message };
+  const identity = {
+    name: item.file.name,
+    carrierLabel: item.inspection?.carrierLabel ?? null,
+    reportTitle: item.inspection?.reportTitle ?? null,
+  };
+  if (item.inspection === null) return { ...identity, status: 'failed', message: SAVE_ERROR };
+  const sent = await sendFile(item.file, {
+    inspection: item.inspection,
+    confirmedSubset: item.confirmedSubset,
+  });
+  if (!sent.ok) return { ...identity, status: 'failed', message: sent.message };
   const { data } = sent;
   if (data.stage === 'applied') {
     return data.alreadyImported
-      ? { name, status: 'already', uploadId: data.uploadId }
-      : { name, status: 'saved', uploadId: data.uploadId, counts: data.counts };
+      ? { ...identity, status: 'already', uploadId: data.uploadId }
+      : { ...identity, status: 'saved', uploadId: data.uploadId, counts: data.counts };
   }
-  return { name, status: 'failed', message: data.stage === 'error' ? data.error : SAVE_ERROR };
+  return {
+    ...identity,
+    status: 'failed',
+    message: data.stage === 'error' ? data.error : (data.files[0]?.guidance[0] ?? SAVE_ERROR),
+  };
+}
+
+export type ReviewDecision = Pick<ReviewItem, 'confirmedSubset'>;
+
+function compareForSave(a: ReviewItem, b: ReviewItem): number {
+  const order =
+    applyOrder(a.inspection?.reportKind ?? null) - applyOrder(b.inspection?.reportKind ?? null);
+  if (order !== 0) return order;
+  return (b.inspection?.sourceAsOf ?? '').localeCompare(a.inspection?.sourceAsOf ?? '');
 }
 
 export interface UploadFlow {
@@ -123,7 +163,8 @@ export interface UploadFlow {
   readonly save: () => Promise<void>;
   readonly undo: () => Promise<void>;
   readonly finish: () => void;
-  readonly reset: () => void;
+  readonly remove: (id: number) => void;
+  readonly updateReview: (id: number, decision: ReviewDecision) => void;
 }
 
 export function useUploadFlow(onDoneRefresh: () => void, onClose: () => void): UploadFlow {
@@ -131,30 +172,53 @@ export function useUploadFlow(onDoneRefresh: () => void, onClose: () => void): U
   const busy = state.phase === 'working' || (state.phase === 'done' && state.rollingBack);
 
   async function review(files: File[]): Promise<void> {
-    if (files.length > MAX_FILES_PER_UPLOAD) {
+    if (state.phase !== 'idle' && state.phase !== 'review') return;
+    const queued = state.phase === 'review' ? state.items : [];
+    if (queued.length + files.length > MAX_FILES_PER_UPLOAD) {
       setState({
-        phase: 'idle',
-        error: `Puedes subir hasta ${String(MAX_FILES_PER_UPLOAD)} archivos a la vez.`,
+        ...state,
+        error: `Puedes subir hasta ${String(MAX_FILES_PER_UPLOAD)} archivos por carga.`,
       });
       return;
     }
-    const items: ReviewItem[] = [];
+    const items = [...queued];
+    let id = Math.max(0, ...items.map((item) => item.id));
     for (const file of files) {
-      setState({ phase: 'working', step: 'review', done: items.length, total: files.length });
-      items.push(await reviewFile(file));
+      setState({
+        phase: 'working',
+        step: 'review',
+        done: items.length - queued.length,
+        total: files.length,
+      });
+      id += 1;
+      items.push(await reviewFile(file, id));
     }
-    setState({ phase: 'review', items });
+    setState({ phase: 'review', items, error: null });
+  }
+
+  function remove(id: number): void {
+    if (state.phase !== 'review') return;
+    const items = state.items.filter((item) => item.id !== id);
+    setState(
+      items.length === 0 ? { phase: 'idle', error: null } : { phase: 'review', items, error: null },
+    );
+  }
+
+  function updateReview(id: number, decision: ReviewDecision): void {
+    setState((current) =>
+      current.phase === 'review'
+        ? {
+            ...current,
+            items: current.items.map((item) => (item.id === id ? { ...item, ...decision } : item)),
+          }
+        : current,
+    );
   }
 
   async function save(): Promise<void> {
     if (state.phase !== 'review') return;
-    const ready = state.items
-      .filter((item) => !item.blocked)
-      .sort(
-        (a, b) =>
-          applyOrder(a.inspection?.reportKind ?? null) -
-          applyOrder(b.inspection?.reportKind ?? null),
-      );
+    const ready = state.items.filter(isReadyToSave).sort(compareForSave);
+    if (ready.length === 0) return;
     const results: SaveResult[] = [];
     for (const item of ready) {
       setState({ phase: 'working', step: 'save', done: results.length, total: ready.length });
@@ -205,8 +269,7 @@ export function useUploadFlow(onDoneRefresh: () => void, onClose: () => void): U
     save,
     undo,
     finish,
-    reset: () => {
-      setState({ phase: 'idle', error: null });
-    },
+    remove,
+    updateReview,
   };
 }

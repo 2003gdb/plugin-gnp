@@ -40,7 +40,7 @@ describe('renewal precedence within one cycle', () => {
     ).toBe('cancelada_no_renovable');
   });
 
-  it('between two terminal statuses the newer upload wins', () => {
+  it('between two terminal statuses the later cutoff wins over upload order, with upload time breaking same-day ties', () => {
     expect(
       statusOf([
         renewal({ renewal_status: 'cancelada_no_renovable', observed_at: '2026-12-02T10:00:00Z' }),
@@ -53,6 +53,36 @@ describe('renewal precedence within one cycle', () => {
         renewal({ renewal_status: 'cancelada_no_renovable', observed_at: '2026-12-08T10:00:00Z' }),
       ]),
     ).toBe('cancelada_no_renovable');
+    // Audit repro: Renovadas (cutoff 12-15) followed by No renovadas (cutoff 11-26) uploaded later.
+    expect(
+      statusOf([
+        renewal({
+          renewal_status: 'renovada',
+          source_as_of: '2026-12-15',
+          observed_at: '2026-12-15T10:00:00Z',
+        }),
+        renewal({
+          renewal_status: 'cancelada_no_renovable',
+          source_as_of: '2026-11-26',
+          observed_at: '2026-12-16T10:00:00Z',
+        }),
+      ]),
+    ).toBe('renovada');
+    // Same cutoff day: later upload breaks the tie.
+    expect(
+      statusOf([
+        renewal({
+          renewal_status: 'cancelada_no_renovable',
+          source_as_of: '2026-12-15',
+          observed_at: '2026-12-15T10:00:00Z',
+        }),
+        renewal({
+          renewal_status: 'renovada',
+          source_as_of: '2026-12-15',
+          observed_at: '2026-12-15T18:00:00Z',
+        }),
+      ]),
+    ).toBe('renovada');
   });
 
   it('a newer por_renovar for a later end date is a new cycle and is not overridden', () => {
@@ -137,5 +167,69 @@ describe('unconfirmed payments', () => {
       receipt('031043282990'),
     ]);
     expect(snapshotFor(snapshot, 'gnp', '761604727').receipts).toEqual([]);
+  });
+});
+
+describe('paid vs later pending receipt conflict', () => {
+  const baseReceipt = (over: Partial<ReceiptObservationSummary>): ReceiptObservationSummary => ({
+    carrier: 'gnp',
+    policy_number: '00000761604727',
+    external_folio: '031043282990',
+    report_kind: 'pending_receipts',
+    channel: 'agent_collection',
+    carrier_status: 'pendiente_exigible',
+    period_start: '2026-10-01',
+    period_end: '2026-11-01',
+    is_additional_contribution: false,
+    observed_at: '2026-12-15T18:00:00Z',
+    ...over,
+  });
+
+  it('keeps the confirmed payment and flags a conflict when a later snapshot still reports the folio pending', () => {
+    const paid = baseReceipt({
+      report_kind: 'paid_receipts',
+      carrier_status: 'pagado',
+      paid_on: '2026-10-05',
+      observed_at: '2026-10-06T12:00:00Z',
+    });
+    const laterPending = baseReceipt({
+      report_kind: 'pending_receipts',
+      source_as_of: '2026-12-15',
+      observed_at: '2026-12-15T18:00:00Z',
+    });
+    const found = snapshotFor(buildCarrierPolicySnapshot([paid, laterPending], []), 'gnp', '761604727');
+    expect(found.receipts).toEqual([paid]);
+    expect([...found.paidConflictFolios]).toEqual(['031043282990']);
+  });
+
+  it('does not flag a conflict when pending came from an earlier or same-day cutoff', () => {
+    const paid = baseReceipt({
+      report_kind: 'paid_receipts',
+      carrier_status: 'pagado',
+      paid_on: '2026-10-05',
+      observed_at: '2026-10-06T12:00:00Z',
+    });
+    const earlierPending = baseReceipt({
+      source_as_of: '2026-10-01',
+      observed_at: '2026-10-02T12:00:00Z',
+    });
+    const sameDayPending = baseReceipt({
+      external_folio: '031043282991',
+      source_as_of: '2026-10-05',
+      observed_at: '2026-10-05T12:00:00Z',
+    });
+    const paidSameDay = baseReceipt({
+      external_folio: '031043282991',
+      report_kind: 'paid_receipts',
+      carrier_status: 'pagado',
+      paid_on: '2026-10-05',
+      observed_at: '2026-10-05T18:00:00Z',
+    });
+    const found = snapshotFor(
+      buildCarrierPolicySnapshot([paid, earlierPending, sameDayPending, paidSameDay], []),
+      'gnp',
+      '761604727',
+    );
+    expect([...found.paidConflictFolios]).toEqual([]);
   });
 });

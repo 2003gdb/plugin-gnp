@@ -17,7 +17,7 @@ import { ClientsView } from './clients-view';
 import { useFilterList } from './use-filter-list';
 import { FilterNavigation } from './filter-navigation';
 import { CaseReadIssue } from './case-read-issue';
-import { UploadFreshnessButton } from './carrier-import/freshness-button';
+import { UploadButton } from './carrier-import/upload-button';
 import { CarrierUploadModal } from './carrier-import/upload-modal';
 import { NewClientButton } from './new-client/new-client-button';
 import type { PortalIssue } from '@/lib/engine-portal/result';
@@ -77,17 +77,14 @@ function ClientsHeader(props: {
   readonly path: string;
   readonly viewAs: string | undefined;
   readonly urgentCount: number;
-  readonly freshness: AttentionQueue['freshness'];
   readonly onOpenUpload: () => void;
 }): JSX.Element {
   return (
     <header className="space-y-2 border-b border-neutral-200/80 px-5 pt-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="text-lg font-semibold">Clientes</h2>
         <div className="flex items-center gap-2">
-          {props.viewAs === undefined ? (
-            <UploadFreshnessButton freshness={props.freshness} onOpen={props.onOpenUpload} />
-          ) : null}
+          {props.viewAs === undefined ? <UploadButton onOpen={props.onOpenUpload} /> : null}
           <NewClientButton
             viewAs={props.viewAs}
             cardHref={(id) => listHref(props.query, { cliente: id, path: props.path })}
@@ -161,7 +158,6 @@ function FilterableClients(props: PageProps): JSX.Element {
           path={path}
           viewAs={props.viewAs}
           urgentCount={urgentCount}
-          freshness={props.attentionQueue.freshness}
           onOpenUpload={() => {
             setUploadOpen(true);
           }}
@@ -179,6 +175,7 @@ function FilterableClients(props: PageProps): JSX.Element {
         />
         {uploadOpen && openUpload !== undefined ? (
           <CarrierUploadModal
+            freshness={props.attentionQueue.freshness}
             onClose={() => {
               setUploadOpen(false);
             }}

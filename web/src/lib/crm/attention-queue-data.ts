@@ -43,9 +43,13 @@ async function loadSnapshot(
   const scope = await fetchUploadScope(db, agentId);
   if (scope === null || scope.rows.length === 0) return EMPTY_CARRIER_SNAPSHOT;
   const [receipts, previousPending, renewals, cancellations] = await Promise.all([
-    fetchReceipts(db, { agentId, uploadIds: scope.receiptUploadIds, policyNumbers }),
+    fetchReceipts(
+      db,
+      { agentId, uploadIds: scope.receiptUploadIds, policyNumbers },
+      scope.receiptCutoffByUpload,
+    ),
     fetchReceipts(db, { agentId, uploadIds: scope.supersededPendingUploadIds, policyNumbers }),
-    fetchRenewals(db, { agentId, uploadIds: scope.renewalUploadIds, policyNumbers }),
+    fetchRenewals(db, { agentId, uploadIds: scope.renewalUploadIds, policyNumbers }, scope.renewalCutoffByUpload),
     fetchPolicyCancellations(db, {
       agentId,
       uploadIds: scope.cancellationUploadIds,
@@ -233,8 +237,14 @@ export async function loadAttentionInputs(
   const db = createAdminClient();
   const scope = await fetchUploadScope(db, agentId);
   const [receipts, renewals, policyCancellations, portfolio] = await Promise.all([
-    scope === null ? [] : fetchReceipts(db, { agentId, uploadIds: scope.receiptUploadIds }),
-    scope === null ? [] : fetchRenewals(db, { agentId, uploadIds: scope.renewalUploadIds }),
+    scope === null
+      ? []
+      : fetchReceipts(
+          db,
+          { agentId, uploadIds: scope.receiptUploadIds },
+          scope.receiptCutoffByUpload,
+        ),
+    scope === null ? [] : fetchRenewals(db, { agentId, uploadIds: scope.renewalUploadIds }, scope.renewalCutoffByUpload),
     scope === null
       ? []
       : fetchPolicyCancellations(db, { agentId, uploadIds: scope.cancellationUploadIds }),
