@@ -127,16 +127,56 @@ describe('Momento 2 sub-filter tabs and grouping', () => {
 
     const entries = toQueueEntries(queue);
     const allGrouped = groupQueueEntries(entries, 'all');
-    expect(allGrouped.urgent).toHaveLength(2);
+    expect(allGrouped.cancelled).toHaveLength(1);
+    expect(allGrouped.urgent).toHaveLength(1);
     expect(allGrouped.next).toHaveLength(1);
     expect(allGrouped.contacted).toHaveLength(1);
     expect(allGrouped.done).toHaveLength(1);
 
     const rechazoOnly = groupQueueEntries(entries, 'rechazo');
+    expect(rechazoOnly.cancelled).toHaveLength(0);
     expect(rechazoOnly.urgent.map((e) => e.item.itemKey)).toEqual(['r1']);
     expect(rechazoOnly.contacted.map((e) => e.item.itemKey)).toEqual(['ct1']);
     expect(rechazoOnly.next).toHaveLength(0);
     expect(rechazoOnly.done).toHaveLength(0);
+  });
+
+  it('places reported cancellations and past-grace receipts in cancelled while keeping overdue still-covered in urgent', () => {
+    const entries = [
+      {
+        item: makeTask({
+          itemKey: 'c-cancel',
+          category: 'cancelacion',
+          shortTag: 'Cancelado',
+        }),
+        origin: 'urgent' as const,
+        status: 'pendiente' as const,
+      },
+      {
+        item: makeTask({
+          itemKey: 'c-lapsed',
+          category: 'cobranza',
+          shortTag: 'Sin cobertura · 35d',
+          graceState: 'grace_expired',
+        }),
+        origin: 'urgent' as const,
+        status: 'pendiente' as const,
+      },
+      {
+        item: makeTask({
+          itemKey: 'u-grace',
+          category: 'cobranza',
+          shortTag: 'Vencido · cancela en 12d',
+          graceState: 'in_grace',
+          graceDaysLeft: 12,
+        }),
+        origin: 'urgent' as const,
+        status: 'pendiente' as const,
+      },
+    ];
+    const grouped = groupQueueEntries(entries, 'all');
+    expect(grouped.cancelled.map((e) => e.item.itemKey)).toEqual(['c-cancel', 'c-lapsed']);
+    expect(grouped.urgent.map((e) => e.item.itemKey)).toEqual(['u-grace']);
   });
 
   it('syncs status transitions across pending, contactado, and atendido while keeping original milestone and reason', () => {
@@ -230,8 +270,21 @@ describe('Momento 2 sub-filter tabs and grouping', () => {
 
   it('formats original reason labels and identifies duplicate receipts on the same policy', () => {
     expect(originalReasonLabel(makeTask({ category: 'rechazo', shortTag: 'Rechazo' }))).toBe(
-      'Rechazo',
+      'Cobro Rechazado',
     );
+    expect(
+      originalReasonLabel(
+        makeTask({ category: 'rechazo', shortTag: 'Cobro Rechazado · cancela en 12d' }),
+      ),
+    ).toBe('Cobro Rechazado · cancela en 12d');
+    expect(
+      originalReasonLabel(
+        makeTask({ category: 'cobranza', shortTag: 'Vencido · cancela en 12d' }),
+      ),
+    ).toBe('Vencido · cancela en 12d');
+    expect(
+      originalReasonLabel(makeTask({ category: 'cobranza', shortTag: 'Sin cobertura · 35d' })),
+    ).toBe('Sin cobertura · 35d');
     expect(originalReasonLabel(makeTask({ category: 'cancelacion', shortTag: 'Cancelado' }))).toBe(
       'Cancelada',
     );

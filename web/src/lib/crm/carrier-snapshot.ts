@@ -15,6 +15,8 @@ export interface ReceiptObservationSummary {
   readonly currency?: string | undefined;
   readonly period_start: string | null;
   readonly period_end: string | null;
+  /** Carrier-reported end of the payment grace period (`YYYY-MM-DD`, e.g. Quálitas `VENCIMIENTO`). */
+  readonly grace_end?: string | null | undefined;
   readonly paid_on?: string | null | undefined;
   readonly cancelled_on?: string | null | undefined;
   readonly source_as_of?: string | undefined;

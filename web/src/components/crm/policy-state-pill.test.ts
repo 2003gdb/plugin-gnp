@@ -68,4 +68,43 @@ describe('policyStatePill', () => {
     expect(policyStatePill(input, true)).toEqual({ tone: 'red', label: 'Cancelación reportada' });
     expect(policyStatePill(input, false).label).toBe('Cancelada');
   });
+
+  it('keeps both overdue-still-covered and lapsed receipts red while distinguishing their labels and hover details', () => {
+    expect(
+      policyStatePill({
+        state: 'por_renovar',
+        urgencyDays: -12,
+        urgencyReason: 'Vencido · cancela en 18d',
+      }),
+    ).toEqual({ tone: 'red', label: 'Vencido · cancela en 18d' });
+    expect(
+      policyStatePill({
+        state: 'por_renovar',
+        urgencyDays: -5,
+        urgencyReason: 'Cobro Rechazado · cancela en 25d',
+      }),
+    ).toEqual({ tone: 'red', label: 'Cobro Rechazado · cancela en 25d' });
+    expect(
+      policyStatePill({
+        state: 'por_renovar',
+        urgencyDays: -35,
+        urgencyReason: 'Sin cobertura · 35d',
+      }),
+    ).toEqual({ tone: 'red', label: 'Sin cobertura · 35d' });
+    expect(
+      policyStatePill({
+        state: 'por_renovar',
+        urgencyDays: -35,
+        urgencyReason: 'Cobro Rechazado · sin cobertura',
+      }),
+    ).toEqual({ tone: 'red', label: 'Cobro Rechazado · sin cobertura' });
+    expect(
+      policyStateInfo({
+        state: 'por_renovar',
+        urgencyDays: -12,
+        urgencyReason: 'Vencido · cancela en 18d',
+        reasonDetail: 'Recibo vencido hace 12 días. La póliza sigue vigente hasta el 31 dic.',
+      }),
+    ).toContain('sigue vigente');
+  });
 });

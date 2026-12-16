@@ -3,6 +3,7 @@ import type { CarrierReportKind } from '@/lib/carrier-import/types';
 import type { Reason } from './attention-reasons';
 import type { ReportChecklistGroup } from './report-checklist';
 import type {
+  PaymentGraceState,
   PolicyCancellationSummary,
   ReceiptObservationSummary,
   RenewalObservationSummary,
@@ -40,6 +41,14 @@ export interface AttentionTaskItem {
   readonly resolvedAt?: string | null | undefined;
   readonly snoozeUntil: string | null;
   readonly daysUntil: number | null;
+  /** Grace state for overdue unpaid receipts (cobranza & rechazo): still covered vs past grace. */
+  readonly graceState?: PaymentGraceState | null | undefined;
+  /** Remaining calendar days in the grace period (0 = last day), when `graceState === 'in_grace'`. */
+  readonly graceDaysLeft?: number | null | undefined;
+  /** End date of the payment grace period (`YYYY-MM-DD`), when applicable. */
+  readonly graceEnd?: string | null | undefined;
+  /** True when the carrier explicitly reported 0 grace days (e.g. Quálitas subsequent receipts). */
+  readonly hasZeroGrace?: boolean | undefined;
   readonly previousPremiumCentavos?: number | null | undefined;
   readonly newPremiumCentavos?: number | null | undefined;
   readonly renewalStatus?: string | null | undefined;

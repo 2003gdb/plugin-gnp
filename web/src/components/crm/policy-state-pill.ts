@@ -1,8 +1,14 @@
 // Shared carrier-derived policy state pill used by both the Pólizas table and the client drawer.
-import { URGENT_RENEWAL_DAYS, type PortfolioState } from '@/lib/crm/carrier-status';
+import {
+  isGraceExpiredReasonLabel,
+  isGraceReasonLabel,
+  REJECTED_PAYMENT_TAG,
+  URGENT_RENEWAL_DAYS,
+  type PortfolioState,
+} from '@/lib/crm/carrier-status';
 import type { Tone } from './avatar';
 
-export const REJECTED_PAYMENT_LABEL = 'Cobro Rechazado';
+export const REJECTED_PAYMENT_LABEL = REJECTED_PAYMENT_TAG;
 
 export interface PolicyStateInput {
   readonly state: PortfolioState;
@@ -23,10 +29,15 @@ export function policyStatePill(
 } {
   switch (input.state) {
     case 'por_renovar': {
+      const reason = input.urgencyReason;
+      if (isGraceReasonLabel(reason) || isGraceExpiredReasonLabel(reason)) {
+        return { tone: 'red', label: reason ?? 'Vencido' };
+      }
       const urgent =
-        input.urgencyReason === 'Rechazo' ||
+        reason === 'Rechazo' ||
+        reason?.startsWith(REJECTED_PAYMENT_LABEL) === true ||
         (input.urgencyDays !== null && input.urgencyDays <= URGENT_RENEWAL_DAYS);
-      return { tone: urgent ? 'red' : 'amber', label: input.urgencyReason ?? 'Por renovar' };
+      return { tone: urgent ? 'red' : 'amber', label: reason ?? 'Por renovar' };
     }
     case 'cancelada':
       return {
@@ -51,8 +62,18 @@ function cancelledInfo(input: PolicyStateInput): string {
 export function policyStateInfo(input: PolicyStateInput): string {
   switch (input.state) {
     case 'por_renovar': {
+      const detail = input.reasonDetail ?? '';
+      if (detail !== '') return detail;
       const reason = input.urgencyReason ?? '';
-      if (reason === 'Rechazo') return 'La aseguradora reportó un cobro domiciliado rechazado.';
+      if (reason === 'Rechazo' || reason.startsWith(REJECTED_PAYMENT_LABEL)) {
+        return 'La aseguradora reportó un cobro domiciliado rechazado.';
+      }
+      if (isGraceReasonLabel(reason)) {
+        return 'Recibo vencido; la póliza sigue vigente si se paga antes de la fecha límite.';
+      }
+      if (isGraceExpiredReasonLabel(reason)) {
+        return 'Ya venció el plazo límite sin pago; la póliza quedó sin cobertura.';
+      }
       if (reason.startsWith('Cobranza')) return 'El agente debe dar seguimiento a este recibo.';
       return 'La etiqueta indica cuándo vence o cuánto lleva vencida la póliza.';
     }
