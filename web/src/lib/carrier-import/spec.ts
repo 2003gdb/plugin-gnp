@@ -77,6 +77,11 @@ export interface ReportSpec {
   readonly fields: readonly FieldSpec[];
   /** Only for `.xls` reports. */
   readonly sheet?: SheetLayout;
+  /** Reads the export day when the carrier provides it outside the report rows. */
+  readonly readExportAsOf?: (metadata: {
+    readonly fileName: string | undefined;
+    readonly workbookCreatedAt: Date | null;
+  }) => string | null;
   parse(input: ReportParseInput): ReportParseOutput;
 }
 

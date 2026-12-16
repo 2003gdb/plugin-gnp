@@ -4,14 +4,12 @@ import { parseCsv } from './core/csv.ts';
 import { sha256Hex } from './core/hash.ts';
 import { readXlsTable } from './core/read-xls.ts';
 import { readXlsxTable } from './core/read-xlsx.ts';
-import { buildMappingFromConfirmed, resolveColumnIndices, type Table } from './core/table.ts';
+import { resolveColumnIndices, type Table } from './core/table.ts';
 import { computeHeaderSignature, detectCarrierReport, type DetectionResult } from './detect.ts';
 import { CARRIERS, findReport } from './registry.ts';
 import { projectRows, xlsReadOptions } from './sheet-layout.ts';
 import type { CarrierSpec, ReportSpec, SourceFileKind } from './spec.ts';
 import type {
-  CarrierId,
-  CarrierReportKind,
   GuardrailCode,
   HeaderMappingProposal,
   ParseFileOptions,
@@ -26,6 +24,7 @@ interface ReadTable {
   readonly fileKind: SourceFileKind;
   readonly fileSha256: string;
   readonly baseGuardrails: readonly GuardrailCode[];
+  readonly workbookCreatedAt?: Date | null;
   /** Whole sheet text (`.xls` only), for reports that read an as-of day from it. */
   readonly sheetGrid?: readonly (readonly string[])[];
 }
@@ -66,29 +65,8 @@ function fileErrorResult(fileSha256: string, fileError: string): ParsedCarrierFi
   return { ...blankResult(fileSha256), fileError };
 }
 
-interface FoundReport {
-  readonly carrier: CarrierSpec;
-  readonly report: ReportSpec;
-}
-
-/** Report the user confirmed a column mapping for: the detected one if it matches, else the first fit. */
-function findConfirmedReport(
-  detected: FoundReport | null,
-  kind: CarrierReportKind,
-  scope: { readonly fileKind: SourceFileKind; readonly carrierHint: CarrierId | undefined },
-): FoundReport | null {
-  if (detected?.report.kind === kind) return detected;
-  for (const carrier of CARRIERS) {
-    if (scope.carrierHint !== undefined && carrier.id !== scope.carrierHint) continue;
-    const report = carrier.reports.find((r) => r.kind === kind && r.files.includes(scope.fileKind));
-    if (report !== undefined) return { carrier, report };
-  }
-  return null;
-}
-
 function resolvePlan(
   detection: DetectionResult,
-  fileKind: SourceFileKind,
   options: ParseFileOptions | undefined,
 ): ParsePlan | null {
   const detected =
@@ -96,32 +74,41 @@ function resolvePlan(
       ? findReport(CARRIERS, detection.carrier, detection.sourceReport)
       : null;
 
-  if (options?.confirmedMapping !== undefined && options.confirmedReportKind !== undefined) {
-    const confirmed = findConfirmedReport(detected, options.confirmedReportKind, {
-      fileKind,
-      carrierHint: options.carrierHint,
-    });
-    if (confirmed === null) return null;
-    return {
-      ...confirmed,
-      mapping: buildMappingFromConfirmed(options.confirmedMapping),
-      usedFallback: detection.detectionMode !== 'exact',
-    };
-  }
-  if (detection.detectionMode === 'exact' && detected !== null) {
+  if (detected === null) return null;
+  if (detection.detectionMode === 'exact') {
     return { ...detected, mapping: detection.proposedMapping, usedFallback: false };
+  }
+  if (
+    detection.detectionMode === 'fallback_needs_confirmation' &&
+    options?.confirmedMapping !== undefined &&
+    options.confirmedReportKind === detected.report.kind &&
+    detection.proposedMapping.every(
+      ({ canonicalField, matchedHeader }) =>
+        options.confirmedMapping?.[canonicalField] === matchedHeader,
+    )
+  ) {
+    return { ...detected, mapping: detection.proposedMapping, usedFallback: true };
   }
   return null;
 }
 
-function haltResult(read: ReadTable, detection: DetectionResult): ParsedCarrierFileResult {
+function haltResult(
+  read: ReadTable,
+  detection: DetectionResult,
+  fileName: string | undefined,
+): ParsedCarrierFileResult {
   const guardrails: GuardrailCode[] = [...read.baseGuardrails];
   if (detection.detectionMode === 'fallback_needs_confirmation') {
     guardrails.push('header_fallback_used');
   }
   if (read.table.rows.length === 0) guardrails.push('empty_report');
+  const found =
+    detection.carrier !== null && detection.sourceReport !== null
+      ? findReport(CARRIERS, detection.carrier, detection.sourceReport)
+      : null;
   return {
     ...blankResult(read.fileSha256),
+    sourceAsOf: found === null ? null : readSourceAsOf(found.report, read, fileName),
     carrier: detection.carrier,
     reportKind: detection.reportKind,
     sourceReport: detection.sourceReport,
@@ -134,9 +121,16 @@ function haltResult(read: ReadTable, detection: DetectionResult): ParsedCarrierF
   };
 }
 
-/** The file's own as-of day, when the report can read one from the sheet. */
-function readSourceAsOf(report: ReportSpec, read: ReadTable): string | null {
-  return report.sheet?.readAsOf?.(read.sheetGrid ?? []) ?? null;
+function readSourceAsOf(
+  report: ReportSpec,
+  read: ReadTable,
+  fileName: string | undefined,
+): string | null {
+  return (
+    report.sheet?.readAsOf?.(read.sheetGrid ?? []) ??
+    report.readExportAsOf?.({ fileName, workbookCreatedAt: read.workbookCreatedAt ?? null }) ??
+    null
+  );
 }
 
 function parseReadTable(
@@ -153,12 +147,12 @@ function parseReadTable(
     ...(options?.carrierHint !== undefined ? { carrierHint: options.carrierHint } : {}),
   });
 
-  const plan = resolvePlan(detection, fileKind, options);
-  if (plan === null) return haltResult(read, detection);
+  const plan = resolvePlan(detection, options);
+  if (plan === null) return haltResult(read, detection, options?.fileName);
 
   const indices = resolveColumnIndices(table.headers, plan.mapping);
   const rows = projectRows(plan.report, table.rows);
-  const sourceAsOf = readSourceAsOf(plan.report, read);
+  const sourceAsOf = readSourceAsOf(plan.report, read, options?.fileName);
   const out = plan.report.parse({ headers: table.headers, rows, indices, sourceAsOf });
 
   const guardrails: GuardrailCode[] = [...read.baseGuardrails];
@@ -224,7 +218,13 @@ export async function parseXlsxFile(
   const loaded = await readXlsxTable(input);
   if (!loaded.ok) return fileErrorResult(fileSha256, loaded.code);
   return parseReadTable(
-    { table: loaded.table, fileKind: 'xlsx', fileSha256, baseGuardrails: [] },
+    {
+      table: loaded.table,
+      fileKind: 'xlsx',
+      fileSha256,
+      baseGuardrails: [],
+      workbookCreatedAt: loaded.createdAt,
+    },
     options,
   );
 }

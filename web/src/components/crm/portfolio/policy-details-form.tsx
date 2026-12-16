@@ -158,6 +158,12 @@ export function PolicyDetailsForm({
       notesByTab.set(id, [...(notesByTab.get(id) ?? []), ...notes]);
     }
   }
+  if (!cancelled && receiptHistory.some((r) => r.kind === 'conflicto_pago')) {
+    notesByTab.set('recibos', [
+      ...(notesByTab.get('recibos') ?? []),
+      'Un recibo pagado volvió a aparecer pendiente en un reporte posterior.',
+    ]);
+  }
   const tabs: readonly DetailTab[] = [
     { id: 'poliza' as const },
     { id: 'cobro' as const },

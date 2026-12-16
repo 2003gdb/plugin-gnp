@@ -32,6 +32,8 @@ async function buildXlsxBytes(
   rows: readonly (readonly (string | number | Date | null)[])[],
 ): Promise<Uint8Array> {
   const wb = new ExcelJS.Workbook();
+  wb.created = new Date('2026-12-09T02:00:00.000Z');
+  wb.modified = new Date('2026-12-16T18:00:00.000Z');
   const ws = wb.addWorksheet('Previos Renovacion');
   ws.addRow([...headers]);
   for (const row of rows) {
@@ -113,6 +115,7 @@ describe('parseGnpRenovacionesXlsx', () => {
     const result = await parseCarrierFile(bytes, { fileName: 'Lista_previos_renovacion.xlsx' });
     expect(result.carrier).toBe('gnp');
     expect(result.reportKind).toBe('renewals');
+    expect(result.sourceAsOf).toBe('2026-12-08');
     expect(result.detectionMode).toBe('exact');
     expect(result.guardrails).toEqual([]);
     expect(result.rowErrors).toEqual([]);

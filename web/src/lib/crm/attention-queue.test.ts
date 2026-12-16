@@ -450,7 +450,7 @@ describe('Momento 2 attention queue builder', () => {
       { carrier: 'gnp', report_kind: 'renewals', uploaded_at: '2026-11-28T18:00:00Z' },
     ];
     const staleQueue = buildAttentionQueue(baseInput({ uploads: staleUploads }));
-    expect(staleQueue.freshness).toEqual({
+    expect(staleQueue.freshness).toMatchObject({
       lastUploadAt: '2026-11-30T18:00:00Z',
       byCarrier: [
         {

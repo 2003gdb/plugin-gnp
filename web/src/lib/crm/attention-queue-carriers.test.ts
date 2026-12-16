@@ -140,7 +140,7 @@ describe('Quálitas in Por atender', () => {
   });
 
   it('handles renewals: por vencer shows, renovada and no renovada resolve', () => {
-    const base = input({ policies: [policy()], policyPeople: [link], contacts: [contact] });
+    const base = input({ policies: [policy({ end_on: '2026-12-20' })], policyPeople: [link], contacts: [contact] });
     const porVencer = buildAttentionQueue({ ...base, renewals: [renewal()] });
     expect(porVencer.next.map((i) => i.category)).toEqual(['renovacion']);
 
@@ -156,6 +156,40 @@ describe('Quálitas in Por atender', () => {
     });
     expect(noRenovada.urgent.map((i) => i.category)).toEqual(['cancelacion']);
     expect(noRenovada.next).toHaveLength(0);
+  });
+
+  it('does not raise cancellation from a non-renewed report for the previous term', () => {
+    const queue = buildAttentionQueue(input({
+      policies: [policy()],
+      renewals: [renewal({ renewal_status: 'cancelada_no_renovable', end_on: '2026-12-01' })],
+    }));
+    expect([...queue.urgent, ...queue.next]).toEqual([]);
+  });
+
+  it('uses renewal cutoff over upload order when Renovadas and No renovadas disagree for the same cycle', () => {
+    const queue = buildAttentionQueue(
+      input({
+        policies: [policy({ end_on: '2026-12-20' })],
+        policyPeople: [link],
+        contacts: [contact],
+        renewals: [
+          renewal({
+            renewal_status: 'renovada',
+            renewed_policy_number: '1234567999',
+            end_on: '2026-12-20',
+            source_as_of: '2026-12-15',
+            observed_at: '2026-12-15T10:00:00Z',
+          }),
+          renewal({
+            renewal_status: 'cancelada_no_renovable',
+            end_on: '2026-12-20',
+            source_as_of: '2026-11-26',
+            observed_at: '2026-12-16T10:00:00Z',
+          }),
+        ],
+      }),
+    );
+    expect([...queue.urgent, ...queue.next]).toEqual([]);
   });
 
   it('shows a policy cancellation as Cancelado with its cause and a positive amount', () => {

@@ -1,28 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import type { ReportChecklistGroup } from '@/lib/crm/report-checklist';
 import {
   applyOrder,
   buildConfirmedMappingsPayload,
   fieldLabel,
-  missingReportNotices,
+  reportProgress,
   uploadResponseSchema,
   type FileInspection,
 } from './types';
-
-const inspection: FileInspection = {
-  fileName: 'x.xls',
-  carrier: null,
-  carrierLabel: null,
-  sourceReport: null,
-  reportTitle: null,
-  recommended: [],
-  reportKind: 'pending_receipts',
-  detectionMode: 'exact',
-  guardrails: [],
-  proposedMapping: [],
-  stats: { totalDataRows: 1, parsedRows: 1, skippedRows: 0, errorCount: 0, duplicateFolioCount: 0 },
-  rowErrorCount: 0,
-  guidance: [],
-};
 
 describe('Momento 1 upload modal response schemas and mapping payload', () => {
   it('builds confirmedMappings payload keyed by fileName with optional reportKind', () => {
@@ -85,21 +70,41 @@ describe('Momento 1 upload modal response schemas and mapping payload', () => {
     ]);
   });
 
-  it('warns once per carrier about the recommended reports missing from the batch', () => {
-    const recommended = [
-      { sourceReport: 'a', title: 'Pólizas por cobrar', screen: 'Reportes › Por cobrar' },
-      { sourceReport: 'b', title: 'Pólizas pagadas', screen: 'Reportes › Pólizas pagadas' },
-    ];
-    const file = (sourceReport: string | null, carrier: string | null): FileInspection => ({
-      ...inspection,
-      carrier,
-      carrierLabel: carrier === null ? null : 'Quálitas',
-      sourceReport,
-      recommended: carrier === null ? [] : recommended,
+  it('counts current and selected reports once, independently for each insurer', () => {
+    const group: ReportChecklistGroup = {
+      carrier: 'qualitas',
+      label: 'Quálitas',
+      reports: [
+        {
+          sourceReport: 'pending',
+          title: 'Por cobrar',
+          screen: 'Por cobrar',
+          files: ['xls'],
+          isDue: true,
+        },
+        { sourceReport: 'paid', title: 'Pagadas', screen: 'Pagadas', files: ['xls'], isDue: false },
+        {
+          sourceReport: 'cancelled',
+          title: 'Canceladas',
+          screen: 'Canceladas',
+          files: ['xls'],
+          isDue: true,
+        },
+      ],
+    };
+    const qualitas = { carrier: 'qualitas', sourceReport: 'pending' };
+    const picks = [qualitas, qualitas, { carrier: 'gnp', sourceReport: 'cancelled' }, null];
+    expect(reportProgress(group, picks)).toEqual({
+      total: 3,
+      covered: 2,
+      previouslySaved: 1,
+      missing: group.reports.slice(2),
     });
-    expect(missingReportNotices([file('a', 'qualitas'), file(null, null)])).toEqual([
-      'De Quálitas falta *Pólizas pagadas* (Reportes › Pólizas pagadas)',
-    ]);
-    expect(missingReportNotices([file('a', 'qualitas'), file('b', 'qualitas')])).toEqual([]);
+    expect(
+      reportProgress(group, [...picks, { carrier: 'qualitas', sourceReport: 'paid' }]),
+    ).toMatchObject({
+      covered: 2,
+      previouslySaved: 0,
+    });
   });
 });

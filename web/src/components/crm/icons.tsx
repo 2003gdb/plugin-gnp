@@ -218,6 +218,12 @@ export const DownloadIcon = (): JSX.Element => (
   </Icon>
 );
 
+export const UploadIcon = (): JSX.Element => (
+  <Icon>
+    <path d="M12 15V4m0 0L8 8m4-4 4 4M5 15v4h14v-4" />
+  </Icon>
+);
+
 /** A small round button that shows only an icon; the label is for screen readers and the tooltip. */
 export function IconButton(props: {
   label: string;

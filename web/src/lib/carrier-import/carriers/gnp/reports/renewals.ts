@@ -2,6 +2,7 @@
 import type { TableRow } from '../../../core/table.ts';
 import type { ReportParseInput, ReportParseOutput, ReportSpec } from '../../../spec.ts';
 import type { CanonicalRenewalObservation, GuardrailCode, RowError } from '../../../types.ts';
+import { mexicoToday } from '../../../../crm/carrier-calendar.ts';
 import { RENEWAL_FIELDS } from './renewal-fields.ts';
 import { parseRenewalRow } from './renewal-row.ts';
 
@@ -58,6 +59,9 @@ export const gnpRenewalsReport: ReportSpec = {
   screen: 'Renovaciones › Lista_previos_renovacion',
   recommended: true,
   files: ['xlsx'],
+  // GNP stamps the original workbook's creation time when generating the export.
+  readExportAsOf: ({ workbookCreatedAt }) =>
+    workbookCreatedAt === null ? null : mexicoToday(workbookCreatedAt),
   fields: RENEWAL_FIELDS,
   parse: parseGnpRenewals,
 };

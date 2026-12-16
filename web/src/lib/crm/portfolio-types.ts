@@ -38,6 +38,8 @@ export interface PolicyCarrierReceipt {
   readonly paidOn: string | null;
   readonly cancelledOn: string | null;
   readonly channel: 'bank_debit' | 'agent_collection' | 'unknown';
+  /** Confirmed paid receipt that reappeared as pending in a later snapshot cutoff. */
+  readonly pendingAfterPaid?: boolean | undefined;
 }
 export type PolicyView = Tables['policies']['Row'] & {
   people: { contact_id: string; role: string; name: string; gender?: string | null | undefined }[];

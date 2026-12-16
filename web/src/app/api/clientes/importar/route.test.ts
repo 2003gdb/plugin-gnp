@@ -72,15 +72,23 @@ function parsed(overrides: Partial<ParsedCarrierFileResult> = {}): ParsedCarrier
   };
 }
 
-function request(options: { files?: number; confirm?: boolean } = {}): NextRequest {
+function request(
+  options: {
+    files?: number;
+    confirm?: boolean;
+    confirmedSubset?: boolean;
+    sourceAsOf?: string;
+  } = {},
+): NextRequest {
   const form = new FormData();
   for (let i = 0; i < (options.files ?? 1); i += 1) {
     form.append('files', new File(['x'], `reporte-secreto-${String(i)}.csv`));
   }
   if (options.confirm === true) {
     form.set('confirmStage', 'true');
-    form.set('confirmGuardrails', 'true');
+    form.set('confirmGuardrails', String(options.confirmedSubset === true));
   }
+  if (options.sourceAsOf !== undefined) form.set('sourceAsOf', options.sourceAsOf);
   return new NextRequest('http://localhost/api/clientes/importar', { method: 'POST', body: form });
 }
 
@@ -95,6 +103,7 @@ beforeEach(() => {
   resetUploadLimits();
   mocks.readCrmSession.mockResolvedValue({ ok: true, value: { agentId: AGENT_ID } });
   mocks.parseCarrierFile.mockResolvedValue(parsed());
+  mocks.rpc.mockResolvedValue({ data: null, error: null });
 });
 
 describe('POST /api/clientes/importar', () => {
@@ -110,7 +119,7 @@ describe('POST /api/clientes/importar', () => {
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
-  it('blocks an unrecognized file with the registry message and logs no file name', async () => {
+  it('blocks an unrecognized file with a guide hint and logs no file name', async () => {
     mocks.parseCarrierFile.mockResolvedValue(
       parsed({
         carrier: null,
@@ -122,8 +131,8 @@ describe('POST /api/clientes/importar', () => {
     );
     const body = await bodyOf(await POST(request()));
     expect(body.stage).toBe('blocked');
-    expect(body.files?.[0]?.guidance[0]).toMatch(
-      /^No reconocimos \*reporte-secreto-0\.csv\*\. Sube uno de: GNP · /,
+    expect(body.files?.[0]?.guidance[0]).toContain(
+      'Consulta la guía y vuelve a descargar el archivo.',
     );
     expect(JSON.stringify(mocks.logger.warn.mock.calls)).not.toContain('secreto');
   });
@@ -135,7 +144,72 @@ describe('POST /api/clientes/importar', () => {
       carrierLabel: 'GNP',
       reportTitle: 'Pólizas pendientes',
     });
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith(
+      'carrier_report_date_issue',
+      expect.objectContaining({ p_report: 'gnp_pendientes', p_cutoff: null }),
+    );
+  });
+
+  it('blocks a new snapshot with no cutoff and asks for the original export', async () => {
+    mocks.rpc.mockResolvedValue({ data: 'report_date_required', error: null });
+    const body = await bodyOf(await POST(request()));
+    expect(body.stage).toBe('blocked');
+    expect(body.files?.[0]?.guidance[0]).toContain('archivo original sin renombrarlo');
+    expect(mocks.rpc).not.toHaveBeenCalledWith('apply_carrier_upload_batch', expect.anything());
+  });
+
+  it('saves the cutoff read from the export regardless of a client-supplied date', async () => {
+    mocks.parseCarrierFile.mockResolvedValue(parsed({ sourceAsOf: '2026-12-09' }));
+    mocks.rpc.mockResolvedValue({ data: [rpcItem], error: null });
+    const body = await bodyOf(await POST(request({ confirm: true, sourceAsOf: '2026-12-16' })));
+    expect(body.stage).toBe('applied');
+    expect(mocks.parseCarrierFile).toHaveBeenCalledWith(expect.any(Uint8Array), {
+      fileName: 'reporte-secreto-0.csv',
+    });
+    expect(mocks.rpc).toHaveBeenCalledWith(
+      'apply_carrier_upload_batch',
+      expect.objectContaining({
+        p_files: [expect.objectContaining({ source_as_of: '2026-12-09' })],
+      }),
+    );
+  });
+
+  it('asks for separate confirmation of a possibly filtered snapshot', async () => {
+    mocks.parseCarrierFile.mockResolvedValue(
+      parsed({
+        sourceAsOf: '2026-12-09',
+        guardrails: ['filtered_subset_suspected'],
+      }),
+    );
+    expect((await bodyOf(await POST(request({ confirm: true })))).stage).toBe('needs_confirmation');
+    expect(mocks.rpc).not.toHaveBeenCalledWith('apply_carrier_upload_batch', expect.anything());
+
+    mocks.rpc.mockResolvedValue({ data: [rpcItem], error: null });
+    expect(
+      (await bodyOf(await POST(request({ confirm: true, confirmedSubset: true })))).stage,
+    ).toBe('applied');
+  });
+
+  it('blocks a truncated snapshot without asking the database to apply it', async () => {
+    mocks.parseCarrierFile.mockResolvedValue(
+      parsed({
+        rowErrors: [{ row: 3, column: 'policyNumber', code: 'invalid_id' }],
+      }),
+    );
+    const body = await bodyOf(await POST(request({ confirm: true })));
+    expect(body.stage).toBe('blocked');
+    expect(body.files?.[0]?.guidance[0]).toContain('filas con errores');
     expect(mocks.rpc).not.toHaveBeenCalled();
+  });
+
+  it('returns a stale-file message if another upload overtakes the preview', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'report_date_older' },
+    });
+    const response = await POST(request({ confirm: true }));
+    expect(response.status).toBe(409);
+    expect(await bodyOf(response)).toMatchObject({ stage: 'error', code: 'report_date_older' });
   });
 
   it('applies a confirmed file and maps the RPC counts', async () => {

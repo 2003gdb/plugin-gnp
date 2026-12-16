@@ -88,6 +88,33 @@ describe('receipt whose payment is to confirm', () => {
   });
 });
 
+describe('paid receipt that reappeared as pending in a later snapshot', () => {
+  it('surfaces a visible review badge while preserving the confirmed payment date', () => {
+    const rows = buildReceiptHistory([
+      receipt({
+        externalFolio: '0000100001',
+        reportKind: 'paid_receipts',
+        carrierStatus: 'pagado',
+        paidOn: '2026-10-05',
+        pendingAfterPaid: true,
+      }),
+      receipt({
+        externalFolio: '0000100002',
+        reportKind: 'paid_receipts',
+        carrierStatus: 'pagado',
+        paidOn: '2026-11-05',
+      }),
+    ]);
+    expect(rows.map((r) => [r.kind, r.badge])).toEqual([
+      ['conflicto_pago', 'Pagado · revisar'],
+      ['pagado', 'Pagado'],
+    ]);
+    expect(rows[0]?.dateLabel).toContain('2026');
+    expect(rows[0]?.dateLabel).toContain('pagado');
+    expect(rows[0]?.hint).toContain('pendiente');
+  });
+});
+
 describe('nextUpcomingReceipt', () => {
   it('picks the earliest upcoming receipt with amount and auto-debit flag', () => {
     const next = nextUpcomingReceipt([
