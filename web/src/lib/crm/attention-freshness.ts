@@ -4,6 +4,7 @@ import { carrierLabel } from './attention-format';
 import { insurerKey } from './carrier-keys';
 import { calendarDaysBetween, mexicoToday } from './carrier-status';
 import type { CarrierReportKind } from '@/lib/carrier-import/types';
+import { reportChecklist } from './report-checklist';
 
 const STALE_UPLOAD_DAYS = 7;
 
@@ -48,5 +49,6 @@ export function computeFreshness(
     daysSinceLastUpload,
     isStale: daysSinceLastUpload !== null && daysSinceLastUpload > STALE_UPLOAD_DAYS,
     hasAnyUpload: lastUploadAt !== null,
+    reportChecklist: reportChecklist(uploads, today),
   };
 }

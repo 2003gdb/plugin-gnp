@@ -46,6 +46,7 @@ async function loadRenewedNumbers(
 function toCarrierReceipt(
   r: ReceiptObservationSummary,
   reportKind: PolicyCarrierReceipt['reportKind'] = r.report_kind,
+  pendingAfterPaid = false,
 ): PolicyCarrierReceipt {
   return {
     externalFolio: r.external_folio,
@@ -58,6 +59,7 @@ function toCarrierReceipt(
     paidOn: r.paid_on ?? null,
     cancelledOn: r.cancelled_on ?? null,
     channel: r.channel,
+    ...(pendingAfterPaid ? { pendingAfterPaid: true } : {}),
   };
 }
 
@@ -89,6 +91,7 @@ async function enrichPortfolioCarrierState(
       renewal,
       cancellation,
       unconfirmed,
+      paidConflictFolios,
     } = snapshotFor(snapshot, p.insurer, p.policy_number);
     const c = classifyPolicy({
       policy: p,
@@ -101,7 +104,15 @@ async function enrichPortfolioCarrierState(
     // A cancelled policy has nothing left to pay, so a receipt to confirm would only be noise.
     const toConfirm = c.state === 'cancelada' ? [] : unconfirmed;
     const carrier_receipts = [
-      ...rawReceipts.filter((r) => !r.is_additional_contribution).map((r) => toCarrierReceipt(r)),
+      ...rawReceipts
+        .filter((r) => !r.is_additional_contribution)
+        .map((r) =>
+          toCarrierReceipt(
+            r,
+            r.report_kind,
+            r.report_kind === 'paid_receipts' && paidConflictFolios.has(r.external_folio),
+          ),
+        ),
       ...toConfirm.map((r) => toCarrierReceipt(r, 'unconfirmed_payment')),
     ];
     return {

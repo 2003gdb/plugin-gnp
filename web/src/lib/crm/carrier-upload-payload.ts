@@ -175,6 +175,7 @@ export function buildApplyUploadPayload(entry: ParsedUploadedFile): Json {
     insurer_label: parsed.insurerLabel,
     report_kind: parsed.reportKind,
     source_report: parsed.sourceReport,
+    source_as_of: parsed.sourceAsOf,
     file_name: fileName.slice(0, 255),
     file_sha256: parsed.fileSha256,
     header_signature: parsed.headerSignature.slice(0, 500),

@@ -1,6 +1,7 @@
 // Client-side contracts and Spanish presentation labels for the Momento 1 upload modal.
 import { z } from 'zod';
 import type { CarrierReportKind } from '@/lib/carrier-import/types';
+import type { ChecklistReport, ReportChecklistGroup } from '@/lib/crm/report-checklist';
 
 const reportKindSchema = z.enum([
   'pending_receipts',
@@ -44,6 +45,7 @@ const fileInspectionSchema = z.object({
   proposedMapping: z.array(headerMappingEntrySchema),
   stats: parseStatsSchema,
   rowErrorCount: z.number(),
+  sourceAsOf: z.string().nullable().optional(),
   fileError: z.string().optional(),
   guidance: z.array(z.string()),
 });
@@ -156,23 +158,26 @@ export function applyOrder(kind: CarrierReportKind | null): number {
   return kind === null ? 99 : APPLY_ORDER[kind];
 }
 
-/** One line per carrier whose recommended set is incomplete in this batch (warning, not blocking). */
-export function missingReportNotices(files: readonly FileInspection[]): readonly string[] {
-  const seen = new Map<string, FileInspection>();
-  const present = new Set<string>();
-  for (const file of files) {
-    if (file.carrier === null || file.sourceReport === null) continue;
-    seen.set(file.carrier, file);
-    present.add(`${file.carrier}:${file.sourceReport}`);
-  }
-  const notices: string[] = [];
-  for (const [carrier, file] of seen) {
-    const missing = file.recommended.filter((r) => !present.has(`${carrier}:${r.sourceReport}`));
-    if (missing.length === 0) continue;
-    const list = missing.map((r) => `*${r.title}* (${r.screen})`);
-    notices.push(
-      `De ${file.carrierLabel ?? carrier} ${missing.length === 1 ? 'falta' : 'faltan'} ${list.join(', ')}`,
-    );
-  }
-  return notices;
+export interface ReportProgress {
+  readonly total: number;
+  readonly covered: number;
+  readonly previouslySaved: number;
+  readonly missing: readonly ChecklistReport[];
+}
+
+export function reportProgress(
+  group: ReportChecklistGroup,
+  ready: readonly (Pick<FileInspection, 'carrier' | 'sourceReport'> | null)[],
+): ReportProgress {
+  const selected = new Set(
+    ready.filter((file) => file?.carrier === group.carrier).map((file) => file?.sourceReport),
+  );
+  const outstanding = group.reports.filter((report) => !selected.has(report.sourceReport));
+  const missing = outstanding.filter((report) => report.isDue);
+  return {
+    total: group.reports.length,
+    covered: group.reports.length - missing.length,
+    previouslySaved: outstanding.length - missing.length,
+    missing,
+  };
 }

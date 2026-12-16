@@ -1,6 +1,7 @@
 // Types for the Momento 2 attention queue (inputs, candidate tasks and the built queue).
 import type { CarrierReportKind } from '@/lib/carrier-import/types';
 import type { Reason } from './attention-reasons';
+import type { ReportChecklistGroup } from './report-checklist';
 import type {
   PolicyCancellationSummary,
   ReceiptObservationSummary,
@@ -63,6 +64,7 @@ export interface UploadFreshness {
   readonly daysSinceLastUpload: number | null;
   readonly isStale: boolean;
   readonly hasAnyUpload: boolean;
+  readonly reportChecklist: readonly ReportChecklistGroup[];
 }
 
 export interface AttentionQueue {
@@ -84,6 +86,8 @@ export interface QueueUploadRow {
   readonly carrier: string;
   readonly report_kind: CarrierReportKind;
   readonly uploaded_at: string;
+  readonly source_as_of?: string | null | undefined;
+  readonly source_report?: string | null;
 }
 
 export interface QueueReceiptRow extends ReceiptObservationSummary {

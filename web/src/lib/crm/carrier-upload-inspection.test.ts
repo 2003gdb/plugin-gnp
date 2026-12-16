@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CARRIERS } from '@/lib/carrier-import/registry';
 import type { ParsedCarrierFileResult } from '@/lib/carrier-import/types';
-import { inspectUploadedFile, unrecognizedMessage } from './carrier-upload-inspection';
+import { inspectUploadedFile } from './carrier-upload-inspection';
 
 function parsed(overrides: Partial<ParsedCarrierFileResult> = {}): ParsedCarrierFileResult {
   return {
@@ -32,23 +31,11 @@ function parsed(overrides: Partial<ParsedCarrierFileResult> = {}): ParsedCarrier
 }
 
 describe('inspectUploadedFile', () => {
-  it('lists the recommended reports of every registry carrier for an unrecognized file', () => {
-    const message = unrecognizedMessage('datos.xls');
-    expect(message.startsWith('No reconocimos *datos.xls*. Sube uno de: ')).toBe(true);
-    for (const carrier of CARRIERS) {
-      expect(message).toContain(`${carrier.label} · `);
-      for (const report of carrier.reports.filter((r) => r.recommended)) {
-        expect(message).toContain(report.title);
-      }
-    }
-    expect(inspectUploadedFile({ fileName: 'datos.xls', parsed: parsed() }).guidance).toEqual([
-      message,
-    ]);
-  });
-
-  it('does not add row warnings to an unrecognized file', () => {
+  it('points to the guide and skips row warnings for an unrecognized file', () => {
     const entry = { fileName: 'datos.xls', parsed: parsed({ guardrails: ['empty_report'] }) };
-    expect(inspectUploadedFile(entry).guidance).toEqual([unrecognizedMessage('datos.xls')]);
+    expect(inspectUploadedFile(entry).guidance).toEqual([
+      'No reconocimos este reporte. Consulta la guía y vuelve a descargar el archivo.',
+    ]);
   });
 
   it('gives one plain line per file error, including unreadable .xls', () => {

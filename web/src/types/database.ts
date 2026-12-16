@@ -117,14 +117,14 @@ isOneToOne: false
                   ]
                 },"carrier_uploads": {
                   Row: {
-                    "agent_id": string,"carrier": string,"counts": NonNullable<Json>,"detection_mode": string,"file_name": string | null,"file_sha256": string,"guardrails": (string)[],"header_signature": string,"id": string,"report_kind": string,"rolled_back_at": string | null,"row_errors": NonNullable<Json>,"source_report": string | null,"uploaded_at": string
+                    "agent_id": string,"carrier": string,"counts": NonNullable<Json>,"detection_mode": string,"file_name": string | null,"file_sha256": string,"guardrails": (string)[],"header_signature": string,"id": string,"report_kind": string,"rolled_back_at": string | null,"row_errors": NonNullable<Json>,"source_as_of": string | null,"source_report": string | null,"uploaded_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_id": string,"carrier": string,"counts"?: NonNullable<Json>,"detection_mode": string,"file_name"?: string | null,"file_sha256": string,"guardrails"?: (string)[],"header_signature": string,"id"?: string,"report_kind": string,"rolled_back_at"?: string | null,"row_errors"?: NonNullable<Json>,"source_report"?: string | null,"uploaded_at"?: string
+                    "agent_id": string,"carrier": string,"counts"?: NonNullable<Json>,"detection_mode": string,"file_name"?: string | null,"file_sha256": string,"guardrails"?: (string)[],"header_signature": string,"id"?: string,"report_kind": string,"rolled_back_at"?: string | null,"row_errors"?: NonNullable<Json>,"source_as_of"?: string | null,"source_report"?: string | null,"uploaded_at"?: string
                   }
                   Update: {
-                    "agent_id"?: string,"carrier"?: string,"counts"?: NonNullable<Json>,"detection_mode"?: string,"file_name"?: string | null,"file_sha256"?: string,"guardrails"?: (string)[],"header_signature"?: string,"id"?: string,"report_kind"?: string,"rolled_back_at"?: string | null,"row_errors"?: NonNullable<Json>,"source_report"?: string | null,"uploaded_at"?: string
+                    "agent_id"?: string,"carrier"?: string,"counts"?: NonNullable<Json>,"detection_mode"?: string,"file_name"?: string | null,"file_sha256"?: string,"guardrails"?: (string)[],"header_signature"?: string,"id"?: string,"report_kind"?: string,"rolled_back_at"?: string | null,"row_errors"?: NonNullable<Json>,"source_as_of"?: string | null,"source_report"?: string | null,"uploaded_at"?: string
                   }
                   Relationships: [
                     {
@@ -515,6 +515,9 @@ isOneToOne: true
                            },
 "apply_carrier_upload_batch":
 { Args: { "p_actor": string,"p_agent": string,"p_files": Json }; Returns: Json
+                           },
+"carrier_report_date_issue":
+{ Args: { "p_agent": string,"p_carrier": string,"p_kind": string,"p_report": string,"p_sha": string,"p_cutoff": string | null }; Returns: string | null
                            },
 "claim_discarded_client_uploads":
 { Args: { "p_agent": string,"p_paths": string[] }; Returns: string[]

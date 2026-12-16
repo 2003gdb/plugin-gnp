@@ -15,6 +15,20 @@ const CANCELLED_HEADER =
   'No. de Póliza,Ramo,Nombre de cliente,No. de recibo/ Folio,Fecha de cancelación,Monto,Periodo desde,Periodo hasta,Conducto';
 
 describe('parseGnpCobranzaCsv', () => {
+  it('uses the original GNP export timestamp in Mexico time and skips undated names', async () => {
+    const csv = [
+      PENDING_HEADER,
+      `${POLICY_LUHN_A},Autos,CLIENTE DEMO UNO,001000000001,Pendiente exigible,"$2,345.67 MXN",05 - 03 - 2026,05 - 04 - 2026,Intermediario,Subsecuente`,
+    ].join('\r\n');
+    const report = await parseCarrierFile(csv, {
+      fileName: 'ExportResult-2026-12-09T02_00_00.000Z (1).csv',
+    });
+    expect(report).toMatchObject({ reportKind: 'pending_receipts', sourceAsOf: '2026-12-08' });
+    for (const fileName of ['pendientes.csv', 'ExportResult-2026-02-31T12_00_00.000Z.csv']) {
+      expect((await parseCarrierFile(csv, { fileName })).sourceAsOf).toBeNull();
+    }
+  });
+
   it('parses a mixed master Pólizas pendientes CSV with BOM, Luhn-valid 14-digit policies, and cleaned status text', () => {
     const csv = [
       `\ufeff${PENDING_HEADER}`,

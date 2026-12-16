@@ -21,6 +21,14 @@ describe('selectUploadScope', () => {
     expect(scope.receiptUploadIds).toEqual(['new']);
   });
 
+  it('uses the cutoff instead of upload order for dated snapshots', () => {
+    const scope = selectUploadScope([
+      { ...upload('recent', 'gnp_pendientes', '2026-12-13T22:33:47Z'), source_as_of: '2026-12-12' },
+      { ...upload('stale', 'gnp_pendientes', '2026-12-14T22:09:56Z'), source_as_of: '2026-12-01' },
+    ], '2026-12-15');
+    expect(scope.receiptUploadIds).toEqual(['recent']);
+  });
+
   // Real case, policy 761604727: the 8 Dec pending report was imported before uploads recorded
   // their source report (null); the 14 Dec one says "gnp_pendientes". They are the same report, so
   // the old one is superseded. Otherwise a receipt paid since stays "pending" for good.

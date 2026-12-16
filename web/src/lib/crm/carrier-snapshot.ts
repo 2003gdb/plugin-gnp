@@ -1,6 +1,7 @@
 // Carrier observation summaries, the per-policy snapshot, and its deduplication.
 // Pure functions: zero I/O, browser-safe. Matching is by (insurer key, policy number key).
 import { findCarrierByName } from '@/lib/carrier-import/registry';
+import { mexicoToday } from './carrier-calendar';
 import { carrierPolicyKey, insurerKey } from './carrier-keys';
 
 export interface ReceiptObservationSummary {
@@ -16,6 +17,7 @@ export interface ReceiptObservationSummary {
   readonly period_end: string | null;
   readonly paid_on?: string | null | undefined;
   readonly cancelled_on?: string | null | undefined;
+  readonly source_as_of?: string | undefined;
   readonly is_additional_contribution: boolean;
   readonly observed_at: string;
 }
@@ -26,6 +28,7 @@ export interface RenewalObservationSummary {
   readonly renewal_status:
     'renovada' | 'sin_renovacion_agil' | 'cancelada_no_renovable' | 'por_renovar' | 'otro';
   readonly end_on: string;
+  readonly source_as_of?: string | undefined;
   readonly renewed_policy_number?: string | null | undefined;
   readonly observed_at: string;
 }
@@ -47,7 +50,11 @@ export interface CarrierPolicySnapshot {
   readonly cancellationByPolicy: ReadonlyMap<string, PolicyCancellationSummary>;
   /** Receipts that left the pending report with no paid or cancelled trace: payment to confirm. */
   readonly unconfirmedByPolicy: ReadonlyMap<string, readonly ReceiptObservationSummary[]>;
+  /** Paid receipt folios that later reappeared as pending in a newer snapshot: keep paid, flag review. */
+  readonly paidConflictFoliosByPolicy: ReadonlyMap<string, ReadonlySet<string>>;
 }
+
+const EMPTY_FOLIO_SET: ReadonlySet<string> = new Set();
 
 /** What the carrier reported for one policy (matched by insurer key + policy number key). */
 export function snapshotFor(
@@ -59,6 +66,7 @@ export function snapshotFor(
   readonly renewal: RenewalObservationSummary | undefined;
   readonly cancellation: PolicyCancellationSummary | undefined;
   readonly unconfirmed: readonly ReceiptObservationSummary[];
+  readonly paidConflictFolios: ReadonlySet<string>;
 } {
   const key = carrierPolicyKey(insurer, policyNumber);
   return {
@@ -66,6 +74,7 @@ export function snapshotFor(
     renewal: snapshot.renewalByPolicy.get(key),
     cancellation: snapshot.cancellationByPolicy.get(key),
     unconfirmed: snapshot.unconfirmedByPolicy.get(key) ?? [],
+    paidConflictFolios: snapshot.paidConflictFoliosByPolicy.get(key) ?? EMPTY_FOLIO_SET,
   };
 }
 
@@ -88,6 +97,7 @@ export const EMPTY_CARRIER_SNAPSHOT: CarrierPolicySnapshot = {
   renewalByPolicy: new Map(),
   cancellationByPolicy: new Map(),
   unconfirmedByPolicy: new Map(),
+  paidConflictFoliosByPolicy: new Map(),
 };
 
 const REPORT_KIND_TIE_PRIORITY: Readonly<Record<ReceiptObservationSummary['report_kind'], number>> =
@@ -101,6 +111,14 @@ function isNewerReceipt(
   candidate: ReceiptObservationSummary,
   current: ReceiptObservationSummary,
 ): boolean {
+  const candidatePending = candidate.report_kind === 'pending_receipts';
+  const currentPending = current.report_kind === 'pending_receipts';
+  if (candidatePending !== currentPending) return currentPending;
+  const candidateEvent = candidate.paid_on ?? candidate.cancelled_on;
+  const currentEvent = current.paid_on ?? current.cancelled_on;
+  if (candidateEvent != null && currentEvent != null && candidateEvent !== currentEvent) {
+    return candidateEvent > currentEvent;
+  }
   if (candidate.observed_at !== current.observed_at) {
     return candidate.observed_at > current.observed_at;
   }
@@ -109,7 +127,7 @@ function isNewerReceipt(
   );
 }
 
-/** Deduplicates append-only receipt observations by (insurer, `external_folio`), keeping latest `observed_at`. */
+/** Deduplicates append-only receipt observations by (insurer, `external_folio`), preferring confirmed events and their effective dates. */
 export function deduplicateLatestReceipts<T extends ReceiptObservationSummary>(
   observations: readonly T[],
 ): Map<string, T> {
@@ -127,21 +145,24 @@ function isTerminalRenewal(r: RenewalObservationSummary): boolean {
   return r.renewal_status === 'renovada' || r.renewal_status === 'cancelada_no_renovable';
 }
 
-/** Same renewal cycle: a terminal status beats `por_renovar` whatever the upload order. */
+/** Same renewal cycle: a terminal status beats `por_renovar`; equal kinds prefer the latest cutoff. */
 function winsRenewal(
   candidate: RenewalObservationSummary,
   current: RenewalObservationSummary,
 ): boolean {
   const candidateTerminal = isTerminalRenewal(candidate);
   if (candidateTerminal !== isTerminalRenewal(current)) return candidateTerminal;
+  const candidateDay = candidate.source_as_of ?? mexicoToday(new Date(candidate.observed_at));
+  const currentDay = current.source_as_of ?? mexicoToday(new Date(current.observed_at));
+  if (candidateDay !== currentDay) return candidateDay > currentDay;
   return candidate.observed_at >= current.observed_at;
 }
 
 /**
  * Deduplicates append-only renewal observations to one per (insurer, policy number key).
  * Within one renewal cycle (same end date) a terminal status beats `por_renovar` even when the
- * `por_renovar` upload is newer; between equal kinds the newer `observed_at` wins. Across cycles
- * the latest `observed_at` wins.
+ * `por_renovar` upload is newer; between equal kinds the latest report cutoff wins. Across cycles
+ * the latest expiration date wins.
  */
 export function deduplicateLatestRenewals<T extends RenewalObservationSummary>(
   observations: readonly T[],
@@ -156,12 +177,20 @@ export function deduplicateLatestRenewals<T extends RenewalObservationSummary>(
   for (const obs of cycles.values()) {
     const key = carrierPolicyKey(obs.carrier, obs.policy_number);
     const prev = latest.get(key);
-    if (prev === undefined || obs.observed_at >= prev.observed_at) latest.set(key, obs);
+    if (prev === undefined || obs.end_on > prev.end_on) latest.set(key, obs);
   }
   return latest;
 }
 
-/** Deduplicates policy cancellations by (insurer, policy number key), keeping latest `observed_at`. */
+function winsCancellation(candidate: PolicyCancellationSummary, current: PolicyCancellationSummary): boolean {
+  const candidateDay = candidate.cancelled_on ?? mexicoToday(new Date(candidate.observed_at));
+  const currentDay = current.cancelled_on ?? mexicoToday(new Date(current.observed_at));
+  return candidateDay === currentDay
+    ? candidate.observed_at >= current.observed_at
+    : candidateDay > currentDay;
+}
+
+/** Deduplicates policy cancellations by effective cancellation day, then receipt time. */
 export function deduplicateLatestCancellations<T extends PolicyCancellationSummary>(
   observations: readonly T[],
 ): Map<string, T> {
@@ -169,7 +198,7 @@ export function deduplicateLatestCancellations<T extends PolicyCancellationSumma
   for (const obs of observations) {
     const key = carrierPolicyKey(obs.carrier, obs.policy_number);
     const prev = latest.get(key);
-    if (prev === undefined || obs.observed_at >= prev.observed_at) latest.set(key, obs);
+    if (prev === undefined || winsCancellation(obs, prev)) latest.set(key, obs);
   }
   return latest;
 }
@@ -197,6 +226,48 @@ function unconfirmedByPolicyKey(
   return out;
 }
 
+function recordMaxDay(map: Map<string, string>, key: string, day: string): void {
+  const prev = map.get(key);
+  if (prev === undefined || day > prev) map.set(key, day);
+}
+
+/**
+ * Finds paid receipts whose folio also appears as pending in a strictly later snapshot cutoff.
+ * The confirmed payment still wins, but the policy surfaces a review marker instead of hiding it.
+ */
+function paidConflictFoliosByPolicyKey(
+  observations: readonly ReceiptObservationSummary[],
+  latestReceipts: ReadonlyMap<string, ReceiptObservationSummary>,
+): Map<string, Set<string>> {
+  const latestPaidDay = new Map<string, string>();
+  const latestPendingDay = new Map<string, string>();
+  for (const obs of observations) {
+    if (obs.is_additional_contribution) continue;
+    const folioKey = `${insurerKey(obs.carrier)}|${obs.external_folio}`;
+    if (latestReceipts.get(folioKey)?.report_kind !== 'paid_receipts') continue;
+    if (obs.report_kind === 'paid_receipts') {
+      recordMaxDay(latestPaidDay, folioKey, obs.paid_on ?? mexicoToday(new Date(obs.observed_at)));
+    } else if (obs.report_kind === 'pending_receipts') {
+      recordMaxDay(
+        latestPendingDay,
+        folioKey,
+        obs.source_as_of ?? mexicoToday(new Date(obs.observed_at)),
+      );
+    }
+  }
+  const out = new Map<string, Set<string>>();
+  for (const [folioKey, pendingDay] of latestPendingDay) {
+    const paidDay = latestPaidDay.get(folioKey);
+    const winner = latestReceipts.get(folioKey);
+    if (paidDay === undefined || winner === undefined || pendingDay <= paidDay) continue;
+    const policyKey = carrierPolicyKey(winner.carrier, winner.policy_number);
+    const folios = out.get(policyKey) ?? new Set<string>();
+    folios.add(winner.external_folio);
+    out.set(policyKey, folios);
+  }
+  return out;
+}
+
 /** Builds a policy-indexed snapshot from raw active (non-rolled-back) carrier observations. */
 export function buildCarrierPolicySnapshot(
   receipts: readonly ReceiptObservationSummary[],
@@ -216,6 +287,7 @@ export function buildCarrierPolicySnapshot(
     renewalByPolicy: deduplicateLatestRenewals(renewals),
     cancellationByPolicy: deduplicateLatestCancellations(cancellations),
     unconfirmedByPolicy: new Map(),
+    paidConflictFoliosByPolicy: paidConflictFoliosByPolicyKey(receipts, latestReceipts),
   };
 }
 
