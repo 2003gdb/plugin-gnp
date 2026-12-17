@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import { isUuid } from '@/lib/admin/admins';
 import { actorFor } from '@/lib/crm/portfolio-actor';
-import { fieldDef, parseFieldValue, type Entity } from '@/lib/crm/portfolio-fields';
+import { fieldDef, parseFieldValue, requiredError, type Entity } from '@/lib/crm/portfolio-fields';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { nullableRpc } from '@/lib/supabase/nullable-rpc';
 import { logger } from '@/platform/logger';
@@ -95,6 +95,9 @@ export async function editFieldAction(input: {
   const def = fieldDef(input.entity, input.field);
   if (def === undefined || !isUuid(input.id))
     return { ok: false, error: 'Campo no válido.', code: 'invalid' };
+  // A not-null column would refuse the empty value with 23502: ask for one instead.
+  const required = requiredError(def, input.raw);
+  if (required !== undefined) return { ok: false, error: required, code: 'invalid' };
   const parsed = parseFieldValue(def, input.raw);
   if (!parsed.ok) return { ...parsed, code: 'invalid' };
   const nameIssue = await contactNameIssue(who.agent, { ...input, value: parsed.value });

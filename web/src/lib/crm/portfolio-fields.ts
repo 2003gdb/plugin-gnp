@@ -305,6 +305,36 @@ export const isTall = (def: FieldDef): boolean => TALL.has(`${def.entity}.${def.
 /** Counts: whole numbers only. */
 const INTEGER = new Set(['model_year', 'payments_count', 'age']);
 
+/** The range each number column accepts (its check constraint, or numeric(12, 2) for amounts). */
+const RANGES = new Map<string, readonly [number, number]>([
+  ['model_year', [1900, 2100]],
+  ['payments_count', [0, 120]],
+  ['age', [0, 120]],
+]);
+const MONEY_LIMIT = 9_999_999_999.99;
+
+/**
+ * Columns that cannot be empty in the database (not null): editing one to "—" or a blank would be
+ * refused with code 23502, so the panel offers no blank choice and the server asks for a value.
+ */
+const REQUIRED = new Set([
+  'contact.name',
+  'contact.direct_contact',
+  'vehicle.origin',
+  'vehicle.insured',
+  'policy.insurer',
+  'policy.cancelled',
+]);
+export const isRequired = (def: FieldDef): boolean => REQUIRED.has(`${def.entity}.${def.field}`);
+
+/** Why an edit that would empty a required column is refused, or undefined when it may go on. */
+export function requiredError(def: FieldDef, raw: string): string | undefined {
+  if (!isRequired(def) || raw.trim() !== '') return undefined;
+  if (def.kind === 'bool') return 'Elige sí o no.';
+  if (def.kind === 'select') return 'Elige una opción.';
+  return 'Este dato no puede quedar vacío.';
+}
+
 type Parsed = { ok: true; value: Json } | { ok: false; error: string };
 
 /** Stored in capitals, however the user types them. */
@@ -329,6 +359,11 @@ const PARSERS: Record<FieldKind, (def: FieldDef, v: string) => Parsed> = {
     if (!Number.isFinite(n)) return { ok: false, error: 'Número no válido.' };
     if (INTEGER.has(def.field) && !Number.isInteger(n))
       return { ok: false, error: 'Escribe un número entero.' };
+    const range = RANGES.get(def.field);
+    if (range !== undefined && (n < range[0] || n > range[1]))
+      return { ok: false, error: `Escribe un número entre ${range[0]} y ${range[1]}.` };
+    if (range === undefined && Math.abs(n) > MONEY_LIMIT)
+      return { ok: false, error: 'Número demasiado grande.' };
     return { ok: true, value: n };
   },
   bool: (_def, v) =>
