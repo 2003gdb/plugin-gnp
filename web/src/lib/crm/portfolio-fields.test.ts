@@ -1,6 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FIELDS, fieldDef, isMore, parseFieldValue, showValue } from './portfolio-fields';
+import {
+  FIELDS,
+  fieldDef,
+  isMore,
+  isRequired,
+  parseFieldValue,
+  requiredError,
+  showValue,
+} from './portfolio-fields';
 import {
   currentInsurer,
   patchPortfolio,
@@ -62,6 +70,16 @@ describe('parseFieldValue', () => {
     expect(parseFieldValue(def('policy', 'net_premium'), '2.5').ok).toBe(true);
   });
 
+  it('keeps numbers inside what their column accepts', () => {
+    expect(parseFieldValue(def('vehicle', 'model_year'), '1899').ok).toBe(false);
+    expect(parseFieldValue(def('vehicle', 'model_year'), '2027').ok).toBe(true);
+    expect(parseFieldValue(def('contact', 'age'), '121').ok).toBe(false);
+    expect(parseFieldValue(def('contact', 'age'), '-1').ok).toBe(false);
+    expect(parseFieldValue(def('policy', 'payments_count'), '121').ok).toBe(false);
+    expect(parseFieldValue(def('policy', 'total_premium'), '10000000000').ok).toBe(false);
+    expect(parseFieldValue(def('policy', 'total_premium'), '-500').ok).toBe(true);
+  });
+
   it('lists only columns the database function lets the portal edit', () => {
     // Compare this UI with the active canonical portal migrations in apps/web/supabase/migrations.
     const dir = new URL('../../../supabase/migrations/', import.meta.url);
@@ -84,6 +102,30 @@ describe('parseFieldValue', () => {
     const db = new Set(['contact', 'vehicle', 'policy']);
     expect(FIELDS.every((f) => db.has(f.entity))).toBe(true);
     expect(FIELDS.some((f) => f.field === 'agent_id' || f.field === 'id')).toBe(false);
+  });
+});
+
+describe('requiredError', () => {
+  it('refuses to empty a column that cannot be null, and nothing else', () => {
+    expect(requiredError(def('policy', 'cancelled'), '')).toBe('Elige sí o no.');
+    expect(requiredError(def('policy', 'cancelled'), 'false')).toBeUndefined();
+    expect(requiredError(def('vehicle', 'insured'), ' ')).toBe('Elige sí o no.');
+    expect(requiredError(def('vehicle', 'origin'), '')).toBe('Elige una opción.');
+    expect(requiredError(def('policy', 'insurer'), '')).toBe('Este dato no puede quedar vacío.');
+    expect(requiredError(def('policy', 'special_authorization'), '')).toBeUndefined();
+    expect(requiredError(def('contact', 'email'), '')).toBeUndefined();
+  });
+
+  it('marks only fields that exist', () => {
+    const required = FIELDS.filter(isRequired).map((f) => `${f.entity}.${f.field}`);
+    expect(required.sort()).toEqual([
+      'contact.direct_contact',
+      'contact.name',
+      'policy.cancelled',
+      'policy.insurer',
+      'vehicle.insured',
+      'vehicle.origin',
+    ]);
   });
 });
 

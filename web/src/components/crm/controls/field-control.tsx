@@ -7,6 +7,7 @@ import type { JSX, ReactNode } from 'react';
 import {
   isLong,
   isMoney,
+  isRequired,
   isTall,
   parseFieldValue,
   showValue,
@@ -90,7 +91,8 @@ export function FieldControl(props: {
         disabled={props.disabled}
         dirty={props.dirty}
         options={[
-          { value: '', label: '—' },
+          // A not-null column offers no blank once it has a value; a new record still starts blank.
+          ...(isRequired(def) && value !== '' ? [] : [{ value: '', label: '—' }]),
           ...(def.options ?? []).map(([option, label]) => ({ value: option, label })),
         ]}
         onChange={pick}
