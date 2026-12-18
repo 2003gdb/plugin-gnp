@@ -149,6 +149,23 @@ describe('readPolicy labels', () => {
     expect(insurer('GNP SEGUROS\nGNP\nREASEGURO AXA')).toEqual({ value: 'GNP', status: 'revisar' });
   });
 
+  it('reads the contractor for a new policy and keeps the printed accents', () => {
+    const synthetic = `${GNP_AUTO}
+DATOS DEL CONTRATANTE
+Nombre: Ana Gómez de la Mora
+RFC: GOMA900215XY1
+ASEGURADO: Óscar Pérez
+RFC: PEAO850426XY2`;
+    expect(readPolicy(synthetic).person).toEqual({
+      first_names: { value: 'Ana', status: 'revisar' },
+      last_name_1: { value: 'Gómez', status: 'revisar' },
+      last_name_2: { value: 'de la Mora', status: 'revisar' },
+      rfc: { value: 'GOMA900215XY1', status: 'leido' },
+    });
+    expect(readPolicy('TITULAR: Ana Gómez').person?.first_names?.value).toBe('Ana');
+    expect(readPolicy('ASEGURADO: Óscar Pérez\nRFC: PEAO850426XY2').person).toBeUndefined();
+  });
+
   it('takes the total premium, not the total of surcharges', () => {
     const { policy } = readPolicy('IMPORTE TOTAL DE RECARGOS 1,234.00\nPRIMA TOTAL 9,999.00');
     expect(policy.total_premium).toEqual({ value: '9999.00', status: 'leido' });

@@ -18,10 +18,11 @@ import { FormSection } from '../controls/form-section';
 import { SelectInput } from '../controls/select-input';
 import { CarIcon, CheckIcon, PhoneIcon, PinIcon, PlusIcon, UserIcon } from '../icons';
 import { policyCreationSections } from '../portfolio/policy-sections';
-import type { DraftState, Target } from './draft';
+import type { DraftState } from './draft';
+import { ADDRESS_FIELDS } from './intake-flow';
 import { DraftFields, PhoneField, type OnEdit } from './review-fields';
 
-const PERSON = [
+const IDENTITY_FIELDS = [
   'first_names',
   'last_name_1',
   'last_name_2',
@@ -29,16 +30,6 @@ const PERSON = [
   'gender',
   'curp',
   'rfc',
-] as const;
-const ADDRESS = [
-  'street',
-  'ext_number',
-  'int_number',
-  'colony',
-  'postal_code',
-  'municipality',
-  'state',
-  'country',
 ] as const;
 
 export interface ReviewProps {
@@ -61,8 +52,6 @@ export interface ReviewProps {
 }
 
 export function ReviewStep(props: ReviewProps): JSX.Element {
-  const { draft } = props.state;
-  const person: Target = { group: 'person' };
   const slots = props.uploadedSlots ?? [];
   const all = props.policyOnly !== true && (props.existing === undefined || slots.length === 0);
   const showPerson = all || slots.includes('ine');
@@ -72,80 +61,105 @@ export function ReviewStep(props: ReviewProps): JSX.Element {
   return (
     <div className="@container">
       <ExistingBanner {...props} />
-      {showPerson ? (
-        <>
-          <FormSection title="Persona" Icon={UserIcon}>
-            <DraftFields
-              entity="contact"
-              fields={PERSON}
-              target={person}
-              values={draft.person}
-              state={props.state}
-              onEdit={props.onEdit}
+      {showPerson ? <IdentityFields {...props} required={props.existing === undefined} /> : null}
+      {showAddress ? <AddressFields {...props} /> : null}
+      <PolicyEditor
+        {...props}
+        showPolicy={showPolicy}
+        allowVehicle={all || showVehicle}
+        showVehicle={showVehicle}
+        allowMore={showPolicy}
+      />
+      <ConfirmBar {...props} />
+    </div>
+  );
+}
+
+type PersonEditorProps = Pick<ReviewProps, 'state' | 'portfolio' | 'onEdit' | 'onPhone'>;
+
+export function IdentityFields(props: PersonEditorProps & { required?: boolean }): JSX.Element {
+  const { draft } = props.state;
+  const shared = {
+    entity: 'contact',
+    target: { group: 'person' },
+    values: draft.person,
+    state: props.state,
+    onEdit: props.onEdit,
+  } as const;
+  return (
+    <>
+      <FormSection title="Persona" Icon={UserIcon}>
+        <DraftFields {...shared} fields={IDENTITY_FIELDS} />
+      </FormSection>
+      <FormSection title="Contacto" Icon={PhoneIcon}>
+        <DraftFields
+          {...shared}
+          fields={['email']}
+          lead={
+            <PhoneField
+              {...draft.phone}
+              stored={props.portfolio?.person.phone}
+              required={props.required ?? draft.existingContactId === undefined}
+              onChange={props.onPhone}
             />
-          </FormSection>
-          <FormSection title="Contacto" Icon={PhoneIcon}>
-            <DraftFields
-              entity="contact"
-              fields={['email']}
-              target={person}
-              values={draft.person}
-              state={props.state}
-              onEdit={props.onEdit}
-              lead={
-                <PhoneField
-                  {...draft.phone}
-                  stored={props.portfolio?.person.phone}
-                  required={props.existing === undefined}
-                  onChange={props.onPhone}
-                />
-              }
-            />
-          </FormSection>
-        </>
-      ) : null}
-      {showAddress ? (
-        <FormSection title="Domicilio" Icon={PinIcon}>
-          <DraftFields
-            entity="contact"
-            fields={ADDRESS}
-            target={person}
-            values={draft.person}
-            state={props.state}
-            onEdit={props.onEdit}
-          />
-        </FormSection>
-      ) : null}
-      {draft.policies.map((_, index) => (
+          }
+        />
+      </FormSection>
+    </>
+  );
+}
+
+export function AddressFields(props: Pick<ReviewProps, 'state' | 'onEdit'>): JSX.Element {
+  return (
+    <FormSection title="Domicilio" Icon={PinIcon}>
+      <DraftFields
+        entity="contact"
+        fields={ADDRESS_FIELDS}
+        target={{ group: 'person' }}
+        values={props.state.draft.person}
+        state={props.state}
+        onEdit={props.onEdit}
+      />
+    </FormSection>
+  );
+}
+
+type PolicyEditorProps = Pick<
+  ReviewProps,
+  'state' | 'portfolio' | 'onEdit' | 'onSelectVehicle' | 'onAddPolicy'
+> & {
+  showPolicy: boolean;
+  showVehicle: boolean;
+  allowVehicle: boolean;
+  hideVehicle?: boolean;
+  allowMore?: boolean;
+  uploadedSlots?: readonly Slot[] | undefined;
+};
+
+export function PolicyEditor(props: PolicyEditorProps): JSX.Element {
+  const count = props.state.draft.policies.length;
+  return (
+    <>
+      {props.state.draft.policies.map((_, index) => (
         <PolicyFields
           key={index}
           {...props}
           index={index}
-          showPolicy={showPolicy}
-          allowVehicle={all || showVehicle}
-          showVehicle={showVehicle && index === 0}
+          showVehicle={props.showVehicle && index === 0}
         />
       ))}
-      {showPolicy && draft.policies.length < MAX_POLICIES ? (
+      {props.allowMore === true && count < MAX_POLICIES ? (
         <div className="pb-4">
           <Button variant="ghost" size="sm" icon={<PlusIcon />} onClick={props.onAddPolicy}>
             Otra póliza
           </Button>
         </div>
       ) : null}
-      <ConfirmBar {...props} />
-    </div>
+    </>
   );
 }
 
-function PolicyFields(
-  props: ReviewProps & {
-    index: number;
-    showPolicy: boolean;
-    allowVehicle: boolean;
-    showVehicle: boolean;
-  },
-): JSX.Element {
+function PolicyFields(props: PolicyEditorProps & { index: number }): JSX.Element {
   const [expanded, setExpanded] = useState(false);
   const policy = props.state.draft.policies[props.index];
   if (policy === undefined) return <></>;
@@ -168,7 +182,10 @@ function PolicyFields(
           ) : null}
           {policy.existingPolicyId !== undefined ? (
             <p className="pt-2 text-sm text-neutral-600">
-              El archivo se agregará a la póliza {policy.fields['policy_number']}.
+              {props.uploadedSlots?.includes('poliza') === true
+                ? 'El archivo se agregará a la póliza'
+                : 'Actualizarás la póliza'}{' '}
+              {policy.fields['policy_number']}.
             </p>
           ) : null}
           {policyCreationSections(POLICY_FIELDS).map(({ title, Icon, fields }) => (
@@ -185,7 +202,7 @@ function PolicyFields(
           ))}
         </>
       ) : null}
-      {showCar ? (
+      {props.hideVehicle === true ? null : showCar ? (
         <FormSection title="Carro" Icon={CarIcon}>
           {vehicles.length > 0 ? (
             <div className="mb-2.5">

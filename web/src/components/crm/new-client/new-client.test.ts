@@ -8,12 +8,16 @@ import {
   edit,
   initialDraft,
   lookupQuery,
+  policyOnlyDraft,
+  selectExisting,
   selectVehicle,
   withDocument,
   withPerson,
   withPolicy,
 } from './draft';
 import { ReviewStep, type ReviewProps } from './review-step';
+import { intakeSteps, stepProblem } from './intake-flow';
+import { IntakeDataDisclosure } from './intake-summary';
 
 // The card's editing context imports server actions; in the browser they are only references.
 vi.mock('server-only', () => ({}));
@@ -165,6 +169,23 @@ describe('new client draft', () => {
     expect(state.draft.policies).toHaveLength(MAX_POLICIES);
   });
 
+  it('matches on the policyholder but keeps their OCR data out of updates to an existing client', () => {
+    const state = withPolicy(initialDraft(), {
+      policy: { insurer: read('GNP', true), policy_number: read('00012345', true) },
+      person: { first_names: read('Ana', false), last_name_1: read('Gómez', false) },
+      vehicle: {},
+    });
+    expect(lookupQuery(state.draft).fullName).toBe('Ana Gómez');
+    const portfolio = { person: { id: 'client', updated_at: 'now' }, policies: [], vehicles: [] };
+    const matched = selectExisting(state, 'client', portfolio);
+    const withIne = withPerson(matched, { first_names: read('Otro nombre', true) });
+    expect(policyOnlyDraft(withIne).draft).toMatchObject({
+      existingContactId: 'client',
+      person: {},
+      policies: [{ fields: { insurer: 'GNP', policy_number: '00012345' } }],
+    });
+  });
+
   it('builds the lookup from the name parts, CURP, phone and policy numbers', () => {
     const state = withPerson(initialDraft(), {
       first_names: read('Ana', true),
@@ -194,6 +215,55 @@ function props(overrides: Partial<ReviewProps> = {}): ReviewProps {
     ...overrides,
   };
 }
+
+describe('guided intake', () => {
+  it('only mounts manual inputs after the agent opens them', () => {
+    const markup = (open: boolean): string =>
+      renderToStaticMarkup(
+        createElement(IntakeDataDisclosure, {
+          open,
+          preview: 'Ana Gómez',
+          label: 'Continuar sin archivo',
+          onToggle: () => undefined,
+          children: createElement('input', { 'aria-label': 'Teléfono' }),
+        }),
+      );
+    expect(markup(false)).toContain('Continuar sin archivo');
+    expect(markup(false)).not.toContain('<input');
+    expect(markup(true)).toContain('aria-label="Teléfono"');
+  });
+
+  it('keeps the policy route short for existing clients and includes profile steps for new clients', () => {
+    expect(intakeSteps('policy', false)).toEqual(['file', 'match', 'review']);
+    expect(intakeSteps('policy', true)).toEqual([
+      'file',
+      'match',
+      'identity',
+      'address',
+      'vehicle',
+      'review',
+    ]);
+    expect(intakeSteps('client', false)).toEqual([
+      'identity',
+      'address',
+      'vehicle',
+      'policy',
+      'review',
+    ]);
+  });
+
+  it('blocks an empty policy on an existing client and allows an optional policy in client intake', () => {
+    const draft = initialDraft({
+      person: { id: 'client', updated_at: 'now' },
+      policies: [],
+      vehicles: [],
+    }).draft;
+    expect(stepProblem('review', draft, { mode: 'policy', hasPolicyFile: false })).toBe(
+      'Escribe la aseguradora de la póliza.',
+    );
+    expect(stepProblem('review', draft, { mode: 'client', hasPolicyFile: false })).toBeUndefined();
+  });
+});
 
 describe('review step', () => {
   it('shows the card sections, a required phone with +52 and Confirmar', () => {

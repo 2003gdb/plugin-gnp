@@ -3,15 +3,15 @@
 // "+ Nuevo cliente" and existing-client uploads: documents first (or by hand), then the review,
 // then one save. Closing the dialog drops the draft and OCR worker without uploading anything;
 // confirming uploads the originals privately and saves everything together.
-import { useState, type JSX, type ReactNode } from 'react';
+import { useState, type JSX } from 'react';
 import type { ExistingClient } from '@/lib/crm/new-client';
 import { useSave } from './use-save-intake';
 import { listPaths } from '@/lib/crm/list-query';
 import type { Portfolio } from '@/lib/crm/portfolio-types';
 import { createClientCache } from '../client-cache';
 import { Button } from '../controls/button';
-import { ChevronIcon, CloseIcon, IconButton } from '../icons';
-import { useModalDialog } from '../drawer-focus';
+import { ChevronIcon } from '../icons';
+import { DialogFrame } from './intake-frame';
 import { lookupQuery } from './draft';
 import { DocumentStep } from './document-step';
 import { ReviewStep } from './review-step';
@@ -148,40 +148,5 @@ function BackToDocuments(props: { disabled: boolean; onBack: () => void }): JSX.
         Documentos
       </Button>
     </div>
-  );
-}
-
-/** The side panel, like the client card; Esc closes it unless it is saving. */
-function DialogFrame(props: {
-  saving: boolean;
-  onClose: () => void;
-  children: ReactNode;
-  title: string;
-}): JSX.Element {
-  const dialog = useModalDialog();
-  return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="new-client-title"
-      aria-modal="true"
-      onCancel={(event) => {
-        event.stopPropagation();
-        event.preventDefault();
-        if (!props.saving) props.onClose();
-      }}
-      className="panel-in fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none border-0 bg-white p-0 shadow-[-12px_0_40px_rgba(0,0,0,0.08)] backdrop:bg-neutral-900/15 sm:inset-y-2 sm:right-2 sm:h-[calc(100dvh-1rem)] sm:w-[min(640px,calc(100vw-2rem))] sm:rounded-xl sm:border sm:border-neutral-200/80"
-    >
-      <div className="flex h-full flex-col">
-        <header className="flex items-center gap-3 px-5 pt-5 pb-3">
-          <h2 id="new-client-title" className="flex-1 text-[19px] font-semibold">
-            {props.title}
-          </h2>
-          <IconButton label="Cerrar" disabled={props.saving} onClick={props.onClose}>
-            <CloseIcon />
-          </IconButton>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5">{props.children}</div>
-      </div>
-    </dialog>
   );
 }
