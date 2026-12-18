@@ -361,7 +361,10 @@ const PARSERS: Record<FieldKind, (def: FieldDef, v: string) => Parsed> = {
       return { ok: false, error: 'Escribe un número entero.' };
     const range = RANGES.get(def.field);
     if (range !== undefined && (n < range[0] || n > range[1]))
-      return { ok: false, error: `Escribe un número entre ${range[0]} y ${range[1]}.` };
+      return {
+        ok: false,
+        error: `Escribe un número entre ${String(range[0])} y ${String(range[1])}.`,
+      };
     if (range === undefined && Math.abs(n) > MONEY_LIMIT)
       return { ok: false, error: 'Número demasiado grande.' };
     return { ok: true, value: n };
