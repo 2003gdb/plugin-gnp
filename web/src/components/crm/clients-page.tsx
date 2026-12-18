@@ -17,9 +17,8 @@ import { ClientsView } from './clients-view';
 import { useFilterList } from './use-filter-list';
 import { FilterNavigation } from './filter-navigation';
 import { CaseReadIssue } from './case-read-issue';
-import { UploadButton } from './carrier-import/upload-button';
 import { CarrierUploadModal } from './carrier-import/upload-modal';
-import { NewClientButton } from './new-client/new-client-button';
+import { ClientsHeaderActions } from './new-client/new-client-button';
 import type { PortalIssue } from '@/lib/engine-portal/result';
 
 function emptyText(query: ListQuery, issue?: PortalIssue): string {
@@ -77,19 +76,17 @@ function ClientsHeader(props: {
   readonly path: string;
   readonly viewAs: string | undefined;
   readonly urgentCount: number;
-  readonly onOpenUpload: () => void;
+  readonly onOpenUpload: (() => void) | undefined;
 }): JSX.Element {
   return (
-    <header className="space-y-2 border-b border-neutral-200/80 px-5 pt-5">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+    <header className="@container space-y-2 border-b border-neutral-200/80 px-5 pt-5">
+      <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Clientes</h2>
-        <div className="flex items-center gap-2">
-          {props.viewAs === undefined ? <UploadButton onOpen={props.onOpenUpload} /> : null}
-          <NewClientButton
-            viewAs={props.viewAs}
-            cardHref={(id) => listHref(props.query, { cliente: id, path: props.path })}
-          />
-        </div>
+        <ClientsHeaderActions
+          viewAs={props.viewAs}
+          cardHref={(id) => listHref(props.query, { cliente: id, path: props.path })}
+          onOpenReports={props.onOpenUpload}
+        />
       </div>
       <TypeTabs query={props.query} path={props.path} waiting={props.urgentCount} />
     </header>
@@ -158,9 +155,7 @@ function FilterableClients(props: PageProps): JSX.Element {
           path={path}
           viewAs={props.viewAs}
           urgentCount={urgentCount}
-          onOpenUpload={() => {
-            setUploadOpen(true);
-          }}
+          onOpenUpload={openUpload}
         />
         <AttentionBanner issue={attentionIssue} />
         <FilterBar query={query} insurers={filters.insurers} path={path} />

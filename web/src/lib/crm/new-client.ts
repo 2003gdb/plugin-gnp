@@ -87,6 +87,7 @@ export interface ExistingQuery {
   readonly phone: { readonly countryCode: string; readonly number: string };
   readonly policyNumbers: readonly string[];
   readonly fullName: string;
+  readonly policyInsurer?: string | undefined;
 }
 
 /** The lookup arrives from the browser: the server checks its shape again before querying. */
@@ -96,6 +97,12 @@ export const existingQuerySchema = z.object({
   phone: z.object({ countryCode: z.string().max(5), number: z.string().max(30) }),
   policyNumbers: z.array(z.string().max(40)).max(MAX_POLICIES),
   fullName: z.string().max(200),
+});
+
+export const intakeQuerySchema = existingQuerySchema.extend({
+  policyNumbers: z.array(z.string().max(60)).max(MAX_POLICIES),
+  fullName: z.string().max(240),
+  policyInsurer: z.string().max(120).optional(),
 });
 
 export type ParsedNewClient =

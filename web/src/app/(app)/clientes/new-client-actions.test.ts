@@ -7,6 +7,7 @@ import {
   cleanupUploadedDocumentsAction,
   createClientAction,
   findExistingClientsAction,
+  findIntakeClientsAction,
   prepareDocumentUploadsAction,
 } from './new-client-actions';
 
@@ -32,7 +33,15 @@ type Replies = Partial<Record<string, Reply>>;
 /** Which lookup a request is, by the column it filters on. */
 function checkOf(url: URL): string {
   if (url.pathname.includes('/rpc/')) return 'rpc';
-  const columns = ['curp', 'rfc', 'phone', 'wa_id', 'name', 'policy_people.policies.policy_number'];
+  const columns = [
+    'curp',
+    'rfc',
+    'phone',
+    'wa_id',
+    'name',
+    'policy_people.policies.policy_number',
+    'search_text',
+  ];
   return columns.find((column) => url.searchParams.has(column)) ?? 'unknown';
 }
 
@@ -155,7 +164,41 @@ describe('findExistingClientsAction', () => {
     expect(logged).toEqual([['client_lookup_failed', { check: 'phone', code: 'XX000' }]]);
   });
 });
-
+describe('findIntakeClientsAction', () => {
+  it('identifies the policyholder on a new policy despite accents and surname order', async () => {
+    const { param } = fixture({
+      search_text: {
+        rows: [
+          { id: CLIENT, name: 'Gómez Ana Sintética' },
+          { ...row(2), name: 'Ana Paula Gómez' },
+        ],
+      },
+    });
+    expect(await findIntakeClientsAction(query)).toEqual({
+      clients: [{ id: CLIENT, name: 'Gómez Ana Sintética', reason: 'Mismo nombre' }],
+      incomplete: false,
+    });
+    expect(param('rfc', 'rfc')).toBe(`ilike.${PII.rfc}`);
+  });
+  it('limits policy-number matches to holders in the identified insurer and reports incomplete lookups', async () => {
+    const { param } = fixture({
+      phone: { error: 'XX000' },
+      'policy_people.policies.policy_number': {
+        rows: [
+          { ...row(1), policy_people: [{ policies: { insurer: 'GNP' } }] },
+          { ...row(2), policy_people: [{ policies: { insurer: 'QUALITAS' } }] },
+        ],
+      },
+    });
+    expect(await findIntakeClientsAction({ ...query, policyInsurer: 'Quálitas' })).toEqual({
+      clients: [{ ...row(2), reason: 'Misma póliza' }],
+      incomplete: true,
+    });
+    expect(param('policy_people.policies.policy_number', 'policy_people.role')).toBe(
+      'eq.contratante',
+    );
+  });
+});
 const draft: NewClientDraft = {
   person: { first_names: 'Ana', last_name_1: 'Sintética', curp: PII.curp, rfc: PII.rfc },
   phone: { countryCode: '52', number: PII.number },

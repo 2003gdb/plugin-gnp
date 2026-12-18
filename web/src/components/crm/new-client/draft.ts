@@ -1,5 +1,6 @@
 // A fresh review is assembled from the agent's edits, current reads and the selected client's record.
 // Keeping those inputs separate makes replacing a document or changing vehicles reversible.
+import { carrierPolicyKey, insurerKey } from '@/lib/crm/carrier-keys';
 import { DEFAULT_COUNTRY_CODE } from '@/lib/crm/document-extraction/phone';
 import type { PolicyRead, ReadValue } from '@/lib/crm/document-extraction/types';
 import {
@@ -16,7 +17,7 @@ import type { Slot } from './use-document-reader';
 
 export type Target = { group: 'person' } | { group: 'fields' | 'vehicle'; index: number };
 type Reads = Readonly<Partial<Record<string, ReadValue>>>;
-interface SourceData {
+export interface SourceData {
   person?: Reads;
   fields?: Reads;
   vehicle?: Reads;
@@ -80,6 +81,7 @@ const GROUP_FIELDS = { person: PERSON_FIELDS, fields: POLICY_FIELDS, vehicle: VE
 function sourceChoices(state: DraftState, target: Target, field: string) {
   if (target.group !== 'person' && target.index !== 0) return [];
   return PRIORITY.flatMap((slot) => {
+    if (slot === 'poliza' && target.group === 'person' && state.portfolio !== undefined) return [];
     const reading = state.documents[slot]?.[target.group]?.[field];
     return reading === undefined ? [] : [{ source: SOURCE_LABELS[slot], ...reading }];
   });
@@ -135,17 +137,20 @@ function matchingVehicle(
 }
 
 function matchingPolicy(portfolio: ReviewPortfolio | undefined, fields: Values) {
-  const insurer = normalize(fields['insurer']);
-  const number = normalize(fields['policy_number']);
-  if (portfolio === undefined || number === '' || insurer === '') return undefined;
-  return portfolio.policies.find(
-    (p) =>
-      normalize(p.insurer) === insurer &&
-      normalize(p.policy_number) === number &&
-      p.people.some(
-        (person) => person.contact_id === portfolio.person.id && person.role === 'contratante',
-      ),
+  const insurer = fields['insurer'];
+  const number = fields['policy_number'];
+  const key = carrierPolicyKey(insurer, number);
+  if (portfolio === undefined || key === '' || insurerKey(insurer) === '') return undefined;
+  const policies = portfolio.policies.filter((p) =>
+    p.people.some(
+      (person) => person.contact_id === portfolio.person.id && person.role === 'contratante',
+    ),
   );
+  const exact = policies.find((p) => carrierPolicyKey(p.insurer, p.policy_number) === key);
+  const caseInsensitive = policies.filter(
+    (p) => carrierPolicyKey(p.insurer, p.policy_number).toLowerCase() === key.toLowerCase(),
+  );
+  return exact ?? (caseInsensitive.length === 1 ? caseInsensitive[0] : undefined);
 }
 
 function reviewPolicy(state: DraftState, item: NewClientDraft['policies'][number], index: number) {
@@ -246,7 +251,11 @@ export function withPerson(state: DraftState, person: Reads): DraftState {
 }
 
 export function withPolicy(state: DraftState, reads: PolicyRead): DraftState {
-  return withDocument(state, 'poliza', { fields: reads.policy, vehicle: reads.vehicle });
+  return withDocument(state, 'poliza', {
+    fields: reads.policy,
+    vehicle: reads.vehicle,
+    ...(reads.person === undefined ? {} : { person: reads.person }),
+  });
 }
 
 export function edit(
@@ -306,4 +315,18 @@ export function lookupQuery(draft: NewClientDraft): ExistingQuery {
     policyNumbers: draft.policies.map((policy) => policy.fields['policy_number'] ?? ''),
     fullName,
   };
+}
+
+/** The short policy flow only saves the policy and its car on the selected client. */
+export function policyOnlyDraft(state: DraftState): DraftState {
+  return assemble({
+    ...state,
+    manual: {
+      ...state.manual,
+      person: {},
+      phone: { countryCode: DEFAULT_COUNTRY_CODE, number: '' },
+      policies: state.manual.policies.slice(0, 1),
+    },
+    documents: { poliza: state.documents.poliza },
+  });
 }

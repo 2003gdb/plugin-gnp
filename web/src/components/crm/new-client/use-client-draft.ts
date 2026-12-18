@@ -15,6 +15,7 @@ import {
   selectVehicle,
   withDocument,
   type DraftState,
+  type SourceData,
   type Target,
 } from './draft';
 import type { Slot } from './use-document-reader';
@@ -29,12 +30,16 @@ export interface ClientDraft {
   readonly readDocument: (slot: Slot, text: string) => number;
 }
 
-function extract(slot: Slot, text: string) {
+function extract(slot: Slot, text: string): SourceData {
   if (slot === 'ine') return { person: readIne(text, new Date()) };
   if (slot === 'domicilio') return { person: readAddressProof(text) };
   if (slot === 'poliza') {
     const read = readPolicy(text);
-    return { fields: read.policy, vehicle: read.vehicle };
+    return {
+      fields: read.policy,
+      vehicle: read.vehicle,
+      ...(read.person === undefined ? {} : { person: read.person }),
+    };
   }
   return { vehicle: readVehicleDocument(text) };
 }

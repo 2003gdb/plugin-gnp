@@ -1,6 +1,7 @@
 // Reads a policy from the text of its photo or PDF, whatever the insurer. Each insurer prints its own
 // layout, so this only takes what a printed label or a fixed pattern shows; the rest stays empty for
 // the agent. Card numbers are never mapped to any field.
+import { suggestNameParts } from '../name-suggestion';
 import { findVin } from './vin';
 import { findDates, fold, lines, titleCase } from './text';
 import { read, type PolicyRead, type ReadFields, type ReadValue, type VehicleField } from './types';
@@ -193,9 +194,54 @@ function packageName(text: string): ReadValue | undefined {
   return value === undefined ? undefined : read(titleCase(value), true);
 }
 
+const HOLDER_LABEL =
+  /^(?:(?:NOMBRE(?: COMPLETO)? (?:DEL |DE LA )?|DATOS (?:DEL |DE LA )?)?(?:CONTRATANTE|TITULAR)(?: DEL SEGURO)?|NOMBRE Y DOMICILIO DEL CONTRATANTE)\b\s*[:.-]?\s*/u;
+const NAME = /^[\p{L}][\p{L}\p{M}'’-]*(?: [\p{L}][\p{L}\p{M}'’-]*){1,14}$/u;
+const OTHER_LABEL =
+  /^(?:NOMBRE|DOMICILIO|RFC|R\.F\.C|POLIZA|ASEGURADO|BENEFICIARIO|AGENTE|COBERTURA|VIGENCIA|NUMERO|FECHA|DATOS|PRIMA|SEGURO)\b/u;
+const RFC_VALUE = /^(?:DEL CONTRATANTE\s*[:.]?\s*)?([A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3})\b/u;
+const RFC_LABEL = /\bR\.?F\.?C\.?\s*[:.]?\s*/u;
+
+function policyHolder(all: readonly string[]): PolicyRead['person'] {
+  const person: NonNullable<PolicyRead['person']> = {};
+  for (const [i, line] of all.entries()) {
+    const folded = fold(line);
+    const explicitRfc = /^R\.?F\.?C\.? DEL CONTRATANTE\b\s*[:.]?\s*/u.exec(folded);
+    if (explicitRfc !== null) {
+      const value = RFC_VALUE.exec(folded.slice(explicitRfc[0].length))?.[1];
+      if (value !== undefined) person.rfc ??= read(value, true);
+    }
+    const label = HOLDER_LABEL.exec(folded);
+    if (label === null) continue;
+    const next = all[i + 1] ?? '';
+    const inline = line.slice(label[0].length).trim();
+    const candidate = inline !== '' ? inline : next.replace(/^nombre(?: completo)?\s*:\s*/iu, '');
+    const name = candidate.split(/\b(?:R\.?F\.?C\.?|DOMICILIO|C\.?P\.?)\s*:/iu)[0]?.trim() ?? '';
+    if (person.first_names === undefined && !OTHER_LABEL.test(fold(name)) && NAME.test(name)) {
+      const [first, paternal, maternal] = suggestNameParts(titleCase(name));
+      for (const [field, value] of [
+        ['first_names', first],
+        ['last_name_1', paternal],
+        ['last_name_2', maternal],
+      ] as const)
+        if (value !== '') person[field] = read(value, false);
+    }
+
+    const adjacent = inline === '' ? [next, all[i + 2] ?? ''] : [inline, next];
+    for (const [offset, part] of adjacent.entries()) {
+      const match = RFC_LABEL.exec(fold(part));
+      if (match === null || (offset === 1 && match.index !== 0)) continue;
+      const value = RFC_VALUE.exec(fold(part).slice(match.index + match[0].length))?.[1];
+      if (value !== undefined) person.rfc ??= read(value, true);
+    }
+  }
+  return Object.keys(person).length === 0 ? undefined : person;
+}
+
 /** Everything the policy text says, field by field. Unread fields are left out. */
 export function readPolicy(raw: string): PolicyRead {
-  const all = lines(raw).map(fold);
+  const original = lines(raw);
+  const all = original.map(fold);
   const text = all.join('\n');
   const policy: PolicyRead['policy'] = { ...validity(all) };
   const entries: [keyof PolicyRead['policy'], ReadValue | undefined][] = [
@@ -208,5 +254,6 @@ export function readPolicy(raw: string): PolicyRead {
   ];
   for (const [key, value] of entries) if (value !== undefined) policy[key] = value;
   const car = policy.line?.value === 'autos' ? vehicle(text) : {};
-  return { policy, vehicle: car };
+  const person = policyHolder(original);
+  return { policy, vehicle: car, ...(person === undefined ? {} : { person }) };
 }
