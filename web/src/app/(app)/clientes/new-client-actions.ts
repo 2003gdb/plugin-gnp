@@ -12,10 +12,13 @@ import {
   MIME_TO_EXT,
   type PreparedDocumentUpload,
 } from '@/lib/crm/client-documents';
+import { insurerKey } from '@/lib/crm/carrier-keys';
+import { normalizeSearch } from '@/lib/crm/fuzzy';
 import { actorFor } from '@/lib/crm/portfolio-actor';
 import { toE164 } from '@/lib/crm/document-extraction/phone';
 import {
   existingQuerySchema,
+  intakeQuerySchema,
   newClientDraftSchema,
   parseNewClient,
   type ExistingClient,
@@ -41,9 +44,10 @@ const withoutStar = (text: string): string => text.replace(/\*/gu, '');
 const escapeLike = (text: string): string => text.replace(/[\\%_]/gu, (c) => `\\${c}`);
 
 /** The rows a check found; a failed check finds none and is logged by its code only. */
-async function rowsOf(check: string, lookup: Lookup): Promise<Found> {
+async function rowsOf(check: string, lookup: Lookup, onFailure?: () => void): Promise<Found> {
   const { data, error } = await lookup;
   if (error === null) return data ?? [];
+  onFailure?.();
   logger.warn('client_lookup_failed', { check, code: error.code });
   return [];
 }
@@ -62,25 +66,32 @@ const byPolicy = (db: Db, agent: string, numbers: readonly string[]): Lookup =>
     .limit(MAX_MATCHES);
 
 /** One lookup per reason, in the order the screen ranks them. */
-function lookups(db: Db, agent: string, query: ExistingQuery): [string, Promise<Found>][] {
+function lookups(
+  db: Db,
+  agent: string,
+  { query, onFailure }: { query: ExistingQuery; onFailure?: () => void },
+): [string, Promise<Found>][] {
+  const checked = (check: string, lookup: Lookup) => rowsOf(check, lookup, onFailure);
   const contacts = () => db.from('contacts').select('id, name').eq('agent_id', agent);
   const curp = query.curp.trim().toUpperCase();
-  const rfc = withoutStar(query.rfc).trim().toUpperCase().slice(0, 10);
+  const fullRfc = withoutStar(query.rfc).trim().toUpperCase();
+  const rfc = fullRfc.slice(0, 10);
+  const exactRfc = onFailure !== undefined && fullRfc.length >= 12;
   const phone = toE164(query.phone.countryCode, query.phone.number);
   const numbers = query.policyNumbers.map((n) => n.trim()).filter((n) => n !== '');
   const name = withoutStar(query.fullName).replace(/\s+/gu, ' ').trim();
   return [
     [
       'Misma CURP',
-      curp.length === 18 ? rowsOf('curp', contacts().eq('curp', curp).limit(MAX_MATCHES)) : NONE,
+      curp.length === 18 ? checked('curp', contacts().eq('curp', curp).limit(MAX_MATCHES)) : NONE,
     ],
     [
       'Mismo RFC',
       rfc.length === 10
-        ? rowsOf(
+        ? checked(
             'rfc',
             contacts()
-              .ilike('rfc', `${escapeLike(rfc)}%`)
+              .ilike('rfc', exactRfc ? escapeLike(fullRfc) : `${escapeLike(rfc)}%`)
               .limit(MAX_MATCHES),
           )
         : NONE,
@@ -88,23 +99,108 @@ function lookups(db: Db, agent: string, query: ExistingQuery): [string, Promise<
     [
       'Mismo teléfono',
       phone.ok
-        ? rowsOf('phone', contacts().in('phone', phoneForms(phone.e164)).limit(MAX_MATCHES))
+        ? checked('phone', contacts().in('phone', phoneForms(phone.e164)).limit(MAX_MATCHES))
         : NONE,
     ],
     [
       'Mismo WhatsApp',
       phone.ok
-        ? rowsOf('wa_id', contacts().eq('wa_id', phone.e164.slice(1)).limit(MAX_MATCHES))
+        ? checked('wa_id', contacts().eq('wa_id', phone.e164.slice(1)).limit(MAX_MATCHES))
         : NONE,
     ],
-    ['Misma póliza', numbers.length > 0 ? rowsOf('policy', byPolicy(db, agent, numbers)) : NONE],
+    [
+      'Misma póliza',
+      numbers.length === 0
+        ? NONE
+        : onFailure === undefined
+          ? checked('policy', byPolicy(db, agent, numbers))
+          : intakePolicyMatches(db, agent, { numbers, insurer: query.policyInsurer, onFailure }),
+    ],
     [
       'Mismo nombre',
-      name.split(' ').length >= 2
-        ? rowsOf('name', contacts().ilike('name', escapeLike(name)).limit(MAX_MATCHES))
-        : NONE,
+      onFailure !== undefined
+        ? intakeNameMatches(db, agent, { name, onFailure })
+        : name.split(' ').length >= 2
+          ? checked('name', contacts().ilike('name', escapeLike(name)).limit(MAX_MATCHES))
+          : NONE,
     ],
   ];
+}
+
+/** Compare full names even if the insurer prints surnames first or drops accents. */
+async function intakeNameMatches(
+  db: Db,
+  agent: string,
+  { name, onFailure }: { name: string; onFailure: () => void },
+): Promise<Found> {
+  const words = normalizeSearch(name).split(' ').filter(Boolean);
+  if (words.length < 2) return [];
+  let lookup = db.from('contacts').select('id, name').eq('agent_id', agent);
+  for (const word of words) lookup = lookup.ilike('search_text', `%${escapeLike(word)}%`);
+  const key = words.sort().join(' ');
+  const found = await rowsOf('name', lookup.limit(50), onFailure);
+  return found
+    .filter((row) => normalizeSearch(row.name).split(' ').sort().join(' ') === key)
+    .slice(0, MAX_MATCHES);
+}
+
+/** An existing policy is evidence for its policyholder. Other insured people are separate. */
+async function intakePolicyMatches(
+  db: Db,
+  agent: string,
+  {
+    numbers,
+    insurer,
+    onFailure,
+  }: { numbers: readonly string[]; insurer: string | undefined; onFailure: () => void },
+): Promise<Found> {
+  const { data, error } = await db
+    .from('contacts')
+    .select('id, name, policy_people!inner(policies!inner(insurer))')
+    .eq('agent_id', agent)
+    .eq('policy_people.role', 'contratante')
+    .in('policy_people.policies.policy_number', numbers)
+    .limit(50);
+  if (error !== null) {
+    onFailure();
+    logger.warn('client_lookup_failed', { check: 'policy', code: error.code });
+    return [];
+  }
+  const key = insurerKey(insurer);
+  return data
+    .filter(
+      (row) =>
+        key === '' || row.policy_people.some((entry) => insurerKey(entry.policies.insurer) === key),
+    )
+    .slice(0, MAX_MATCHES);
+}
+
+async function collectMatches(checks: [string, Promise<Found>][]): Promise<ExistingClient[]> {
+  const rows = await Promise.all(
+    checks.map(async ([reason, found]) => ({ reason, found: await found })),
+  );
+  const seen = new Map<string, ExistingClient>();
+  for (const { reason, found } of rows)
+    for (const { id, name } of found) if (!seen.has(id)) seen.set(id, { id, name, reason });
+  return [...seen.values()].slice(0, MAX_MATCHES);
+}
+
+export async function findIntakeClientsAction(
+  query: ExistingQuery,
+  agentId?: string,
+): Promise<{ clients: ExistingClient[]; incomplete: boolean }> {
+  const who = await actorFor(agentId, 'write');
+  const shape = intakeQuerySchema.safeParse(query);
+  if (who === null || !shape.success) return { clients: [], incomplete: true };
+  let incomplete = false;
+  const matches = lookups(createAdminClient(), who.agent, {
+    query: shape.data,
+    onFailure: () => {
+      incomplete = true;
+    },
+  });
+  const clients = await collectMatches(matches);
+  return { clients, incomplete };
 }
 
 /** Clients of this agent who look like the one being added: same CURP, RFC, phone, policy or name. */
@@ -117,10 +213,7 @@ export async function findExistingClientsAction(
   if (who === null) return [];
   const shape = existingQuerySchema.safeParse(query);
   if (!shape.success) return [];
-  const seen = new Map<string, ExistingClient>();
-  for (const [reason, found] of lookups(createAdminClient(), who.agent, shape.data))
-    for (const { id, name } of await found) if (!seen.has(id)) seen.set(id, { id, name, reason });
-  return [...seen.values()].slice(0, MAX_MATCHES);
+  return collectMatches(lookups(createAdminClient(), who.agent, { query: shape.data }));
 }
 
 // Codes portfolio_create_client raises; parseNewClient catches client errors first, so these only

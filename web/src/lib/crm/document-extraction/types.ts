@@ -21,6 +21,7 @@ export type VehicleField = (typeof VEHICLE_FIELDS)[number];
 
 export interface PolicyRead {
   readonly policy: ReadFields<PolicyField>;
+  readonly person?: ReadFields<'first_names' | 'last_name_1' | 'last_name_2' | 'rfc'>;
   readonly vehicle: ReadFields<VehicleField>;
 }
 

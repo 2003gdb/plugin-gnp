@@ -1,5 +1,5 @@
-import { useState, type JSX } from 'react';
-import { UploadIcon } from '../icons';
+import type { JSX } from 'react';
+import { FileDropzone } from '../controls/file-dropzone';
 
 export function ReportFilePicker({
   append = false,
@@ -10,38 +10,11 @@ export function ReportFilePicker({
   readonly onChooseFiles: () => void;
   readonly onFiles: (files: File[]) => void;
 }): JSX.Element {
-  const [dragging, setDragging] = useState(false);
-  const border = dragging
-    ? 'border-neutral-600 bg-neutral-100'
-    : 'border-neutral-300 bg-neutral-50 hover:border-neutral-400';
-
   return (
-    <button
-      type="button"
-      onClick={onChooseFiles}
-      onDragOver={(event) => {
-        event.preventDefault();
-        setDragging(true);
-      }}
-      onDragLeave={() => {
-        setDragging(false);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setDragging(false);
-        const dropped = Array.from(event.dataTransfer.files);
-        if (dropped.length > 0) onFiles(dropped);
-      }}
-      className={`flex w-full flex-col items-center gap-1 rounded-lg border border-dashed px-4 py-8 text-center transition-colors duration-150 ${border}`}
-    >
-      <span className="mb-2 text-neutral-700">
-        <UploadIcon />
-      </span>
-      <span className="text-sm font-semibold text-neutral-900">
-        {append ? 'Agregar archivos' : 'Elegir archivos'}
-      </span>
-      <span className="text-xs text-neutral-600">
-        {append ? (
+    <FileDropzone
+      label={append ? 'Agregar archivos' : 'Elegir archivos'}
+      hint={
+        append ? (
           <>
             Selecciona varios a la vez<span className="hidden sm:inline"> o arrástralos aquí</span>
           </>
@@ -49,9 +22,11 @@ export function ReportFilePicker({
           <>
             <span className="hidden sm:inline">O arrástralos aquí · </span>CSV, XLS o XLSX
           </>
-        )}
-      </span>
-    </button>
+        )
+      }
+      onChooseFiles={onChooseFiles}
+      onFiles={onFiles}
+    />
   );
 }
 
