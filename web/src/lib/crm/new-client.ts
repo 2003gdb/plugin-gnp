@@ -46,6 +46,7 @@ export const VEHICLE_FIELDS = [
   'brand',
   'version',
   'description',
+  'circulation_state',
 ] as const;
 export const MAX_POLICIES = 5;
 /** portfolio_create_client rejects more cars than this in one call. */
