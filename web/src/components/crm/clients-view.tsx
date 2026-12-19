@@ -1,4 +1,5 @@
 'use client';
+import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import { useRouter } from 'next/navigation';
 import {
   useCallback,
@@ -31,6 +32,7 @@ import type { PolicyListRow } from '@/lib/crm/policies-list';
 
 interface Props {
   scope: string;
+  whatsappTemplates?: readonly WhatsAppTemplate[] | undefined;
   initialRows: ClientRow[];
   initialMore: boolean;
   /** The Pólizas tab's rows (query.view === 'polizas'). */
@@ -258,6 +260,7 @@ export function ClientsView(props: Props): JSX.Element {
       {props.query.attention !== null ? (
         <AttentionQueueView
           queue={props.attentionQueue}
+          whatsappTemplates={props.whatsappTemplates}
           entries={props.queueEntries}
           setEntries={props.setQueueEntries}
           query={props.query}

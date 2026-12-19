@@ -6,6 +6,8 @@ import type { PortalSession } from '@/lib/engine-portal/server';
 import type { PortalResult } from '@/lib/engine-portal/result';
 import { formatPolicyNumber } from '@/lib/crm/policy-number';
 import { createClient } from '@/lib/supabase/server';
+import { ControlBox } from './controls/field';
+import { SelectInput } from './controls/select-input';
 import { formatDay } from './format';
 import { PolicyTermReviewForm } from './portfolio/policy-term-review';
 import type { PolicyView } from '@/lib/crm/portfolio-types';
@@ -137,21 +139,21 @@ function PolicyTermForm({
     <form method="get" className="flex flex-wrap items-end gap-2">
       <label className="block space-y-1">
         <span className="text-sm">Póliza del contratante</span>
-        <select
-          name="policy_id"
-          required
-          defaultValue={selected ?? ''}
-          className="block rounded-xl border p-2"
-        >
-          <option value="" disabled>
-            Selecciona una póliza
-          </option>
-          {choices.map(({ id, insurer, policy_number }) => (
-            <option key={id} value={id}>
-              {insurer} · {formatPolicyNumber(policy_number)}
-            </option>
-          ))}
-        </select>
+        <ControlBox>
+          <SelectInput
+            label="Póliza del contratante"
+            name="policy_id"
+            required
+            defaultValue={selected ?? ''}
+            options={[
+              { value: '', label: 'Selecciona una póliza', disabled: true },
+              ...choices.map(({ id, insurer, policy_number }) => ({
+                value: id,
+                label: `${insurer} · ${formatPolicyNumber(policy_number)}`,
+              })),
+            ]}
+          />
+        </ControlBox>
       </label>
       <Button type="submit" variant="secondary">
         Consultar vigencia

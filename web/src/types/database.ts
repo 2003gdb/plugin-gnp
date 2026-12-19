@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "agents": {
                   Row: {
-                    "agent_type": string | null,"bot_enabled": boolean,"city": string | null,"created_at": string,"description": string | null,"email": string,"id": string,"name": string,"onboarding_step": number,"public_email": string | null,"slug": string | null,"whatsapp_interest_at": string | null
+                    "agent_type": string | null,"bot_enabled": boolean,"city": string | null,"created_at": string,"description": string | null,"email": string,"id": string,"name": string,"onboarding_step": number,"public_email": string | null,"slug": string | null,"whatsapp_interest_at": string | null,"whatsapp_message_template": string | null,"whatsapp_message_templates": NonNullable<Json>,"whatsapp_templates_revision": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "agent_type"?: string | null,"bot_enabled"?: boolean,"city"?: string | null,"created_at"?: string,"description"?: string | null,"email"?: string,"id": string,"name"?: string,"onboarding_step"?: number,"public_email"?: string | null,"slug"?: string | null,"whatsapp_interest_at"?: string | null
+                    "agent_type"?: string | null,"bot_enabled"?: boolean,"city"?: string | null,"created_at"?: string,"description"?: string | null,"email"?: string,"id": string,"name"?: string,"onboarding_step"?: number,"public_email"?: string | null,"slug"?: string | null,"whatsapp_interest_at"?: string | null,"whatsapp_message_template"?: string | null,"whatsapp_message_templates"?: NonNullable<Json>,"whatsapp_templates_revision"?: number
                   }
                   Update: {
-                    "agent_type"?: string | null,"bot_enabled"?: boolean,"city"?: string | null,"created_at"?: string,"description"?: string | null,"email"?: string,"id"?: string,"name"?: string,"onboarding_step"?: number,"public_email"?: string | null,"slug"?: string | null,"whatsapp_interest_at"?: string | null
+                    "agent_type"?: string | null,"bot_enabled"?: boolean,"city"?: string | null,"created_at"?: string,"description"?: string | null,"email"?: string,"id"?: string,"name"?: string,"onboarding_step"?: number,"public_email"?: string | null,"slug"?: string | null,"whatsapp_interest_at"?: string | null,"whatsapp_message_template"?: string | null,"whatsapp_message_templates"?: NonNullable<Json>,"whatsapp_templates_revision"?: number
                   }
                   Relationships: [
                     

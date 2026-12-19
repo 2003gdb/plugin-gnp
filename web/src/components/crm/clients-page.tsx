@@ -1,5 +1,6 @@
 'use client';
 
+import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import { useCallback, useState, type Dispatch, type JSX, type SetStateAction } from 'react';
 import type { Attention } from '@/lib/crm/attention';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
@@ -36,6 +37,7 @@ function emptyText(query: ListQuery, issue?: PortalIssue): string {
 interface PageProps {
   /** Owner of the in-memory client cache: one per signed-in list. */
   scope: string;
+  whatsappTemplates?: readonly WhatsAppTemplate[] | undefined;
   query: ListQuery;
   /** The clients list; on "Por atender" its rows come from `attentionQueue` instead. */
   page: ClientPage;
@@ -207,6 +209,7 @@ function ClientListContent({
     <ClientsView
       key={listHref(query)}
       scope={props.scope}
+      whatsappTemplates={props.whatsappTemplates}
       viewAs={props.viewAs}
       initialRows={page?.rows ?? []}
       initialMore={page?.more ?? false}

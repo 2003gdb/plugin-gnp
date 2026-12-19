@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { selectWhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import type { AttentionQueue, AttentionTaskItem } from '@/lib/crm/attention-queue';
 import {
   applyFollowupStatus,
@@ -332,8 +333,33 @@ describe('Momento 2 WhatsApp message and URL builder', () => {
     expect(url).toMatch(/^https:\/\/wa\.me\/525512345678\?text=/);
     const decoded = decodeURIComponent((url ?? '').split('text=')[1] ?? '');
     expect(decoded).toContain('Hola Sofía');
-    expect(decoded).toContain('rechazo');
+    expect(decoded).toContain('no pasó el cobro');
     expect(decoded).toContain('GNP · Autos · POL-1');
+  });
+
+  it('prefills a custom template with client and policy data, preserving line breaks', () => {
+    const url = buildWhatsAppUrl(makeTask(), 'Hola {{nombre}} 👋\nPóliza {{poliza}} & seguimiento');
+    expect(new URL(url ?? '').searchParams.get('text')).toBe(
+      'Hola Sofía 👋\nPóliza GNP · Autos · POL-1 & seguimiento',
+    );
+  });
+
+  it('uses the assigned template before the general one and ignores unassigned drafts', () => {
+    const templates = [
+      { id: 'general', name: 'General', message: 'Hola {{cliente}}', reason: 'general' },
+      { id: 'payment', name: 'Cobranza', message: 'Póliza {{numero_poliza}}', reason: 'cobranza' },
+      { id: 'draft', name: 'Borrador', message: 'Borrador', reason: null },
+    ] as const;
+    const payment = new URL(buildWhatsAppUrl(makeTask(), selectWhatsAppTemplate(templates, 'cobranza')) ?? '');
+    const general = new URL(buildWhatsAppUrl(makeTask(), selectWhatsAppTemplate(templates, 'renovacion')) ?? '');
+    expect(payment.searchParams.get('text')).toBe('Póliza POL-1');
+    expect(general.searchParams.get('text')).toBe('Hola Sofía Mendoza Ruiz');
+    expect(selectWhatsAppTemplate(templates.slice(2), 'renovacion')).toBeUndefined();
+  });
+
+  it('uses category copy after clearing the template', () => {
+    const task = makeTask({ category: 'cobranza' });
+    expect(buildWhatsAppUrl(task, '  ')).toBe(buildWhatsAppUrl(task, null));
   });
 
   it('produces tailored copy for each attention category', () => {

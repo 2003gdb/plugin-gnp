@@ -44,6 +44,9 @@ const agent: Agent = {
   public_email: null,
   slug: null,
   whatsapp_interest_at: null,
+  whatsapp_message_template: null,
+  whatsapp_message_templates: [],
+  whatsapp_templates_revision: 0,
 };
 const target = 'https://engine.example/webhooks/kapso';
 const hook = {
