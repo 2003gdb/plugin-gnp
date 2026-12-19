@@ -4,6 +4,7 @@
 // follow-ups or its next payment, then the closed detail tabs.
 import { useEffect, useId, useRef, type JSX } from 'react';
 import { formatPolicyNumber } from '@/lib/crm/policy-number';
+import { INSURED_LINES } from '@/lib/crm/policy-lines';
 import { orText, type ClientDocumentView, type PolicyView } from '@/lib/crm/portfolio-types';
 import { AttentionInfo } from '../attention-v2/attention-info';
 import {
@@ -18,9 +19,16 @@ import { InsurerTag } from '../insurer-badge';
 import { LineIcon } from '../line-badge';
 import { policyStateInfo, policyStatePill, REJECTED_PAYMENT_LABEL } from '../policy-state-pill';
 import { GenderIcon } from './gender-icon';
+import { FIELD_GRID } from '../controls/form-section';
 import { PolicyDetailsForm } from './policy-details-form';
 import { PolicyFollowupItem } from './policy-followup-control';
-import { contratanteOfOtherPerson, lineLabel, resolvePolicyStateInput } from './policy-grouping';
+import {
+  contratanteOfOtherPerson,
+  insuredOf,
+  policyHeading,
+  resolvePolicyStateInput,
+} from './policy-grouping';
+import { PolicyInsuredPicker, type InsuredOption } from './policy-insured-picker';
 import { formatShortDateMx, nextUpcomingReceipt, paymentSummaryLabel } from './policy-receipts';
 import { policyReviewNotes } from './policy-review-notes';
 
@@ -38,7 +46,13 @@ export function PolicyCard(props: {
   readonly personId: string;
   readonly focused?: boolean | undefined;
   readonly openCancellation?: boolean | undefined;
-  readonly carName: string | undefined;
+  /** "VW Jetta" for the policy's car; null when the model is unclear. */
+  readonly carModel: string | null | undefined;
+  /** The car's full details ("VW JETTA TRENDLINE L5 2.5 STD · 2018 · ABC123"), shown in the Póliza tab. */
+  readonly carDetails: string | undefined;
+  /** The client and their family, to pick who a Vida or Gastos médicos policy covers. */
+  readonly insuredOptions: readonly InsuredOption[];
+  readonly onPeopleChange: () => void;
   readonly today: string;
   readonly followups: readonly QueueEntry[];
   readonly documents: readonly ClientDocumentView[];
@@ -62,9 +76,12 @@ export function PolicyCard(props: {
   const reviewId = useId();
   const reviewNotes = policyReviewNotes(p.review_notes, cancelled);
   const otherHolder = contratanteOfOtherPerson(p, props.personId);
-  const ramo = lineLabel(p.line, p.vehicle_id !== null);
+  const heading = policyHeading(p, props.personId, props.carModel);
   const lineKey = p.line ?? (p.vehicle_id !== null ? 'autos' : null);
-  const car = props.carName?.trim() ?? '';
+  const carDetails = props.carDetails?.trim() ?? '';
+  const picksInsured = p.line !== null && INSURED_LINES.has(p.line);
+  // With the picker, the covered person shows there and not again in the list of roles.
+  const listedPeople = picksInsured ? p.people.filter((x) => x.role !== 'asegurado') : p.people;
   const paymentSummary = paymentSummaryLabel(p.payment_channel, p.payment_frequency);
   const nextPayment = !cancelled && !p.cancelled ? nextUpcomingReceipt(p.carrier_receipts) : null;
   const hasFollowups = props.followups.length > 0;
@@ -86,7 +103,7 @@ export function PolicyCard(props: {
             <InsurerTag name={p.insurer} />
             <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-neutral-900">
               {lineKey === null ? null : <LineIcon line={lineKey} size={15} />}
-              {ramo}
+              {heading}
             </span>
             {number === null ? null : (
               <>
@@ -102,14 +119,6 @@ export function PolicyCard(props: {
           </div>
 
           <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-neutral-500">
-            {car !== '' ? (
-              <>
-                <span className="text-neutral-700">{car}</span>
-                <span aria-hidden className="text-neutral-300">
-                  ·
-                </span>
-              </>
-            ) : null}
             {paymentSummary !== null ? (
               <>
                 <span>{paymentSummary}</span>
@@ -186,20 +195,39 @@ export function PolicyCard(props: {
         documents={props.documents}
         agentId={props.agentId}
         people={
-          p.people.length === 0 ? null : (
-            <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 border-t border-neutral-200/70 px-2 pt-2.5 @min-[28rem]:grid-cols-2">
-              {p.people.map((person) => (
-                <div key={`${person.contact_id}:${person.role}`} className="min-w-0 space-y-0.5">
-                  <dt className="text-xs font-medium text-neutral-600">
-                    {ROLE[person.role] ?? person.role}
-                  </dt>
-                  <dd className="wrap-break-word text-sm text-neutral-900">
-                    {orText(person.name, 'Sin nombre')}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )
+          <>
+            {picksInsured ? (
+              <div className={`mt-3 border-t border-neutral-200/70 pt-2.5 ${FIELD_GRID}`}>
+                <PolicyInsuredPicker
+                  policyId={p.id}
+                  current={insuredOf(p)?.contact_id ?? null}
+                  people={props.insuredOptions}
+                  agentId={props.agentId}
+                  onSaved={props.onPeopleChange}
+                />
+              </div>
+            ) : null}
+            {listedPeople.length === 0 && carDetails === '' ? null : (
+              <dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2 border-t border-neutral-200/70 px-2 pt-2.5 @min-[28rem]:grid-cols-2">
+                {carDetails === '' ? null : (
+                  <div className="col-span-full min-w-0 space-y-0.5">
+                    <dt className="text-xs font-medium text-neutral-600">Auto</dt>
+                    <dd className="wrap-break-word text-sm text-neutral-900">{carDetails}</dd>
+                  </div>
+                )}
+                {listedPeople.map((person) => (
+                  <div key={`${person.contact_id}:${person.role}`} className="min-w-0 space-y-0.5">
+                    <dt className="text-xs font-medium text-neutral-600">
+                      {ROLE[person.role] ?? person.role}
+                    </dt>
+                    <dd className="wrap-break-word text-sm text-neutral-900">
+                      {orText(person.name, 'Sin nombre')}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </>
         }
       />
     </article>

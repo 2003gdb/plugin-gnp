@@ -21,3 +21,6 @@ export function contractedPolicies(portfolio: Portfolio | null, contactId: strin
     ) ?? []
   );
 }
+
+/** Ramos whose card names the covered person, picked by the agent. */
+export const INSURED_LINES: ReadonlySet<string> = new Set(['vida', 'gastos_medicos']);

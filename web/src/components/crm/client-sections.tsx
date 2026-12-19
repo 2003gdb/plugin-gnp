@@ -20,6 +20,7 @@ import { profileFieldShown } from '@/lib/crm/profile-questions';
 import { AgeField } from './age-field';
 import { ClientDetails } from './client-details';
 import { ClientNotes } from './client-notes';
+import { ContactGender } from './contact-gender';
 import { useContactEditing, type RowTarget } from './contact-editing';
 import { Button } from './controls/button';
 import { FIELD_GRID, FormSection } from './controls/form-section';
@@ -45,6 +46,7 @@ interface Props {
   readonly detail: ClientDetail;
   readonly person: PersonView;
   readonly suggestions: Suggestions;
+  readonly viewAs?: string | undefined;
 }
 
 // Sections and fields follow how often they are filled (contacts: rfc, birth date, person type ~87%,
@@ -62,6 +64,7 @@ const HEALTH = [
 const IDENTITY = [
   'rfc',
   'birth_date',
+  'gender',
   'person_type',
   'curp',
   'nationality',
@@ -172,6 +175,7 @@ function Fields(props: {
   /** Changes after a hint is accepted, so the fields show what was saved. */
   version: number;
   lead?: JSX.Element | null;
+  viewAs?: string | undefined;
 }): JSX.Element {
   const row: Record<string, unknown> = props.person;
   return (
@@ -182,6 +186,15 @@ function Fields(props: {
         if (def === undefined || !profileFieldShown(name, row)) return null;
         if (name === 'age')
           return <AgeField key={name} person={props.person} target={props.target} />;
+        if (name === 'gender')
+          return (
+            <div key={name} className="grid min-w-0 content-start gap-0.5">
+              <span className="px-2 text-xs font-medium text-neutral-600">{def.label}</span>
+              <div>
+                <ContactGender person={props.person} viewAs={props.viewAs} />
+              </div>
+            </div>
+          );
         const list =
           name === 'business'
             ? props.suggestions?.business
@@ -207,7 +220,7 @@ export function ClientSections(props: Props): JSX.Element {
   const { person } = props;
   const target: RowTarget = { entity: 'contact', id: person.id, updatedAt: person.updated_at };
   const [version, setVersion] = useState(0);
-  const common = { person, target, version };
+  const common = { person, target, version, viewAs: props.viewAs };
   const moral = person.person_type === 'moral';
   return (
     <div className="-mt-4">

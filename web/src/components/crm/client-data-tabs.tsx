@@ -41,6 +41,7 @@ function ClientTab(props: Props): JSX.Element {
       detail={props.detail}
       person={props.portfolio.person}
       suggestions={props.suggestions}
+      viewAs={props.agentId}
     />
   );
 }

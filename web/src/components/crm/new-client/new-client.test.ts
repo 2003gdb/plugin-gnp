@@ -214,8 +214,8 @@ describe('new client draft', () => {
     const suggestedHtml = renderToStaticMarkup(
       createElement(IntakeGender, { state, onEdit: () => undefined }),
     );
-    expect(suggestedHtml).toContain('aria-label="Sugerencia: Mujer. Confirmar"');
-    expect(suggestedHtml).toContain('border-dashed');
+    expect(suggestedHtml).toContain('aria-label="Mujer (asumido). Guardar"');
+    expect(suggestedHtml).not.toContain('border-dashed');
 
     state = edit(state, { target: person, field: 'gender' }, 'masculino');
     state = withPerson(state, { first_names: read('Ana', true), gender: read('femenino', true) });
