@@ -25,6 +25,7 @@ export function FieldRow(props: {
   target: RowTarget;
   suggestions?: readonly string[];
   stacked?: boolean;
+  bare?: boolean | undefined;
 }): JSX.Element {
   const { def, value, target } = props;
   const editing = useContactEditing();
@@ -47,6 +48,7 @@ export function FieldRow(props: {
       }
       disabled={editing.blocked}
       stacked={props.stacked}
+      bare={props.bare}
       suggestions={
         def.field === 'payment_channel'
           ? PAYMENT_CHANNELS.map(([, label]) => label)
@@ -68,6 +70,7 @@ function AutosaveField(props: {
   initial: string;
   disabled: boolean;
   stacked: boolean | undefined;
+  bare: boolean | undefined;
   suggestions: readonly string[] | undefined;
   choices: readonly string[] | undefined;
   commit: (raw: string) => Promise<{ ok: true } | { ok: false; error: string }>;
@@ -82,6 +85,7 @@ function AutosaveField(props: {
       def={def}
       value={value}
       stacked={props.stacked}
+      bare={props.bare}
       disabled={props.disabled}
       suggestions={props.suggestions}
       choices={props.choices}
