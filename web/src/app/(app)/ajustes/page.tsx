@@ -1,3 +1,4 @@
+import { readWhatsAppTemplates } from '@/lib/whatsapp/message-template';
 import type { JSX } from 'react';
 import { SettingsView } from '@/components/crm/settings-view';
 import { requireAgent } from '@/lib/auth';
@@ -23,5 +24,12 @@ export default async function AjustesPage(): Promise<JSX.Element> {
     logger.error('ajustes_connection_failed', { error });
     throw new Error('No se pudo cargar tu conexión de WhatsApp.');
   }
-  return <SettingsView connection={connection} name={agent.name} />;
+  return (
+    <SettingsView
+      connection={connection}
+      name={agent.name}
+      whatsappTemplates={readWhatsAppTemplates(agent.whatsapp_message_templates)}
+      templateRevision={agent.whatsapp_templates_revision}
+    />
+  );
 }

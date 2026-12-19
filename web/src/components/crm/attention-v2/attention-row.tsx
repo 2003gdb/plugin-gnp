@@ -2,6 +2,7 @@
 
 // Single 44px Momento 2 row — priority glyph + 40x40 hit-area checkbox, client name button
 // (opens ClientDrawer), status/reason pill, and compact right contact controls.
+import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import type { JSX } from 'react';
 import type { Tab } from '@/lib/crm/list-query';
 import { REJECTED_PAYMENT_LABEL, REPORTED_CANCELLATION_LABEL } from '../policy-state-pill';
@@ -24,6 +25,7 @@ export interface AttentionRowProps {
   readonly isEditingPhone: boolean;
   readonly readOnly: boolean;
   readonly casePath: string;
+  readonly whatsappTemplates?: readonly WhatsAppTemplate[] | undefined;
   readonly onToggle: (entry: QueueEntry) => void;
   readonly onOpenClient: (
     contactId: string,

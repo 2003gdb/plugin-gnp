@@ -1,6 +1,7 @@
 'use client';
 
 // Momento 2: Ultra-minimalist Linear-style Attention Queue.
+import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import { useEffect, useState, type Dispatch, type JSX, type SetStateAction } from 'react';
 import { z } from 'zod';
 import { isFiltered, listHref, type ListQuery, type Tab } from '@/lib/crm/list-query';
@@ -27,6 +28,7 @@ interface Props {
   readonly api: string;
   readonly readOnly: boolean;
   readonly casePath: string;
+  readonly whatsappTemplates?: readonly WhatsAppTemplate[] | undefined;
   readonly onOpenClient: (
     contactId: string,
     preferredTab?: Tab,
@@ -73,6 +75,7 @@ interface RowListProps {
   readonly editPhoneKey: string | null;
   readonly readOnly: boolean;
   readonly casePath: string;
+  readonly whatsappTemplates?: readonly WhatsAppTemplate[] | undefined;
   readonly onToggle: (entry: QueueEntry) => void;
   readonly onOpenClient: (
     contactId: string,
@@ -100,6 +103,7 @@ function AttentionRowList(props: RowListProps): JSX.Element {
           isEditingPhone={props.editPhoneKey === entry.item.itemKey}
           readOnly={props.readOnly}
           casePath={props.casePath}
+          whatsappTemplates={props.whatsappTemplates}
           onToggle={props.onToggle}
           onOpenClient={props.onOpenClient}
           onPrefetchClient={props.onPrefetchClient}
@@ -317,6 +321,7 @@ export function AttentionQueueView(props: Props): JSX.Element {
             editPhoneKey: ctrl.editPhoneKey,
             readOnly: props.readOnly,
             casePath: props.casePath,
+            whatsappTemplates: props.whatsappTemplates,
             onToggle: ctrl.toggleFlow.toggle,
             onOpenClient: props.onOpenClient,
             onPrefetchClient: props.onPrefetchClient,

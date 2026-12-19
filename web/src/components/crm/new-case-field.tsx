@@ -7,6 +7,8 @@ import { CaseCorrection } from './case-correction';
 import type { CorrectionOperations } from './case-correction';
 import { availableCatalogFields, selectedCatalogTarget } from './catalog-fields';
 import { fieldLabel } from './case-file-values';
+import { ControlBox } from './controls/field';
+import { SelectInput } from './controls/select-input';
 
 export function NewCaseField({
   file,
@@ -29,21 +31,18 @@ export function NewCaseField({
     <section className="space-y-3 border-t border-neutral-200 pt-4">
       <label className="block space-y-1 text-sm font-medium">
         Añadir dato del catálogo
-        <select
-          value={selected?.field ?? ''}
-          disabled={blocked}
-          className="h-10 w-full rounded-lg border border-neutral-200 bg-white px-3"
-          onChange={(event) => {
-            setChoice(event.target.value);
-          }}
-        >
-          <option value="">Elige un dato para este sujeto</option>
-          {fields.map((field) => (
-            <option key={field.field} value={field.field}>
-              {fieldLabel(field.field)}
-            </option>
-          ))}
-        </select>
+        <ControlBox>
+          <SelectInput
+            label="Añadir dato del catálogo"
+            value={selected?.field ?? ''}
+            disabled={blocked}
+            onChange={setChoice}
+            options={[
+              { value: '', label: 'Elige un dato para este sujeto' },
+              ...fields.map((field) => ({ value: field.field, label: fieldLabel(field.field) })),
+            ]}
+          />
+        </ControlBox>
       </label>
       <p className="text-xs text-neutral-500">
         Guarda el dato únicamente para este sujeto, con fuente e historial. Esta captura no declara

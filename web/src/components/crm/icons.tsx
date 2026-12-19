@@ -224,6 +224,26 @@ export const UploadIcon = (): JSX.Element => (
   </Icon>
 );
 
+export const AtIcon = (): JSX.Element => (
+  <Icon>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
+  </Icon>
+);
+
+export const EyeIcon = (): JSX.Element => (
+  <Icon>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+    <circle cx="12" cy="12" r="3" />
+  </Icon>
+);
+
+export const TrashIcon = (): JSX.Element => (
+  <Icon>
+    <path d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13" />
+  </Icon>
+);
+
 /** A small round button that shows only an icon; the label is for screen readers and the tooltip. */
 export function IconButton(props: {
   label: string;

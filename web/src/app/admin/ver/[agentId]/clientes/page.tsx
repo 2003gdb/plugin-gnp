@@ -1,8 +1,11 @@
+import { readWhatsAppTemplates } from '@/lib/whatsapp/message-template';
+import { notFound } from 'next/navigation';
 import type { JSX } from 'react';
 import { ClientsPageView } from '@/components/crm/clients-page';
 import { isUuid } from '@/lib/admin/admins';
 import {
   requireViewAs,
+  viewedAgent,
   viewedAttention,
   viewedAttentionQueue,
   viewedClient,
@@ -23,7 +26,8 @@ export default async function ViewAsClientsPage({
   const query = parseListQuery(search);
   const cliente = search['cliente'];
   const openId = typeof cliente === 'string' && isUuid(cliente) ? cliente : null;
-  const [page, open, insurers, attention] = await Promise.all([
+  const [agent, page, open, insurers, attention] = await Promise.all([
+    viewedAgent(adminId, agentId),
     query.attention === null
       ? viewedClients(agentId, query, 0)
       : Promise.resolve({ rows: [], more: false }),
@@ -31,11 +35,13 @@ export default async function ViewAsClientsPage({
     viewedInsurers(agentId),
     viewedAttention(agentId, query.attention ?? 'todas'),
   ]);
+  if (agent === null) notFound();
   const attentionQueue = await viewedAttentionQueue(agentId, attention);
   return (
     <ClientsPageView
       scope={`admin:${adminId}:${agentId}`}
       viewAs={agentId}
+      whatsappTemplates={readWhatsAppTemplates(agent.whatsapp_message_templates)}
       query={query}
       page={page}
       attention={attention}

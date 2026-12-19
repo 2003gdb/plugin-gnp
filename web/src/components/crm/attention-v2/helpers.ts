@@ -13,6 +13,7 @@ import {
   REJECTED_PAYMENT_TAG,
 } from '@/lib/crm/receipt-grace';
 import type { ClientRow } from '@/lib/crm/client-types';
+import { renderWhatsAppTemplate } from '@/lib/whatsapp/message-template';
 
 export type AttentionSubFilter =
   'all' | 'rechazo' | 'renovacion' | 'cobranza' | 'cancelacion' | 'bot';
@@ -155,10 +156,7 @@ export function groupQueueEntries(
     if (entry.status === 'contactado') contacted.push(entry);
     else if (entry.status === 'atendido') done.push(entry);
     else if (entry.origin === 'next') next.push(entry);
-    else if (
-      entry.item.category === 'cancelacion' ||
-      entry.item.graceState === 'grace_expired'
-    ) {
+    else if (entry.item.category === 'cancelacion' || entry.item.graceState === 'grace_expired') {
       cancelled.push(entry);
     } else urgent.push(entry);
   }
@@ -289,41 +287,50 @@ export function firstNameOf(fullName: string): string {
   return trimmed.split(/\s+/)[0] ?? trimmed;
 }
 
-/** Builds a concise, carrier-truthful Spanish WhatsApp message tailored to the task category. */
+/** Builds a warm, carrier-truthful Spanish WhatsApp message tailored to the task category. */
 export function buildWhatsAppMessage(item: AttentionTaskItem): string {
   const first = firstNameOf(item.clientName);
-  const greeting = item.clientName.trim() === '' ? 'Hola' : `Hola ${first}`;
-  const policyPart = item.policySummary !== '' ? ` (${item.policySummary})` : '';
+  const hello =
+    item.clientName.trim() === '' ? '¡Hola! ¿Cómo estás?' : `¡Hola ${first}! ¿Cómo estás?`;
+  const policy = item.policySummary !== '' ? `tu póliza ${item.policySummary}` : 'tu póliza';
   switch (item.category) {
     case 'rechazo':
       if (item.graceState === 'in_grace') {
-        return `${greeting}, te escribo porque hubo un rechazo en el cobro de tu póliza${policyPart}; todavía sigue vigente si se regulariza a tiempo. ¿Lo revisamos hoy?`;
+        return `${hello} La aseguradora me avisó que no pasó el cobro de ${policy}. No te preocupes, sigue vigente y todavía estamos a tiempo de arreglarlo. ¿Te ayudo a revisarlo hoy?`;
       }
       if (item.graceState === 'grace_expired') {
-        return `${greeting}, te escribo porque hubo un rechazo en el cobro de tu póliza${policyPart} y ya venció el plazo de pago. ¿Revisamos cómo reactivarla?`;
+        return `${hello} La aseguradora me avisó que no pasó el cobro de ${policy} y ya se terminó el plazo para pagar. Me gustaría ayudarte a reactivarla. ¿Tienes un momento para verlo?`;
       }
-      return `${greeting}, te escribo porque hubo un rechazo en el cobro de tu póliza${policyPart}. ¿Lo revisamos juntos?`;
+      return `${hello} La aseguradora me avisó que no pasó el cobro de ${policy}. ¿Lo revisamos juntos? Es rápido.`;
     case 'renovacion':
-      return `${greeting}, tu póliza${policyPart} está próxima a renovar. ¿Revisamos juntos las opciones?`;
+      return `${hello} Ya se acerca la fecha para renovar ${policy}. Si quieres, revisamos juntos las opciones para que no te quedes sin cobertura.`;
     case 'cobranza':
       if (item.graceState === 'in_grace') {
-        return `${greeting}, te escribo porque tu póliza${policyPart} tiene un pago vencido; todavía sigue vigente si se paga a tiempo. ¿Te apoyo con los datos para evitar que se cancele?`;
+        return `${hello} ${capitalize(policy)} tiene un pago pendiente. Sigue vigente, pero conviene pagarlo pronto para que no se cancele. ¿Te paso los datos?`;
       }
       if (item.graceState === 'grace_expired') {
-        return `${greeting}, te escribo porque venció el plazo de pago de tu póliza${policyPart} y quedó sin cobertura. ¿Revisamos cómo reactivarla?`;
+        return `${hello} Se venció el plazo de pago de ${policy} y por ahora quedó sin cobertura. Me gustaría ayudarte a reactivarla. ¿Lo vemos juntos?`;
       }
-      return `${greeting}, te escribo para recordarte el pago pendiente de tu póliza${policyPart}. ¿Te apoyo con los datos?`;
+      return `${hello} Solo para recordarte que tienes un pago pendiente de ${policy}. ¿Te paso los datos para que sea más fácil?`;
     case 'cancelacion':
-      return `${greeting}, vi un aviso de cancelación en tu póliza${policyPart}. ¿Lo revisamos hoy?`;
+      return `${hello} Me llegó un aviso de cancelación de ${policy}. Quiero asegurarme de que no te quedes sin cobertura. ¿Platicamos hoy?`;
     case 'bot':
-      return `${greeting}, vi tu mensaje. ¿En qué te puedo ayudar?`;
+      return `${hello} Ya vi tu mensaje, gracias por escribirme. ¿En qué te puedo ayudar?`;
   }
 }
 
+const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** Builds an external `https://wa.me/...` link for an item with valid WhatsApp digits, or null. */
-export function buildWhatsAppUrl(item: AttentionTaskItem): string | null {
+export function buildWhatsAppUrl(item: AttentionTaskItem, template?: string | null): string | null {
   if (item.waDigits === null || item.waDigits === '') return null;
-  const text = buildWhatsAppMessage(item);
+  const customText = renderWhatsAppTemplate(template ?? '', {
+    nombre: item.clientName.trim() === '' ? '' : firstNameOf(item.clientName),
+    cliente: item.clientName.trim(),
+    poliza: item.policySummary,
+    numero_poliza: item.policyNumber ?? '',
+  });
+  const text = customText === '' ? buildWhatsAppMessage(item) : customText;
   return `https://wa.me/${item.waDigits}?text=${encodeURIComponent(text)}`;
 }
 

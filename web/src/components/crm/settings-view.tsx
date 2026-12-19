@@ -5,7 +5,9 @@ import {
   type StoredWhatsappConnection,
   type WhatsappCrmConnection,
 } from '@/lib/whatsapp/crm-status';
+import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import { AgentNameForm } from './settings-forms';
+import { WhatsAppTemplateLibrary } from './whatsapp-template-library';
 
 // Shared settings for the agent and the read-only admin view.
 
@@ -55,14 +57,22 @@ function WhatsAppSettings({
 export function SettingsView(props: {
   connection: StoredWhatsappConnection;
   name: string;
+  whatsappTemplates: WhatsAppTemplate[];
+  templateRevision: number;
   viewAs?: string | undefined;
 }): JSX.Element {
   const own = props.viewAs === undefined;
   return (
-    <div className="mx-auto max-w-xl space-y-8 px-5 py-8">
+    <div className="mx-auto max-w-2xl space-y-8 px-5 py-8">
       <h1 className="text-[22px] font-semibold">Ajustes</h1>
 
       <WhatsAppSettings connection={props.connection} own={own} />
+
+      <WhatsAppTemplateLibrary
+        initialTemplates={props.whatsappTemplates}
+        revision={props.templateRevision}
+        readOnly={!own}
+      />
 
       <Section title="Tu perfil">
         <AgentNameForm name={props.name} readOnly={!own} />

@@ -153,14 +153,14 @@ describe('readPolicy labels', () => {
     const synthetic = `${GNP_AUTO}
 DATOS DEL CONTRATANTE
 Nombre: Ana Gómez de la Mora
-RFC: GOMA900215XY1
+RFC: GOMA900215XY4
 ASEGURADO: Óscar Pérez
 RFC: PEAO850426XY2`;
     expect(readPolicy(synthetic).person).toEqual({
       first_names: { value: 'Ana', status: 'revisar' },
       last_name_1: { value: 'Gómez', status: 'revisar' },
       last_name_2: { value: 'de la Mora', status: 'revisar' },
-      rfc: { value: 'GOMA900215XY1', status: 'leido' },
+      rfc: { value: 'GOMA900215XY4', status: 'leido' },
     });
     expect(readPolicy('TITULAR: Ana Gómez').person?.first_names?.value).toBe('Ana');
     expect(readPolicy('ASEGURADO: Óscar Pérez\nRFC: PEAO850426XY2').person).toBeUndefined();
@@ -169,5 +169,15 @@ RFC: PEAO850426XY2`;
   it('takes the total premium, not the total of surcharges', () => {
     const { policy } = readPolicy('IMPORTE TOTAL DE RECARGOS 1,234.00\nPRIMA TOTAL 9,999.00');
     expect(policy.total_premium).toEqual({ value: '9999.00', status: 'leido' });
+  });
+});
+
+describe('readPolicy RFC check digit', () => {
+  it('marks an RFC whose check digit fails for review', () => {
+    const synthetic = `CONTRATANTE: Ana Gómez Mora\nRFC: GOMA900215XY1`;
+    expect(readPolicy(synthetic).person?.rfc).toEqual({
+      value: 'GOMA900215XY1',
+      status: 'revisar',
+    });
   });
 });

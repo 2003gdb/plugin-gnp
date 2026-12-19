@@ -14,6 +14,8 @@ import {
   type QueueEntry,
 } from '../attention-v2/helpers';
 import type { UndoToastController } from '../attention-v2/undo-toast';
+import { ControlBox } from '../controls/field';
+import { SelectInput, type SelectOption } from '../controls/select-input';
 import { CheckIcon } from '../icons';
 import { canMarkPolicyCancelled, MarkCancelledButton } from './policy-cancel-button';
 
@@ -35,24 +37,9 @@ const STATUS_TEXT: Record<FollowupStatus, string> = {
   atendido: 'text-[#325941]',
 };
 
-const STATUS_OPTIONS = Object.entries(STATUS_LABEL);
-
-const SELECT_STYLE: Record<FollowupStatus, string> = {
-  pendiente: 'border-neutral-200 bg-neutral-100 text-neutral-700 hover:border-neutral-300',
-  contactado: 'border-sky-200 bg-sky-50 text-sky-800 hover:border-sky-300',
-  atendido: 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:border-emerald-300',
-};
-
-const DOT_STYLE: Record<FollowupStatus, string> = {
-  pendiente: 'bg-amber-500',
-  contactado: 'bg-sky-500',
-  atendido: 'bg-emerald-500',
-};
-
-function parseStatus(value: string): FollowupStatus | null {
-  if (value === 'pendiente' || value === 'contactado' || value === 'atendido') return value;
-  return null;
-}
+const STATUS_OPTIONS: readonly SelectOption<FollowupStatus>[] = (
+  ['pendiente', 'contactado', 'atendido'] as const
+).map((value) => ({ value, label: STATUS_LABEL[value] }));
 
 export function PolicyFollowupItem(props: {
   readonly entry: QueueEntry;
@@ -84,7 +71,6 @@ export function PolicyFollowupItem(props: {
   const amount =
     item.amountSummary !== null && item.amountSummary !== '' ? item.amountSummary : null;
   const isUrgentPending = status === 'pendiente' && entry.origin === 'urgent';
-  const dotClass = isUrgentPending ? 'bg-red-500' : DOT_STYLE[status];
 
   async function handleChange(nextStatus: FollowupStatus, allowUndo: boolean): Promise<void> {
     const { item, status } = latestEntry.current;
@@ -238,7 +224,6 @@ export function PolicyFollowupItem(props: {
             label={`Seguimiento para ${reasonLabel}${detail === null ? '' : ` ${detail}`}`}
             status={status}
             saving={saving}
-            dotClass={dotClass}
             onChange={(value) => {
               void handleChange(value, false);
             }}
@@ -258,46 +243,24 @@ function FollowupSelect({
   label,
   status,
   saving,
-  dotClass,
   onChange,
 }: {
   readonly label: string;
   readonly status: FollowupStatus;
   readonly saving: boolean;
-  readonly dotClass: string;
   readonly onChange: (status: FollowupStatus) => void;
 }): JSX.Element {
   return (
-    <div className="relative inline-flex shrink-0 items-center">
-      <span
-        aria-hidden
-        className={`pointer-events-none absolute left-2 h-1.5 w-1.5 rounded-full ${dotClass}`}
-      />
-      <select
-        aria-label={label}
-        value={status}
-        disabled={saving}
-        onChange={(event) => {
-          const parsed = parseStatus(event.target.value);
-          if (parsed !== null) onChange(parsed);
-        }}
-        className={`h-7 cursor-pointer appearance-none rounded-full border py-0.5 pr-6 pl-5 text-xs font-medium outline-none transition-[border-color,background-color,color,opacity] duration-150 focus-visible:ring-2 focus-visible:ring-sky-500/30 disabled:cursor-wait disabled:opacity-60 ${SELECT_STYLE[status]}`}
-      >
-        {STATUS_OPTIONS.map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <svg
-        aria-hidden
-        viewBox="0 0 12 12"
-        width={10}
-        height={10}
-        className="pointer-events-none absolute right-2 fill-none stroke-current stroke-[1.8]"
-      >
-        <path d="M3 4.5 6 7.5 9 4.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+    <div className="shrink-0">
+      <ControlBox>
+        <SelectInput
+          label={label}
+          value={status}
+          disabled={saving}
+          onChange={onChange}
+          options={STATUS_OPTIONS}
+        />
+      </ControlBox>
     </div>
   );
 }
