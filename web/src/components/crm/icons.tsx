@@ -197,6 +197,13 @@ export const ChevronIcon = (): JSX.Element => (
   </Icon>
 );
 
+export const GiftIcon = (): JSX.Element => (
+  <Icon>
+    <rect x="3" y="8" width="18" height="4" rx="1" />
+    <path d="M5 12v8h14v-8M12 8v12m0-12H8.5A2.5 2.5 0 1 1 11 5.5L12 8Zm0 0h3.5A2.5 2.5 0 1 0 13 5.5L12 8Z" />
+  </Icon>
+);
+
 export const WarningIcon = (): JSX.Element => (
   <Icon>
     <path d="M10.3 4.9 3.2 17.7a1.6 1.6 0 0 0 1.4 2.3h14.8a1.6 1.6 0 0 0 1.4-2.3L13.7 4.9a2 2 0 0 0-3.4 0ZM12 9v4m0 3v.1" />

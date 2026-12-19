@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { isFiltered, listHref, type ListQuery, type Tab } from '@/lib/crm/list-query';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
 import { AttentionGroup, UrgentWinCard } from './attention-group';
+import { ATTENTION_GROUPS, type AttentionGroupKey } from './attention-groups';
 import { AttentionRow, type PhoneSavedPayload } from './attention-row';
 import { ConfettiCanvas } from './confetti-canvas';
 import {
@@ -124,76 +125,38 @@ function MilestoneSections(props: {
   readonly progress: UrgentProgress;
   readonly rowProps: Omit<RowListProps, 'list'>;
 }): JSX.Element {
-  const [openGroups, setOpenGroups] = useState({
-    cancelled: true,
-    urgent: true,
-    next: true,
-    contacted: true,
-    done: false,
-  });
+  const [openGroups, setOpenGroups] = useState<Partial<Record<AttentionGroupKey, boolean>>>({});
   const grouped = groupQueueEntries(props.entries, props.filter);
-  const showCancelled = grouped.cancelled.length > 0;
   const showWin =
     grouped.cancelled.length === 0 &&
     grouped.urgent.length === 0 &&
     (props.progress.isComplete || props.progress.total === 0);
-  const toggle = (key: keyof typeof openGroups) => (): void => {
-    setOpenGroups((g) => ({ ...g, [key]: !g[key] }));
-  };
   return (
     <>
-      <AttentionGroup
-        title="Urgentes"
-        description="Casos que requieren revisión o seguimiento prioritario."
-        count={grouped.urgent.length}
-        open={openGroups.urgent}
-        isFirst
-        onToggle={toggle('urgent')}
-      >
-        {showWin ? (
-          <UrgentWinCard nextCount={grouped.next.length} />
-        ) : (
-          <AttentionRowList {...props.rowProps} list={grouped.urgent} />
-        )}
-      </AttentionGroup>
-      <AttentionGroup
-        title="Próximos 45 días"
-        description="Pagos o renovaciones próximos que puedes preparar con anticipación."
-        count={grouped.next.length}
-        open={openGroups.next}
-        onToggle={toggle('next')}
-      >
-        <AttentionRowList {...props.rowProps} list={grouped.next} />
-      </AttentionGroup>
-      {showCancelled ? (
-        <AttentionGroup
-          title="Canceladas"
-          description="Pólizas con cancelación reportada por la aseguradora o con el plazo de pago vencido sin cobertura."
-          count={grouped.cancelled.length}
-          open={openGroups.cancelled}
-          onToggle={toggle('cancelled')}
-        >
-          <AttentionRowList {...props.rowProps} list={grouped.cancelled} />
-        </AttentionGroup>
-      ) : null}
-      <AttentionGroup
-        title="Contactados"
-        description="Clientes que ya contactaste mientras el pendiente sigue abierto. Márcalos como atendidos desde la ficha o espera la confirmación del reporte."
-        count={grouped.contacted.length}
-        open={openGroups.contacted}
-        onToggle={toggle('contacted')}
-      >
-        <AttentionRowList {...props.rowProps} list={grouped.contacted} />
-      </AttentionGroup>
-      <AttentionGroup
-        title="Atendidos"
-        description="Casos que marcaste como atendidos desde la ficha. Pueden volver si requieren seguimiento."
-        count={grouped.done.length}
-        open={openGroups.done}
-        onToggle={toggle('done')}
-      >
-        <AttentionRowList {...props.rowProps} list={grouped.done} />
-      </AttentionGroup>
+      {ATTENTION_GROUPS.map(({ key, title, description }) => {
+        const list = grouped[key];
+        if (key === 'cancelled' && list.length === 0) return null;
+        const open = openGroups[key] ?? key !== 'done';
+        return (
+          <AttentionGroup
+            key={key}
+            title={title}
+            description={description}
+            count={list.length}
+            open={open}
+            isFirst={key === 'urgent'}
+            onToggle={() => {
+              setOpenGroups((groups) => ({ ...groups, [key]: !open }));
+            }}
+          >
+            {key === 'urgent' && showWin ? (
+              <UrgentWinCard nextCount={grouped.next.length} />
+            ) : (
+              <AttentionRowList {...props.rowProps} list={list} />
+            )}
+          </AttentionGroup>
+        );
+      })}
     </>
   );
 }
@@ -233,7 +196,6 @@ function useAttentionQueueController(props: Props) {
       setCueKey((current) => (current === itemKey ? null : current));
     },
   });
-
 
   function handlePhoneSaved(payload: PhoneSavedPayload): void {
     setEntries((prev) => patchContactPhone(prev, payload));

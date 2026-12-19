@@ -1,0 +1,36 @@
+.day {
+  container: calendar-day / size;
+}
+
+.events {
+  display: none;
+}
+
+.secondEvent,
+.moreAfterTwo {
+  display: none;
+}
+
+@container calendar-day (min-width: 4.5rem) and (min-height: 4.5rem) {
+  .summary {
+    display: none;
+  }
+
+  .events {
+    display: block;
+  }
+}
+
+@container calendar-day (min-width: 4.5rem) and (min-height: 6rem) {
+  .secondEvent {
+    display: flex;
+  }
+
+  .moreAfterOne {
+    display: none;
+  }
+
+  .moreAfterTwo {
+    display: block;
+  }
+}

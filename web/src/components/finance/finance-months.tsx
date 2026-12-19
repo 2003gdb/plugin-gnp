@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type JSX, type MouseEvent } from 'react';
 import { listHref, parseListQuery } from '@/lib/crm/list-query';
 import { shiftMonth, type FinanceMonths, type MonthData } from '@/lib/finance/months';
-import { useClientPanel, type ClientPanelProps } from './finance-client';
+import { useClientPanel, type ClientPanelProps } from '@/components/crm/use-client-panel';
 import { MonthTable } from './month-table';
 import { YearBars } from './year-bars';
 
