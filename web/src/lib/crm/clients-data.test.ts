@@ -132,6 +132,8 @@ it('gets one filtered page with its policy summaries and the agent dependents', 
   expect(params.get('matching_line.role')).toBe('eq.contratante');
   expect(params.get('matching_line.policies.line')).toBe('eq.vida');
   expect(params.get('offset')).toBe(String(PAGE_SIZE));
+  // Most complete first, then newest (owner, 2026-12-19).
+  expect(params.get('order')).toBe('completeness.desc,created_at.desc,id.desc');
   expect(params.get('policy_people.role')).toBe('eq.contratante');
   expect(params.get('select')).not.toContain('quotes');
   expect(params.get('select')).toContain('phone');

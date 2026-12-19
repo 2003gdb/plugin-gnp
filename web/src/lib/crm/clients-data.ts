@@ -67,6 +67,9 @@ function clientsQuery(
     // A relative César does not contact himself lives only in the family of the card.
     .eq('direct_contact', true)
     .eq('policy_people.role', 'contratante')
+    // Most complete data first, then newest (owner, 2026-12-19). Search, opportunities and Estado
+    // rank their own way; Etapa, Aseguradora and Ramo keep this order (the browser derives them).
+    .order('completeness', { ascending: false })
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .range(from, to);

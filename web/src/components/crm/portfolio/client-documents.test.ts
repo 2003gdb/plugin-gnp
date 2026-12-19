@@ -93,6 +93,7 @@ const EMPTY_PERSON: Portfolio['person'] = {
   data: {},
   extra: {},
   search_text: null,
+  completeness: 0,
   created_at: '2026-12-12T18:00:00Z',
   updated_at: '2026-12-12T18:00:00Z',
 };

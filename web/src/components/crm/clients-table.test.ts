@@ -97,6 +97,7 @@ describe('toRow', () => {
           relationship: null,
           rfc: null,
           search_text: null,
+          completeness: 0,
           state: null,
           street: null,
           income_range: null,
