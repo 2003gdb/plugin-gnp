@@ -1,6 +1,7 @@
 // Reads a policy from the text of its photo or PDF, whatever the insurer. Each insurer prints its own
 // layout, so this only takes what a printed label or a fixed pattern shows; the rest stays empty for
 // the agent. Card numbers are never mapped to any field.
+import { rfcCheckDigitOk } from '../identity-hints';
 import { suggestNameParts } from '../name-suggestion';
 import { findVin } from './vin';
 import { findDates, fold, lines, titleCase } from './text';
@@ -209,7 +210,7 @@ function policyHolder(all: readonly string[]): PolicyRead['person'] {
     const explicitRfc = /^R\.?F\.?C\.? DEL CONTRATANTE\b\s*[:.]?\s*/u.exec(folded);
     if (explicitRfc !== null) {
       const value = RFC_VALUE.exec(folded.slice(explicitRfc[0].length))?.[1];
-      if (value !== undefined) person.rfc ??= read(value, true);
+      if (value !== undefined) person.rfc ??= read(value, rfcCheckDigitOk(value));
     }
     const label = HOLDER_LABEL.exec(folded);
     if (label === null) continue;
@@ -232,7 +233,7 @@ function policyHolder(all: readonly string[]): PolicyRead['person'] {
       const match = RFC_LABEL.exec(fold(part));
       if (match === null || (offset === 1 && match.index !== 0)) continue;
       const value = RFC_VALUE.exec(fold(part).slice(match.index + match[0].length))?.[1];
-      if (value !== undefined) person.rfc ??= read(value, true);
+      if (value !== undefined) person.rfc ??= read(value, rfcCheckDigitOk(value));
     }
   }
   return Object.keys(person).length === 0 ? undefined : person;

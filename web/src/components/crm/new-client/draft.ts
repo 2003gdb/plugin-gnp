@@ -13,6 +13,7 @@ import {
 } from '@/lib/crm/new-client';
 import type { PersonView, PolicyView, VehicleView } from '@/lib/crm/portfolio-types';
 import { realPlateKey } from '@/lib/crm/vehicle-status';
+import { withRfcBirthDate } from './rfc-birth-date';
 import type { Slot } from './use-document-reader';
 
 export type Target = { group: 'person' } | { group: 'fields' | 'vehicle'; index: number };
@@ -192,10 +193,13 @@ function assemble(inputs: DraftInputs): DraftState {
     alternatives: {},
     saved: {},
   };
-  const person = readGroup(
-    state,
-    { group: 'person' },
-    { manual: inputs.manual.person, current: inputs.portfolio?.person },
+  const person = withRfcBirthDate(
+    readGroup(
+      state,
+      { group: 'person' },
+      { manual: inputs.manual.person, current: inputs.portfolio?.person },
+    ),
+    { policyRfc: inputs.documents.poliza?.person?.['rfc'], saved: inputs.portfolio?.person },
   );
   state.draft = {
     ...inputs.manual,
