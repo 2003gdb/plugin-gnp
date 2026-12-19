@@ -1,6 +1,12 @@
 // Why a bot conversation needs César, for the "Por atender" tab. Shared by the server (which sorts the
 // conversations) and the screen (labels). Labels stay short: the screen explains nothing.
 import type { ConversationStatusRow } from '@insurance-agent-platform/contracts';
+import type { PortalIssue } from '@/lib/engine-portal/result';
+
+/** The CRM shows the second-factor prompt only in the bot's own screens. */
+export function crmAttentionIssue(issue: PortalIssue | undefined): PortalIssue | undefined {
+  return issue === 'mfa' ? undefined : issue;
+}
 
 /** In order of priority: a conversation that matches two gets the first one. */
 export const REASONS = ['te_busca', 'cotizar', 'pausa'] as const;

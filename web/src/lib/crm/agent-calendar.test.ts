@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { QueueEntry } from '@/components/crm/attention-v2/helpers';
 import {
   attentionCalendarEvents,
@@ -8,7 +8,17 @@ import {
   readCalendarMonth,
 } from './agent-calendar';
 import type { AttentionTaskItem } from './attention-queue-types';
+import { loadAgentCalendar } from './agent-calendar-data';
 import { listPaths } from './list-query';
+
+vi.mock('server-only', () => ({}));
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({}) }));
+vi.mock('./attention-observations-data', () => ({ allRows: () => Promise.resolve([]) }));
+vi.mock('./attention-queue-data', () => ({
+  loadAttentionInputs: () => Promise.resolve({}),
+  loadAttentionQueue: () => Promise.resolve({ urgent: [], next: [task], contacted: [], done: [] }),
+  toBotCaseRows: () => [],
+}));
 
 const today = '2026-12-19';
 const task: AttentionTaskItem = {
@@ -39,6 +49,29 @@ const entry = (item: AttentionTaskItem): QueueEntry => ({
 });
 
 describe('agent calendar', () => {
+  it.each([
+    ['mfa', []],
+    ['unavailable', ['attention']],
+  ] as const)(
+    'keeps commercial tasks when the conversations reader returns %s',
+    async (issue, failed) => {
+      const calendar = await loadAgentCalendar({
+        agentId: 'agent-id',
+        rawMonth: undefined,
+        today,
+        readAttention: () =>
+          Promise.resolve({
+            counts: { te_busca: 0, cotizar: 0, pausa: 0 },
+            rows: [],
+            info: {},
+            issue,
+          }),
+      });
+      expect(calendar.queueEntries).toMatchObject([entry(task)]);
+      expect(calendar.failed).toEqual(failed);
+    },
+  );
+
   it('uses the current month for invalid requests and navigates across years', () => {
     expect(readCalendarMonth('2026-13', today)).toBe('2026-12');
     expect(readCalendarMonth(['2026-04'], today)).toBe('2026-12');

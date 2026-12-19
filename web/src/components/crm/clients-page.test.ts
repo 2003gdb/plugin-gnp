@@ -1,15 +1,13 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { crmAttentionIssue } from '@/lib/crm/attention-reasons';
 
-vi.mock('server-only', () => ({}));
-const { listIssue } = await import('./clients-page');
-
-describe('listIssue', () => {
-  it('hides the second-factor notice on the clients list', () => {
-    expect(listIssue('mfa')).toBeUndefined();
+describe('CRM attention issues', () => {
+  it('keeps the second-factor notice out of commercial views', () => {
+    expect(crmAttentionIssue('mfa')).toBeUndefined();
   });
 
   it('keeps real read failures visible', () => {
-    expect(listIssue('unavailable')).toBe('unavailable');
-    expect(listIssue(undefined)).toBeUndefined();
+    expect(crmAttentionIssue('unavailable')).toBe('unavailable');
+    expect(crmAttentionIssue(undefined)).toBeUndefined();
   });
 });
