@@ -1,3 +1,5 @@
+// RFC checks mirrored in Postgres (rfc_check_digit_ok, rfc_matches_name, adult_birth_date).
+// rfc-match-cases.json keeps rfcMatchesName and public.rfc_matches_name equal.
 const RFC_PERSON = /^[A-ZÑ&]{4}(\d{2})(\d{2})(\d{2})[A-Z0-9]{3}$/;
 const RFC_COMPANY = /^[A-ZÑ&]{3}(\d{2})(\d{2})(\d{2})[A-Z0-9]{3}$/;
 
