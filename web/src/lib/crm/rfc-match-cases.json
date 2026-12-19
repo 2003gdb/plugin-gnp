@@ -1,0 +1,16 @@
+[
+  ["GODE561231GR8", "Emma", "Gómez", "Díaz", true],
+  ["GODE561231GR8", "María Emma", "Gómez", "Díaz", true],
+  ["GODE561231GR8", "Emma", "de la Gómez", "Díaz", true],
+  ["GOXE561231GR8", "Emma", "Gómez", null, true],
+  ["GODE561231GR8", "Juan", "Gómez", "Díaz", false],
+  ["GODE561231GR8", "Emma", null, null, false],
+  ["RAGJ6306156W5", "JOSE DE JESUS", "RAMIREZ", "GARCIA", true],
+  ["MACJ830521I10", "JOSE DE JESUS", "MARTINEZ", "CHAVEZ", true],
+  ["VASC610721CL6", "MA DEL CARMEN PILAR", "VAZQUEZ", "SANCHEZ", true],
+  ["QUHR7406265B5", "MARIA DEL ROCIO", "QUIROZ", "HURTADO", true],
+  ["JIMR6708018H5", "MARIA DEL ROSARIO", "JIMENEZ", "MOLES", true],
+  ["MUVA850311PS1", "MARIA DE LOS ANGELES", "MUÑOZ", "VALENCIA", true],
+  ["RAGJ6306156W5", "JOSE", "RAMIREZ", "GARCIA", true],
+  ["RAGJ6306156W5", "DE LA", "RAMIREZ", "GARCIA", false]
+]

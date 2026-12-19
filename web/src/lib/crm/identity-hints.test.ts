@@ -1,7 +1,53 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { birthDateFromRfc, rfcCheckDigitOk, rfcMatchesName } from './identity-hints';
+import rfcMatchCases from './rfc-match-cases.json';
 
 const TODAY = '2026-12-13';
+
+interface RfcMatchCase {
+  readonly label: string;
+  readonly rfc: string;
+  readonly first_names: string | null;
+  readonly last_name_1: string | null;
+  readonly last_name_2: string | null;
+  readonly expected: boolean;
+}
+
+const matchTable: RfcMatchCase[] = rfcMatchCases.map(([rfc, first, last1, last2, expected]) => {
+  const row: Omit<RfcMatchCase, 'label'> = {
+    rfc: String(rfc),
+    first_names: typeof first === 'string' ? first : null,
+    last_name_1: typeof last1 === 'string' ? last1 : null,
+    last_name_2: typeof last2 === 'string' ? last2 : null,
+    expected: Boolean(expected),
+  };
+  return {
+    ...row,
+    label: `${row.rfc} — ${row.first_names ?? 'null'} / ${row.last_name_1 ?? 'null'} / ${row.last_name_2 ?? 'null'} → ${String(row.expected)}`,
+  };
+});
+
+const sqlTest = readFileSync(
+  new URL('../../../supabase/tests/contact_identity_inference.test.sql', import.meta.url),
+  'utf8',
+);
+
+const sqlLiteral = (value: string | null): string =>
+  value === null ? 'null' : `'${value.replaceAll("'", "''")}'`;
+
+function latestSqlRfcMatchesNameSource(): string {
+  const dir = new URL('../../../supabase/migrations/', import.meta.url);
+  const files = readdirSync(dir)
+    .filter((name) => name.endsWith('.sql'))
+    .sort()
+    .reverse();
+  for (const name of files) {
+    const content = readFileSync(new URL(name, dir), 'utf8');
+    if (/function\s+public\.rfc_matches_name\s*\(/iu.test(content)) return content;
+  }
+  throw new Error('Could not find public.rfc_matches_name in supabase/migrations');
+}
 
 // SAT's public sample RFC (Emma Gómez Díaz) and synthetic ones with a valid check digit.
 describe('RFC checks', () => {
@@ -20,59 +66,28 @@ describe('RFC checks', () => {
     expect(birthDateFromRfc('MAG041126GT8', TODAY)).toBeNull();
   });
 
-  it('matches the RFC letters to the name, skipping particles and José or María', () => {
-    const emma = { first_names: 'Emma', last_name_1: 'Gómez', last_name_2: 'Díaz' };
-    expect(rfcMatchesName('GODE561231GR8', emma)).toBe(true);
-    expect(rfcMatchesName('GODE561231GR8', { ...emma, first_names: 'María Emma' })).toBe(true);
-    expect(rfcMatchesName('GODE561231GR8', { ...emma, last_name_1: 'de la Gómez' })).toBe(true);
-    expect(rfcMatchesName('GOXE561231GR8', { ...emma, last_name_2: null })).toBe(true);
-    expect(rfcMatchesName('GODE561231GR8', { ...emma, first_names: 'Juan' })).toBe(false);
-    expect(rfcMatchesName('GODE561231GR8', { first_names: 'Emma' })).toBe(false);
-  });
+  describe('rfcMatchesName (shared with public.rfc_matches_name)', () => {
+    it.each(matchTable)('$label', (entry) => {
+      expect(rfcMatchesName(entry.rfc, entry)).toBe(entry.expected);
+    });
 
-  it('skips particles inside compound given names (José de Jesús, María del Rocío, María de los Ángeles)', () => {
-    expect(
-      rfcMatchesName('RAGJ6306156W5', {
-        first_names: 'JOSE DE JESUS',
-        last_name_1: 'RAMIREZ',
-        last_name_2: 'GARCIA',
-      }),
-    ).toBe(true);
-    expect(
-      rfcMatchesName('VASC610721CL6', {
-        first_names: 'MA DEL CARMEN PILAR',
-        last_name_1: 'VAZQUEZ',
-        last_name_2: 'SANCHEZ',
-      }),
-    ).toBe(true);
-    expect(
-      rfcMatchesName('QUHR7406265B5', {
-        first_names: 'MARIA DEL ROCIO',
-        last_name_1: 'QUIROZ',
-        last_name_2: 'HURTADO',
-      }),
-    ).toBe(true);
-    expect(
-      rfcMatchesName('MUVA850311PS1', {
-        first_names: 'MARIA DE LOS ANGELES',
-        last_name_1: 'MUÑOZ',
-        last_name_2: 'VALENCIA',
-      }),
-    ).toBe(true);
-    // Single given name "José" or "María" keeps its own initial, and particles alone never match.
-    expect(
-      rfcMatchesName('RAGJ6306156W5', {
-        first_names: 'JOSE',
-        last_name_1: 'RAMIREZ',
-        last_name_2: 'GARCIA',
-      }),
-    ).toBe(true);
-    expect(
-      rfcMatchesName('RAGJ6306156W5', {
-        first_names: 'DE LA',
-        last_name_1: 'RAMIREZ',
-        last_name_2: 'GARCIA',
-      }),
-    ).toBe(false);
+    it('keeps the SQL test cases in sync with rfc-match-cases.json', () => {
+      for (const entry of matchTable) {
+        const tuple = `(${sqlLiteral(entry.rfc)}, ${sqlLiteral(entry.first_names)}, ${sqlLiteral(entry.last_name_1)}, ${sqlLiteral(entry.last_name_2)}, ${String(entry.expected)})`;
+        expect(sqlTest).toContain(tuple);
+      }
+    });
+
+    it('keeps the SAT particles list identical in TypeScript and the latest SQL migration', () => {
+      const tsSource = readFileSync(new URL('./identity-hints.ts', import.meta.url), 'utf8');
+      const tsParticles = /const PARTICLES = new Set\(\s*'([^']+)'\.split\(' '\)/u.exec(
+        tsSource,
+      )?.[1];
+      const sqlParticles = /particles constant text\[\] := string_to_array\('([^']+)', ' '\)/u.exec(
+        latestSqlRfcMatchesNameSource(),
+      )?.[1];
+      expect(tsParticles).toBeTruthy();
+      expect(sqlParticles).toBe(tsParticles);
+    });
   });
 });
