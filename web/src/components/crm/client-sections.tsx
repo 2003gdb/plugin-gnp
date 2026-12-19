@@ -2,11 +2,18 @@
 
 // The Cliente tab of Perfil, grouped by what the agent is doing: who they are to César, how to reach
 // them, what they do, health and retirement, identity, tax data and public office. Identity gaps
-// the CURP or RFC can fill are offered in one click (nothing is saved without it).
-import { useState, type JSX } from 'react';
+// the CURP or RFC can fill are offered in one click; a missing birth date is saved by itself when
+// the RFC checks out (check digit and name letters).
+import { useEffect, useRef, useState, type JSX } from 'react';
 import type { ClientDetail } from '@/lib/crm/client-types';
 import { mexicoToday } from '@/lib/crm/carrier-status';
-import { identityHints, type IdentityHints } from '@/lib/crm/identity-hints';
+import {
+  birthDateFromRfc,
+  identityHints,
+  rfcCheckDigitOk,
+  rfcMatchesName,
+  type IdentityHints,
+} from '@/lib/crm/identity-hints';
 import { fieldDef } from '@/lib/crm/portfolio-fields';
 import type { PersonView } from '@/lib/crm/portfolio-types';
 import { profileFieldShown } from '@/lib/crm/profile-questions';
@@ -68,6 +75,14 @@ const PUBLIC_OFFICE = ['pep', 'pep_agency', 'pep_role'] as const;
 const GENDER = { femenino: 'Mujer', masculino: 'Hombre' } as const;
 const PERSON_TYPE = { fisica: 'Persona física', moral: 'Persona moral' } as const;
 
+/** The birth date to save without asking: empty today and read from an RFC we can trust. */
+function rfcBirthDate(person: PersonView, today: string): string | undefined {
+  if ((person.birth_date ?? '') !== '') return undefined;
+  const rfc = person.rfc ?? '';
+  if (!rfcCheckDigitOk(rfc) || !rfcMatchesName(rfc, person)) return undefined;
+  return birthDateFromRfc(rfc, today) ?? undefined;
+}
+
 /** The empty identity fields the CURP / RFC can fill, as [field, value to save, text to show]. */
 function pending(person: PersonView, hints: IdentityHints): [string, string, string][] {
   const row: Record<string, unknown> = person;
@@ -96,7 +111,22 @@ function HintsBar(props: {
   const editing = useContactEditing();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
-  const items = pending(props.person, identityHints(props.person, mexicoToday()));
+  const today = mexicoToday();
+  const auto = rfcBirthDate(props.person, today);
+  const items = pending(props.person, identityHints(props.person, today)).filter(
+    ([field]) => auto === undefined || field !== 'birth_date',
+  );
+  const { person, target, onSaved } = props;
+  const tried = useRef<string>(undefined);
+  useEffect(() => {
+    const key = `${person.id}:${person.rfc ?? ''}`;
+    if (auto === undefined || editing.disabled || tried.current === key) return;
+    tried.current = key;
+    void editing.saveRow(target, 'birth_date', auto).then((res) => {
+      if (res.ok) onSaved();
+      else setError(res.error);
+    });
+  }, [auto, editing, person.id, person.rfc, target, onSaved]);
   if (items.length === 0 || editing.disabled) return null;
   const source = (props.person.curp ?? '') !== '' ? 'CURP' : 'RFC';
   const apply = async (): Promise<void> => {
