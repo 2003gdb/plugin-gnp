@@ -33,11 +33,20 @@ begin
   -- A new person: name split, gender from the name, fiscal name and birth date from a trusted RFC.
   insert into public.contacts (agent_id, name, rfc)
   values (a, 'Miguel Angel Bautista Diaz', 'BADM800101ABA') returning * into c;
-  if c.first_names <> 'Miguel Angel' or c.gender <> 'masculino'
-    or c.fiscal_name <> 'Miguel Angel Bautista Diaz' or c.birth_date <> date '1980-01-01' then raise exception 'insert: %', row_to_json(c); end if;
+  if c.first_names is distinct from 'Miguel Angel' or c.gender is distinct from 'masculino'
+    or c.fiscal_name is distinct from 'Miguel Angel Bautista Diaz'
+    or c.birth_date is distinct from date '1980-01-01' then
+    raise exception 'trusted RFC did not fill identity: %', row_to_json(c);
+  end if;
+
+  update public.contacts set fiscal_name = 'Nombre fiscal verificado', rfc = rfc
+  where id = c.id returning * into c;
+  if c.fiscal_name is distinct from 'Nombre fiscal verificado' then
+    raise exception 'saved fiscal name overwritten';
+  end if;
 
   -- An RFC whose letters do not belong to the name fills nothing.
-  insert into public.contacts (agent_id, name, rfc) values (a, 'Ana Pérez López', 'XXXX800101AB1') returning * into c;
+  insert into public.contacts (agent_id, name, rfc) values (a, 'Ana Pérez López', 'GODE561231GR8') returning * into c;
   if c.fiscal_name is not null then raise exception 'untrusted rfc filled: %', row_to_json(c); end if;
 
   -- Saved values are never replaced.
