@@ -2,6 +2,8 @@ import type { ComponentProps, JSX } from 'react';
 import type { CaptureCatalogField } from '@insurance-agent-platform/contracts';
 import { Field } from '@/components/ui';
 import { currentList, scalarCurrent } from '@/lib/engine-portal/catalog-values';
+import { ControlBox } from './controls/field';
+import { SelectInput } from './controls/select-input';
 
 interface InputProps {
   readonly metadata: CaptureCatalogField | undefined;
@@ -78,24 +80,27 @@ function ListInput(props: InputProps & { readonly metadata: CaptureCatalogField 
   );
 }
 
-function SelectInput(props: InputProps & { readonly values: readonly string[] }): JSX.Element {
+function EnumInput(props: InputProps & { readonly values: readonly string[] }): JSX.Element {
   const current = scalarCurrent(props.current);
+  const title = props.metadata?.prompt ?? 'Nuevo valor';
   return (
     <label className="block space-y-1">
-      <span className="text-sm text-neutral-600">{props.metadata?.prompt ?? 'Nuevo valor'}</span>
-      <select
-        name="value"
-        defaultValue={props.values.includes(current) ? current : ''}
-        disabled={props.disabled}
-        className="w-full rounded-xl border bg-white px-4 py-3"
-      >
-        <option value="">Selecciona un valor</option>
-        {props.values.map((code) => (
-          <option key={code} value={code}>
-            {code === 'true' ? 'Sí' : code === 'false' ? 'No' : label(code)}
-          </option>
-        ))}
-      </select>
+      <span className="text-sm text-neutral-600">{title}</span>
+      <ControlBox>
+        <SelectInput
+          label={title}
+          name="value"
+          defaultValue={props.values.includes(current) ? current : ''}
+          disabled={props.disabled}
+          options={[
+            { value: '', label: 'Selecciona un valor' },
+            ...props.values.map((code) => ({
+              value: code,
+              label: code === 'true' ? 'Sí' : code === 'false' ? 'No' : label(code),
+            })),
+          ]}
+        />
+      </ControlBox>
     </label>
   );
 }
@@ -128,8 +133,8 @@ export function CaseValueInput(props: InputProps): JSX.Element {
   if (metadata === undefined) return <TextInput {...props} />;
   if (metadata.type.kind === 'multi_enum') return <ListInput {...props} metadata={metadata} />;
   if (metadata.type.kind === 'enum')
-    return <SelectInput {...props} values={metadata.type.values} />;
+    return <EnumInput {...props} values={metadata.type.values} />;
   if (metadata.type.kind === 'boolean')
-    return <SelectInput {...props} values={['true', 'false']} />;
+    return <EnumInput {...props} values={['true', 'false']} />;
   return <TextInput {...props} />;
 }

@@ -1,5 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { JSX } from 'react';
+import { ControlBox } from '@/components/crm/controls/field';
+import { SelectInput } from '@/components/crm/controls/select-input';
 import { isUuid, listAccounts, listAdmins, requireAdmin, type Account } from '@/lib/admin/admins';
 import { grantAdminAction, revokeAdminAction } from './actions';
 
@@ -8,8 +10,34 @@ import { grantAdminAction, revokeAdminAction } from './actions';
 const label = (a: Account): string =>
   `${a.name !== '' ? a.name : 'Sin nombre'}${a.email !== '' ? ` · ${a.email}` : ''}`;
 
-const SELECT = 'w-full rounded-md border border-neutral-300 bg-white px-3 py-2';
 const BUTTON = 'rounded-md bg-neutral-900 px-4 py-2 text-white';
+
+function AccountSelect({
+  name,
+  prompt,
+  accounts,
+}: {
+  name: string;
+  prompt: string;
+  accounts: Account[];
+}): JSX.Element {
+  return (
+    <div className="min-w-0 flex-1">
+      <ControlBox>
+        <SelectInput
+          label={prompt}
+          name={name}
+          required
+          defaultValue=""
+          options={[
+            { value: '', label: prompt, disabled: true },
+            ...accounts.map((a) => ({ value: a.id, label: label(a) })),
+          ]}
+        />
+      </ControlBox>
+    </div>
+  );
+}
 
 function AdminList({
   accounts,
@@ -57,16 +85,7 @@ export default async function AdminPage({
       <section className="space-y-2">
         <h2 className="font-medium">Ver una cuenta (solo lectura)</h2>
         <form action="/admin" className="flex gap-2">
-          <select name="ver" className={SELECT} required defaultValue="">
-            <option value="" disabled>
-              Elige una cuenta
-            </option>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {label(a)}
-              </option>
-            ))}
-          </select>
+          <AccountSelect name="ver" prompt="Elige una cuenta" accounts={accounts} />
           <button className={BUTTON}>Ver</button>
         </form>
       </section>
@@ -75,16 +94,11 @@ export default async function AdminPage({
         <AdminList accounts={accounts} ids={admins} owners={owners} />
         {admin.role === 'owner' && candidates.length > 0 && (
           <form action={grantAdminAction} className="flex gap-2">
-            <select name="userId" className={SELECT} required defaultValue="">
-              <option value="" disabled>
-                Elige una cuenta para hacerla admin
-              </option>
-              {candidates.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {label(a)}
-                </option>
-              ))}
-            </select>
+            <AccountSelect
+              name="userId"
+              prompt="Elige una cuenta para hacerla admin"
+              accounts={candidates}
+            />
             <button className={BUTTON}>Hacer admin</button>
           </form>
         )}

@@ -1,3 +1,4 @@
+import { readWhatsAppTemplates } from '@/lib/whatsapp/message-template';
 import { requireAgent } from '@/lib/auth';
 import { readCrmSession } from '@/lib/crm/agenda-session';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
@@ -48,6 +49,7 @@ export default async function ClientesPage({
   return (
     <ClientsPageView
       scope={agent.id}
+      whatsappTemplates={readWhatsAppTemplates(agent.whatsapp_message_templates)}
       query={query}
       page={page}
       attention={attention}

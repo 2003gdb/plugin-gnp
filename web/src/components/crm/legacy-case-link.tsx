@@ -12,6 +12,8 @@ import type { LegacyChoice } from '@/lib/engine-portal/legacy-selection';
 import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import type { PortalResult } from '@/lib/engine-portal/result';
 import { ControlReceipt, ControlRetry } from './control-receipt';
+import { ControlBox } from './controls/field';
+import { SelectInput } from './controls/select-input';
 import { formatPhone } from './format';
 import { useEngineControl } from './use-engine-control';
 
@@ -136,22 +138,24 @@ function LinkSelection(props: SelectionProps & { readonly view: LegacyAssociatio
     <div className="space-y-3">
       <label className="block space-y-1">
         <span className="text-sm">Contacto de tu cuenta</span>
-        <select
-          value={props.choice.selected}
-          disabled={props.blocked}
-          className="w-full rounded-xl border px-3 py-3"
-          onChange={(event) => {
-            props.select(event.target.value);
-            props.confirm(false);
-          }}
-        >
-          <option value="">Selecciona un contacto</option>
-          {props.view.candidates.map((row) => (
-            <option key={row.id} value={row.id}>
-              {row.name !== '' ? row.name : 'Sin nombre'} · {formatPhone(row.wa_id)}
-            </option>
-          ))}
-        </select>
+        <ControlBox>
+          <SelectInput
+            label="Contacto de tu cuenta"
+            value={props.choice.selected}
+            disabled={props.blocked}
+            onChange={(id) => {
+              props.select(id);
+              props.confirm(false);
+            }}
+            options={[
+              { value: '', label: 'Selecciona un contacto' },
+              ...props.view.candidates.map((row) => ({
+                value: row.id,
+                label: `${row.name !== '' ? row.name : 'Sin nombre'} · ${formatPhone(row.wa_id)}`,
+              })),
+            ]}
+          />
+        </ControlBox>
       </label>
       {props.view.candidates.length === 0 ? (
         <p className="text-sm">No hay contactos disponibles para vincular.</p>

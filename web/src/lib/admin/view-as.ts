@@ -18,6 +18,7 @@ import { EMPTY_ATTENTION, loadAttention, type Attention } from '@/lib/crm/attent
 import type { AttentionFilter, ListQuery } from '@/lib/crm/list-query';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
+import type { Agent } from '@/types';
 import { notFound } from 'next/navigation';
 import { AgendaAccessError } from '@/lib/crm/agenda-session';
 import { readCrmConnection } from '@/lib/whatsapp/crm-connection';
@@ -25,14 +26,14 @@ import { hasConfiguredWhatsapp } from '@/lib/whatsapp/crm-status';
 import { isUuid, requireAdmin } from './admins';
 import { viewAsPortalSession } from './view-as-portal';
 
-export async function viewedAgent(
+export const viewedAgent = cache(async function viewedAgent(
   adminId: string,
   agentId: string,
-): Promise<{ name: string; email: string } | null> {
+): Promise<Pick<Agent, 'name' | 'email' | 'whatsapp_message_templates' | 'whatsapp_templates_revision'> | null> {
   if (!isUuid(agentId)) return null;
   const { data, error } = await createAdminClient()
     .from('agents')
-    .select('name, email')
+    .select('name, email, whatsapp_message_templates, whatsapp_templates_revision')
     .eq('id', agentId)
     .maybeSingle();
   if (error !== null) {
@@ -41,7 +42,7 @@ export async function viewedAgent(
   }
   if (data !== null) logger.info('admin_view_as', { adminId, agentId });
   return data;
-}
+});
 
 /** One page of the agent's clients, with the same filters and search as the agent's own list. */
 export async function viewedClients(

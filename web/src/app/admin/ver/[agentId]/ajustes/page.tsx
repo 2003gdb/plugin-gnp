@@ -1,3 +1,4 @@
+import { readWhatsAppTemplates } from '@/lib/whatsapp/message-template';
 import { notFound } from 'next/navigation';
 import type { JSX } from 'react';
 import { SettingsView } from '@/components/crm/settings-view';
@@ -15,5 +16,13 @@ export default async function ViewAsSettingsPage({
     viewedConnection(agentId),
   ]);
   if (agent === null) notFound();
-  return <SettingsView connection={connection} name={agent.name} viewAs={agentId} />;
+  return (
+    <SettingsView
+      connection={connection}
+      name={agent.name}
+      viewAs={agentId}
+      whatsappTemplates={readWhatsAppTemplates(agent.whatsapp_message_templates)}
+      templateRevision={agent.whatsapp_templates_revision}
+    />
+  );
 }
