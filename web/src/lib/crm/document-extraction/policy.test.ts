@@ -181,3 +181,109 @@ describe('readPolicy RFC check digit', () => {
     });
   });
 });
+
+// Synthetic policy matching GNP's multi-line tabular PDF layout (no real person or car).
+const GNP_TABULAR = `1/3
+Fuerza Productora Regular Autos
+Amplia
+No. Póliza 00000999887766
+Versión Renovación
+0 0
+Vigencia de la Versión
+Desde las 12 hrs del 15/Ene/2027
+Hasta las 12 hrs del 15/Ene/2028
+Duración: 365 días
+Descripción
+Producción nueva
+Petición del asegurado
+Detalle de prima
+Prima Neta $8,000.00
+Importe por Pagar $9,950.00
+CONTRATANTE
+Código de Cliente Nombre
+0123456789
+R.F.C. Dirección
+GOMA900215XY4
+Referencia
+Ana Gómez Mora
+Roble 42 , Centro, Naucalpan de Juarez,
+Mexico, C.P. 53000
+SPA644CIANNE26120405259400000999887766 A644GZ
+VEHÍCULO ASEGURADO
+Descripción Categoría
+CIVIC EX SEDAN
+Serie 19XFC2F50KE000001
+Modelo Placas Motor
+2019 ABC123D R18Z1009988
+Uso Particular
+Procedencia VEHÍCULOS RESIDENTES
+Circula en ESTADO DE MEXICO
+CONSIDERACIONES IMPORTANTES*
+Código de Cliente Conductor Habitual Edad Sexo
+0123456789 Ana Gómez Mora 36 Femenino
+Conducto de Pago Forma de Pago Moneda Plazo para el Pago
+Intermediario Anual Nacional 15 DIAS
+Grupo Nacional Provincial S.A.B`;
+
+describe('readPolicy tabular GNP layout and deductions', () => {
+  it('extracts holder, address, gender, tabular vehicle, VIN brand and circulation state', () => {
+    const result = readPolicy(GNP_TABULAR);
+    expect(result.policy).toEqual({
+      insurer: { value: 'GNP', status: 'leido' },
+      line: { value: 'autos', status: 'leido' },
+      policy_number: { value: '00000999887766', status: 'leido' },
+      start_on: { value: '2027-01-15', status: 'leido' },
+      end_on: { value: '2028-01-15', status: 'leido' },
+      package: { value: 'Amplia', status: 'leido' },
+      payment_frequency: { value: 'Anual', status: 'leido' },
+      total_premium: { value: '9950.00', status: 'leido' },
+    });
+    expect(result.vehicle).toMatchObject({
+      vin: { value: '19XFC2F50KE000001' },
+      model_year: { value: '2019', status: 'leido' },
+      plates: { value: 'ABC123D', status: 'leido' },
+      engine_number: { value: 'R18Z1009988', status: 'leido' },
+      brand: { value: 'Honda' },
+      description: { value: 'Civic Ex Sedan', status: 'revisar' },
+      circulation_state: { value: 'Estado de México', status: 'leido' },
+    });
+    expect(result.person).toEqual({
+      first_names: { value: 'Ana', status: 'revisar' },
+      last_name_1: { value: 'Gómez', status: 'revisar' },
+      last_name_2: { value: 'Mora', status: 'revisar' },
+      rfc: { value: 'GOMA900215XY4', status: 'leido' },
+      street: { value: 'Roble', status: 'leido' },
+      ext_number: { value: '42', status: 'leido' },
+      colony: { value: 'Centro', status: 'leido' },
+      municipality: { value: 'Naucalpan de Juarez', status: 'leido' },
+      state: { value: 'Estado de México', status: 'leido' },
+      country: { value: 'México', status: 'leido' },
+      postal_code: { value: '53000', status: 'leido' },
+      gender: { value: 'femenino', status: 'leido' },
+    });
+  });
+
+  it('does not assign driver gender when the habitual driver is a different person', () => {
+    const otherDriver = GNP_TABULAR.replace('Ana Gómez Mora 36 Femenino', 'Luis Pérez Ruiz 40 Masculino');
+    expect(readPolicy(otherDriver).person?.gender).toBeUndefined();
+  });
+
+  it('infers circulation_state from the holder domicile as revisar when Circula en is absent', () => {
+    const withoutCircula = GNP_TABULAR.replace('Circula en ESTADO DE MEXICO\n', '');
+    expect(readPolicy(withoutCircula).vehicle.circulation_state).toEqual({
+      value: 'Estado de México',
+      status: 'revisar',
+    });
+  });
+
+  it('skips placeholder plates like EN TRAMITE in tabular rows and still reads engine_number', () => {
+    const pendingPlate = GNP_TABULAR.replace(
+      '2019 ABC123D R18Z1009988',
+      '2025 EN TRAMITE R18Z1009988',
+    );
+    const { vehicle } = readPolicy(pendingPlate);
+    expect(vehicle.model_year).toEqual({ value: '2025', status: 'leido' });
+    expect(vehicle.plates).toBeUndefined();
+    expect(vehicle.engine_number).toEqual({ value: 'R18Z1009988', status: 'leido' });
+  });
+});

@@ -1,11 +1,10 @@
 // Reads a policy from the text of its photo or PDF, whatever the insurer. Each insurer prints its own
 // layout, so this only takes what a printed label or a fixed pattern shows; the rest stays empty for
 // the agent. Card numbers are never mapped to any field.
-import { rfcCheckDigitOk } from '../identity-hints';
-import { suggestNameParts } from '../name-suggestion';
-import { findVin } from './vin';
+import { extractPolicyHolder } from './policy-holder';
+import { extractPolicyVehicle } from './policy-vehicle';
 import { findDates, fold, lines, titleCase } from './text';
-import { read, type PolicyRead, type ReadFields, type ReadValue, type VehicleField } from './types';
+import { read, type PolicyRead, type ReadFields, type ReadValue } from './types';
 
 // Banks also issue the card the premium is charged to: their name counts only next to "SEGUROS".
 const INSURERS: readonly (readonly [string, RegExp])[] = [
@@ -124,10 +123,10 @@ function yearApart(dates: readonly string[]): (string | undefined)[] {
   return [];
 }
 
-/** The total premium right after its label; "importe total de recargos" and the like are not it. */
+/** The total premium right after its label; "importe total de recargos" and "anterior" are not it. */
 function money(text: string): ReadValue | undefined {
   const m =
-    /(?:PRIMA TOTAL|IMPORTE TOTAL|TOTAL A PAGAR)\s*[:.]?\s*(?:MXN|M\.N\.)?\s*\$?\s*([\d,]+\.\d{2})/u.exec(
+    /(?:PRIMA TOTAL|IMPORTE TOTAL(?:\s+(?:ACTUAL|VERSION))?|IMPORTE POR PAGAR|TOTAL A PAGAR)\s*[:.]?\s*(?:MXN|M\.N\.)?\s*\$?\s*([\d,]+\.\d{2})/u.exec(
       text,
     );
   return m?.[1] === undefined ? undefined : read(m[1].replace(/,/gu, ''), true);
@@ -140,103 +139,40 @@ const FREQUENCIES: readonly (readonly [string, RegExp])[] = [
   ['Mensual', /\bMENSUAL\b/u],
 ];
 
-function frequency(text: string): ReadValue | undefined {
-  const label = /(?:FORMA DE PAGO|FRECUENCIA DE PAGO|PERIODICIDAD)\s*[:.]?\s*([A-Z ]{4,20})/u.exec(
-    text,
-  )?.[1];
-  const found = FREQUENCIES.find(([, pattern]) => pattern.test(label ?? ''));
+const FREQUENCY_LABEL = /(?:FORMA DE PAGO|FRECUENCIA DE PAGO|PERIODICIDAD)/u;
+
+function matchFrequency(source: string): ReadValue | undefined {
+  const found = FREQUENCIES.find(([, pattern]) => pattern.test(source));
   return found === undefined ? undefined : read(found[0], true);
 }
 
-function labelled(text: string, label: RegExp, value: RegExp): string | undefined {
-  const m = new RegExp(`(?:${label.source})\\s*[:.]?\\s*(${value.source})`, 'u').exec(text);
-  return m?.[1]?.trim();
-}
-
-function vehicle(text: string): ReadFields<VehicleField> {
-  const out: ReadFields<VehicleField> = {};
-  const vin = findVin(text);
-  if (vin !== undefined) out.vin = vin;
-  const plates = labelled(text, /PLACAS?/u, /[A-Z0-9][A-Z0-9-]{4,9}/u);
-  if (plates !== undefined && /\d/u.test(plates)) out.plates = read(plates, true);
-  const year = labelled(text, /\bMODELO|\bANO MODELO/u, /(?:19[89]\d|20[0-3]\d)\b/u);
-  if (year !== undefined) out.model_year = read(year, true);
-  const description = labelled(
-    text,
-    /DESCRIPCION(?: DEL VEHICULO)?|\bVEHICULO\b/u,
-    /[A-Z0-9][A-Z0-9 .,/-]{3,80}/u,
-  );
-  if (description !== undefined) out.description = read(titleCase(description), false);
-  const found = brand(text);
-  if (found !== undefined) out.brand = found;
-  return out;
-}
-
-// One word, except the few two-word brands; labels on the same line must not join the brand.
-const BRAND = /MERCEDES[ -]BENZ|ALFA ROMEO|LAND ROVER|GREAT WALL|[A-Z][A-Z-]{1,20}/u;
-const COLUMN_LABEL = /^(?:TIPO|MODELO|SUBMARCA|VERSION|ANO|AÑO|SERIE|PLACAS|DESCRIPCION)$/u;
-
-/** The brand after its label; when the label row is a table header, the first word of the row below. */
-function brand(text: string): ReadValue | undefined {
-  const same = labelled(text, /\bMARCA\b/u, BRAND);
-  if (same === undefined) return undefined;
-  if (!COLUMN_LABEL.test(same)) return read(titleCase(same), true);
-  const below = /\bMARCA\b[^\n]*\n([^\n]*)/u.exec(text)?.[1] ?? '';
-  const word = new RegExp(`^(?:${BRAND.source})`, 'u').exec(below)?.[0];
-  return word === undefined || COLUMN_LABEL.test(word) ? undefined : read(titleCase(word), false);
-}
-
-function packageName(text: string): ReadValue | undefined {
-  const value = labelled(
-    text,
-    /PAQUETE|COBERTURA|PLAN\b/u,
-    /AMPLIA(?: PLUS)?|LIMITADA|RESPONSABILIDAD CIVIL|RC\b|INTEGRAL|BASICA/u,
-  );
-  return value === undefined ? undefined : read(titleCase(value), true);
-}
-
-const HOLDER_LABEL =
-  /^(?:(?:NOMBRE(?: COMPLETO)? (?:DEL |DE LA )?|DATOS (?:DEL |DE LA )?)?(?:CONTRATANTE|TITULAR)(?: DEL SEGURO)?|NOMBRE Y DOMICILIO DEL CONTRATANTE)\b\s*[:.-]?\s*/u;
-const NAME = /^[\p{L}][\p{L}\p{M}'’-]*(?: [\p{L}][\p{L}\p{M}'’-]*){1,14}$/u;
-const OTHER_LABEL =
-  /^(?:NOMBRE|DOMICILIO|RFC|R\.F\.C|POLIZA|ASEGURADO|BENEFICIARIO|AGENTE|COBERTURA|VIGENCIA|NUMERO|FECHA|DATOS|PRIMA|SEGURO)\b/u;
-const RFC_VALUE = /^(?:DEL CONTRATANTE\s*[:.]?\s*)?([A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3})\b/u;
-const RFC_LABEL = /\bR\.?F\.?C\.?\s*[:.]?\s*/u;
-
-function policyHolder(all: readonly string[]): PolicyRead['person'] {
-  const person: NonNullable<PolicyRead['person']> = {};
-  for (const [i, line] of all.entries()) {
-    const folded = fold(line);
-    const explicitRfc = /^R\.?F\.?C\.? DEL CONTRATANTE\b\s*[:.]?\s*/u.exec(folded);
-    if (explicitRfc !== null) {
-      const value = RFC_VALUE.exec(folded.slice(explicitRfc[0].length))?.[1];
-      if (value !== undefined) person.rfc ??= read(value, rfcCheckDigitOk(value));
-    }
-    const label = HOLDER_LABEL.exec(folded);
-    if (label === null) continue;
-    const next = all[i + 1] ?? '';
-    const inline = line.slice(label[0].length).trim();
-    const candidate = inline !== '' ? inline : next.replace(/^nombre(?: completo)?\s*:\s*/iu, '');
-    const name = candidate.split(/\b(?:R\.?F\.?C\.?|DOMICILIO|C\.?P\.?)\s*:/iu)[0]?.trim() ?? '';
-    if (person.first_names === undefined && !OTHER_LABEL.test(fold(name)) && NAME.test(name)) {
-      const [first, paternal, maternal] = suggestNameParts(titleCase(name));
-      for (const [field, value] of [
-        ['first_names', first],
-        ['last_name_1', paternal],
-        ['last_name_2', maternal],
-      ] as const)
-        if (value !== '') person[field] = read(value, false);
-    }
-
-    const adjacent = inline === '' ? [next, all[i + 2] ?? ''] : [inline, next];
-    for (const [offset, part] of adjacent.entries()) {
-      const match = RFC_LABEL.exec(fold(part));
-      if (match === null || (offset === 1 && match.index !== 0)) continue;
-      const value = RFC_VALUE.exec(fold(part).slice(match.index + match[0].length))?.[1];
-      if (value !== undefined) person.rfc ??= read(value, rfcCheckDigitOk(value));
-    }
+/** Reads payment frequency inline after its label, or from the row below when printed as a table header. */
+function frequency(all: readonly string[]): ReadValue | undefined {
+  for (let i = 0; i < all.length; i += 1) {
+    const line = all[i] ?? '';
+    const m = FREQUENCY_LABEL.exec(line);
+    if (m === null) continue;
+    const inline = matchFrequency(line.slice(m.index + m[0].length, m.index + m[0].length + 24));
+    if (inline !== undefined) return inline;
+    const below = matchFrequency(all[i + 1] ?? '');
+    if (below !== undefined) return below;
   }
-  return Object.keys(person).length === 0 ? undefined : person;
+  return undefined;
+}
+
+const PACKAGE_VALUE =
+  /AMPLIA(?: PLUS| TOTAL)?|LIMITADA|RESPONSABILIDAD CIVIL|RC\b|INTEGRAL|BASICA|ESENCIAL|PREMIUM/u;
+const STANDALONE_PACKAGE =
+  /^(?:AMPLIA(?: PLUS| TOTAL)?|LIMITADA|RESPONSABILIDAD CIVIL|INTEGRAL|BASICA|ESENCIAL|PREMIUM)$/u;
+
+function packageName(all: readonly string[], text: string): ReadValue | undefined {
+  const m = new RegExp(`(?:PAQUETE|COBERTURA|PLAN\\b)\\s*[:.]?\\s*(${PACKAGE_VALUE.source})`, 'u').exec(
+    text,
+  );
+  if (m?.[1] !== undefined) return read(titleCase(m[1].trim()), true);
+  // Insurers such as GNP print the package name on its own line in the cover header.
+  const standalone = all.slice(0, 15).find((line) => STANDALONE_PACKAGE.test(line));
+  return standalone === undefined ? undefined : read(titleCase(standalone), true);
 }
 
 /** Everything the policy text says, field by field. Unread fields are left out. */
@@ -250,11 +186,12 @@ export function readPolicy(raw: string): PolicyRead {
     ['line', mostMentioned(text, LINES)],
     ['policy_number', policyNumber(text)],
     ['total_premium', money(text)],
-    ['payment_frequency', frequency(text)],
-    ['package', packageName(text)],
+    ['payment_frequency', frequency(all)],
+    ['package', packageName(all, text)],
   ];
   for (const [key, value] of entries) if (value !== undefined) policy[key] = value;
-  const car = policy.line?.value === 'autos' ? vehicle(text) : {};
-  const person = policyHolder(original);
+  const person = extractPolicyHolder(original);
+  const car =
+    policy.line?.value === 'autos' ? extractPolicyVehicle(all, person?.state?.value) : {};
   return { policy, vehicle: car, ...(person === undefined ? {} : { person }) };
 }
