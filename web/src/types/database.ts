@@ -522,6 +522,9 @@ isOneToOne: true
 "claim_discarded_client_uploads":
 { Args: { "p_agent": string,"p_paths": string[] }; Returns: string[]
                            },
+"claim_gender_suggestion":
+{ Args: { "p_agent": string }; Returns: boolean
+                           },
 "confirm_policy_term":
 { Args: { "p_actor": string,"p_agent": string,"p_evidence_ref": string,"p_expected_updated_at": string,"p_policy": string }; Returns: string
                            },

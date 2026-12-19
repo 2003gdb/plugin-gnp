@@ -3,7 +3,7 @@
 // "+ Nuevo cliente" and existing-client uploads: documents first (or by hand), then the review,
 // then one save. Closing the dialog drops the draft and OCR worker without uploading anything;
 // confirming uploads the originals privately and saves everything together.
-import { useState, type JSX } from 'react';
+import { useRef, useState, type JSX } from 'react';
 import type { ExistingClient } from '@/lib/crm/new-client';
 import { useSave } from './use-save-intake';
 import { listPaths } from '@/lib/crm/list-query';
@@ -39,30 +39,35 @@ export function NewClientDialog(props: Props): JSX.Element {
           reason: '',
         },
   );
+  const latestSelection = useRef(0);
   const [loadingMatch, setLoadingMatch] = useState(false);
   const [matchError, setMatchError] = useState<string>();
   const draft = useClientDraft(props.portfolio);
   const reader = useDocumentReader(draft.readDocument);
   async function selectExisting(client: ExistingClient | undefined): Promise<void> {
+    const request = ++latestSelection.current;
     setMatchError(undefined);
     if (client === undefined) {
       draft.setExisting(undefined);
       setPortfolio(undefined);
       setExisting(undefined);
+      setLoadingMatch(false);
       return;
     }
     setLoadingMatch(true);
     try {
       const api = listPaths(props.viewAs).api;
       const detail = await createClientCache(api, fetch, api).load(client.id);
+      if (request !== latestSelection.current) return;
       if (detail.portfolio === null) throw new Error();
       draft.setExisting(client.id, detail.portfolio);
       setPortfolio(detail.portfolio);
       setExisting(client);
     } catch {
+      if (request !== latestSelection.current) return;
       setMatchError('No se pudo abrir la ficha. Vuelve a seleccionar al cliente.');
     } finally {
-      setLoadingMatch(false);
+      if (request === latestSelection.current) setLoadingMatch(false);
     }
   }
   const saver = useSave(props, draft, reader.files);
@@ -100,7 +105,7 @@ export function NewClientDialog(props: Props): JSX.Element {
       ) : (
         <>
           <BackToDocuments
-            disabled={saver.saving}
+            disabled={saver.saving || loadingMatch}
             onBack={() => {
               setStep('documentos');
             }}
@@ -117,6 +122,7 @@ export function NewClientDialog(props: Props): JSX.Element {
               onSelectVehicle={draft.selectVehicle}
               error={matchError ?? saver.error}
               saving={saver.saving}
+              allowRemote={props.viewAs === undefined}
               onEdit={draft.edit}
               onPhone={draft.setPhone}
               onAddPolicy={draft.addPolicy}

@@ -64,7 +64,6 @@ const IDENTITY = [
   'birth_date',
   'person_type',
   'curp',
-  'gender',
   'nationality',
   'birth_country',
 ] as const;
@@ -72,7 +71,6 @@ const COMPANY = ['business_name', 'incorporation_date', 'mercantile_folio'] as c
 const TAX = ['fiscal_name', 'fiscal_regime', 'fiscal_address_same'] as const;
 const PUBLIC_OFFICE = ['pep', 'pep_agency', 'pep_role'] as const;
 
-const GENDER = { femenino: 'Mujer', masculino: 'Hombre' } as const;
 const PERSON_TYPE = { fisica: 'Persona física', moral: 'Persona moral' } as const;
 
 /** The birth date to save without asking: empty today and read from an RFC we can trust. */
@@ -84,7 +82,10 @@ function rfcBirthDate(person: PersonView, today: string): string | undefined {
 }
 
 /** The empty identity fields the CURP / RFC can fill, as [field, value to save, text to show]. */
-function pending(person: PersonView, hints: IdentityHints): [string, string, string][] {
+export function pendingIdentityHints(
+  person: PersonView,
+  hints: IdentityHints,
+): [string, string, string][] {
   const row: Record<string, unknown> = person;
   const empty = (field: string): boolean =>
     row[field] === null || row[field] === undefined || row[field] === '';
@@ -94,7 +95,6 @@ function pending(person: PersonView, hints: IdentityHints): [string, string, str
     if (value !== undefined && empty(field)) out.push([field, value, show(value)]);
   };
   add('birth_date', (v) => `nacimiento ${formatShortDateMx(v) ?? v}`);
-  add('gender', (v) => (v === 'femenino' ? GENDER.femenino : GENDER.masculino));
   add('person_type', (v) => (v === 'moral' ? PERSON_TYPE.moral : PERSON_TYPE.fisica));
   add('incorporation_date', (v) => `constitución ${formatShortDateMx(v) ?? v}`);
   add('nationality', (v) => v.toLowerCase());
@@ -113,7 +113,7 @@ function HintsBar(props: {
   const [error, setError] = useState<string>();
   const today = mexicoToday();
   const auto = rfcBirthDate(props.person, today);
-  const items = pending(props.person, identityHints(props.person, today)).filter(
+  const items = pendingIdentityHints(props.person, identityHints(props.person, today)).filter(
     ([field]) => auto === undefined || field !== 'birth_date',
   );
   const { person, target, onSaved } = props;

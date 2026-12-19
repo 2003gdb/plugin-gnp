@@ -97,6 +97,8 @@ function readGroup(
 ): Values {
   const values = { ...inputs.manual };
   for (const field of GROUP_FIELDS[target.group]) {
+    // Document gender belongs to the selector until the agent explicitly chooses a value.
+    if (target.group === 'person' && field === 'gender') continue;
     const key = fieldKey(target, field);
     const sources = sourceChoices(state, target, field);
     const choices: Choice[] = sources.map(({ source, value }) => ({ source, value }));
@@ -230,7 +232,11 @@ export function selectExisting(
   id: string | undefined,
   portfolio?: ReviewPortfolio,
 ): DraftState {
-  const { person, phone, policies } = state.manual;
+  const { phone, policies } = state.manual;
+  const person = { ...state.manual.person };
+  if (id !== state.manual.existingContactId || portfolio?.person.person_type === 'moral') {
+    delete person['gender'];
+  }
   const manual = {
     person,
     phone,

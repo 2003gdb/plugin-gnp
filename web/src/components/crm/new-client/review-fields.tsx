@@ -22,63 +22,73 @@ function ReviewMark(): JSX.Element {
   );
 }
 
-export function DraftFields(props: {
+interface FieldBindings {
   entity: Entity;
-  fields: readonly string[];
   target: Target;
   values: Readonly<Record<string, string>>;
   state: DraftState;
   onEdit: OnEdit;
-  /** A control that goes first in the same grid (the phone before the email). */
-  lead?: ReactNode;
-}): JSX.Element {
+}
+
+export function DraftFields(
+  props: FieldBindings & {
+    fields: readonly string[];
+    /** Additional control(s) at the beginning of this grid. */
+    lead?: ReactNode;
+  },
+): JSX.Element {
   return (
     <div className={FIELD_GRID}>
       {props.lead}
-      {props.fields.map((field) => {
-        const def = fieldDef(props.entity, field);
-        if (def === undefined) return null;
-        const key = fieldKey(props.target, field);
-        const choices = props.state.alternatives[key];
-        const read = props.values[field] ?? props.state.saved[key] ?? '';
-        // A read amount may carry its "$": the sign is drawn outside the box.
-        const value = isMoney(def) ? read.replaceAll('$', '') : read;
-        const choose = (next: string): void => {
-          props.onEdit(props.target, field, next);
-        };
-        return (
-          <div key={field} className="min-w-0 space-y-1.5">
-            <FieldControl
-              def={def}
-              value={value}
-              stacked
-              mark={props.state.review.has(key) ? <ReviewMark /> : undefined}
-              onChange={choose}
-              onBlur={() => {
-                const settled = settledText(def, value);
-                if (settled !== value) choose(settled);
+      {props.fields.map((field) => (
+        <DraftField key={field} {...props} field={field} />
+      ))}
+    </div>
+  );
+}
+
+export function DraftField(props: FieldBindings & { field: string }): JSX.Element | null {
+  const { field } = props;
+  const def = fieldDef(props.entity, field);
+  if (def === undefined) return null;
+  const key = fieldKey(props.target, field);
+  const choices = props.state.alternatives[key];
+  const read = props.values[field] ?? props.state.saved[key] ?? '';
+  // A read amount may carry its "$": the sign is drawn outside the box.
+  const value = isMoney(def) ? read.replaceAll('$', '') : read;
+  const choose = (next: string): void => {
+    props.onEdit(props.target, field, next);
+  };
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <FieldControl
+        def={def}
+        value={value}
+        stacked
+        mark={props.state.review.has(key) ? <ReviewMark /> : undefined}
+        onChange={choose}
+        onBlur={() => {
+          const settled = settledText(def, value);
+          if (settled !== value) choose(settled);
+        }}
+      />
+      {choices === undefined ? null : (
+        <div role="group" aria-label={`Opciones para ${def.label}`} className="space-y-1">
+          {choices.map((choice) => (
+            <button
+              key={choice.source}
+              type="button"
+              aria-pressed={choice.value === read}
+              className="block w-full rounded-md px-2 py-1 text-left text-xs break-words text-neutral-600 hover:bg-neutral-100 aria-pressed:bg-neutral-100 aria-pressed:text-neutral-900"
+              onClick={() => {
+                choose(choice.value);
               }}
-            />
-            {choices === undefined ? null : (
-              <div role="group" aria-label={`Opciones para ${def.label}`} className="space-y-1">
-                {choices.map((choice) => (
-                  <button
-                    key={choice.source}
-                    type="button"
-                    aria-pressed={choice.value === read}
-                    className="block w-full rounded-md px-2 py-1 text-left text-xs break-words text-neutral-600 hover:bg-neutral-100 aria-pressed:bg-neutral-100 aria-pressed:text-neutral-900"
-                    onClick={() => {
-                      choose(choice.value);
-                    }}
-                  >
-                    <span className="font-medium">{choice.source}</span> · {choice.value}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        );
-      })}
+            >
+              <span className="font-medium">{choice.source}</span> · {choice.value}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

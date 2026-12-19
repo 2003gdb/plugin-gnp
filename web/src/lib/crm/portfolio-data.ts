@@ -37,7 +37,7 @@ interface Role {
 const NO_ID = '00000000-0000-0000-0000-000000000000';
 
 const FAMILY_COLUMNS =
-  'id, name, updated_at, relationship, age, birth_date, gender, phone, drives, other_insurance, other_insurer, direct_contact, economic_dependent';
+  'id, name, updated_at, relationship, age, birth_date, gender, person_type, curp, first_names, phone, drives, other_insurance, other_insurer, direct_contact, economic_dependent';
 
 /** For each person, the insurer of a current policy they are on (any role), or null. */
 async function readFamilyPolicies(

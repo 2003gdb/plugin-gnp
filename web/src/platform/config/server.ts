@@ -31,6 +31,7 @@ const serverSchema = z.object({
   kapsoApiKey: optional,
   kapsoWebhookSecret: optional,
   jotformApiKey: optional,
+  genderizeApiKey: optional,
   adminUserIds: idList,
 });
 
@@ -42,6 +43,7 @@ export type ServerEnv = Readonly<{
   KAPSO_API_KEY: string | undefined;
   KAPSO_WEBHOOK_SECRET: string | undefined;
   JOTFORM_API_KEY: string | undefined;
+  GENDERIZE_API_KEY?: string | undefined;
   ADMIN_USER_IDS?: string | undefined;
 }>;
 
@@ -56,6 +58,7 @@ export function serverConfig(): ServerConfig {
       KAPSO_API_KEY: process.env['KAPSO_API_KEY'],
       KAPSO_WEBHOOK_SECRET: process.env['KAPSO_WEBHOOK_SECRET'],
       JOTFORM_API_KEY: process.env['JOTFORM_API_KEY'],
+      GENDERIZE_API_KEY: process.env['GENDERIZE_API_KEY'],
       ADMIN_USER_IDS: process.env['ADMIN_USER_IDS'],
     }),
   };
@@ -70,6 +73,7 @@ export function parseServer(env: ServerEnv): z.infer<typeof serverSchema> {
     kapsoApiKey: env.KAPSO_API_KEY,
     kapsoWebhookSecret: env.KAPSO_WEBHOOK_SECRET,
     jotformApiKey: env.JOTFORM_API_KEY,
+    genderizeApiKey: env.GENDERIZE_API_KEY,
     adminUserIds: env.ADMIN_USER_IDS,
   });
   if (!result.success) {

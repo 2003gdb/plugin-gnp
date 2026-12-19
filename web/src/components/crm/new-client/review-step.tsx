@@ -20,17 +20,10 @@ import { CarIcon, CheckIcon, PhoneIcon, PinIcon, PlusIcon, UserIcon } from '../i
 import { policyCreationSections } from '../portfolio/policy-sections';
 import type { DraftState } from './draft';
 import { ADDRESS_FIELDS } from './intake-flow';
-import { DraftFields, PhoneField, type OnEdit } from './review-fields';
+import { DraftField, DraftFields, PhoneField, type OnEdit } from './review-fields';
+import { IntakeGender } from './intake-gender';
 
-const IDENTITY_FIELDS = [
-  'first_names',
-  'last_name_1',
-  'last_name_2',
-  'birth_date',
-  'gender',
-  'curp',
-  'rfc',
-] as const;
+const IDENTITY_FIELDS = ['last_name_1', 'last_name_2', 'birth_date', 'curp', 'rfc'] as const;
 
 export interface ReviewProps {
   state: DraftState;
@@ -44,6 +37,7 @@ export interface ReviewProps {
   existing: ExistingClient | undefined;
   error: string | undefined;
   saving: boolean;
+  allowRemote?: boolean | undefined;
   onEdit: OnEdit;
   onPhone: (part: 'countryCode' | 'number', value: string) => void;
   onAddPolicy: () => void;
@@ -75,10 +69,14 @@ export function ReviewStep(props: ReviewProps): JSX.Element {
   );
 }
 
-type PersonEditorProps = Pick<ReviewProps, 'state' | 'portfolio' | 'onEdit' | 'onPhone'>;
+type PersonEditorProps = Pick<
+  ReviewProps,
+  'state' | 'portfolio' | 'onEdit' | 'onPhone' | 'allowRemote'
+>;
 
 export function IdentityFields(props: PersonEditorProps & { required?: boolean }): JSX.Element {
   const { draft } = props.state;
+  const [nameFocused, setNameFocused] = useState(false);
   const shared = {
     entity: 'contact',
     target: { group: 'person' },
@@ -89,7 +87,28 @@ export function IdentityFields(props: PersonEditorProps & { required?: boolean }
   return (
     <>
       <FormSection title="Persona" Icon={UserIcon}>
-        <DraftFields {...shared} fields={IDENTITY_FIELDS} />
+        <DraftFields
+          {...shared}
+          fields={IDENTITY_FIELDS}
+          lead={
+            <div className="flex items-start gap-2">
+              <div
+                className="min-w-0 flex-1"
+                onFocus={() => {
+                  setNameFocused(true);
+                }}
+                onBlur={() => {
+                  setNameFocused(false);
+                }}
+              >
+                <DraftField {...shared} field="first_names" />
+              </div>
+              <div className="mt-[18px] shrink-0">
+                <IntakeGender {...props} allowRemote={props.allowRemote === true && !nameFocused} />
+              </div>
+            </div>
+          }
+        />
       </FormSection>
       <FormSection title="Contacto" Icon={PhoneIcon}>
         <DraftFields

@@ -97,6 +97,17 @@ describe('readIne', () => {
     expect(read.curp).toBeUndefined();
   });
 
+  it('leaves an explicit unspecified reading pending even alongside a binary document reading', () => {
+    const xCurp = withCheckDigit('GOMA900215XDFRRN0');
+    for (const text of [
+      'SEXO X',
+      FRONT.replace('SEXO M', 'SEXO X'),
+      FRONT.replace(CURP, xCurp),
+      FRONT + '\n' + BACK.replace('F3012315MEX', '<3012315MEX'),
+    ])
+      expect(readIne(text, TODAY).gender).toEqual({ value: 'X', status: 'revisar' });
+  });
+
   it('marks a front name that disagrees with the back to review', () => {
     const read = readIne(`${FRONT.replace('ANA SINTETICA', 'ANA SINTFTICA')}\n${BACK}`, TODAY);
     expect(read.first_names).toEqual({ value: 'Ana Sintftica', status: 'revisar' });

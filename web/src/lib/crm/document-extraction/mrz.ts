@@ -6,7 +6,7 @@ import { read, type PersonField, type ReadFields } from './types';
 export interface MrzRead {
   readonly name: ReadFields<PersonField>;
   readonly birthDate?: string;
-  readonly gender?: 'femenino' | 'masculino';
+  readonly gender?: 'femenino' | 'masculino' | 'X';
 }
 
 const WEIGHTS = [7, 3, 1];
@@ -27,14 +27,16 @@ export function mrzCheckDigit(field: string): number {
 
 const clean = (line: string): string => line.toUpperCase().replace(/«/gu, '<<').replace(/\s/gu, '');
 
-const MRZ_GENDER: Readonly<Record<string, 'femenino' | 'masculino'>> = {
+const MRZ_GENDER: Readonly<Record<string, 'femenino' | 'masculino' | 'X'>> = {
   M: 'masculino',
   F: 'femenino',
+  X: 'X',
+  '<': 'X',
 };
 
 function birthLine(all: readonly string[], today: Date): Pick<MrzRead, 'birthDate' | 'gender'> {
   const m = all
-    .map((line) => /^(\d{6})(\d)([MF<])\d{6}\dMEX/u.exec(line))
+    .map((line) => /^(\d{6})(\d)([MFX<])\d{6}\dMEX/u.exec(line))
     .find((match) => match !== null);
   const ymd = m?.[1];
   if (m === undefined || ymd === undefined || mrzCheckDigit(ymd) !== Number(m[2])) return {};
