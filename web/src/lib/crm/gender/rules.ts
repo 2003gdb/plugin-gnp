@@ -7,6 +7,11 @@ export function isGender(value: unknown): value is Gender {
 
 const CONNECTORS: ReadonlySet<string> = new Set(['DE', 'DEL', 'LA', 'LAS', 'LOS', 'Y']);
 
+/** A connector left at the start or end ("de Ana") means the name was not split cleanly. */
+export function isConnector(name: string): boolean {
+  return CONNECTORS.has(name);
+}
+
 /** Only a single structured given name is eligible for an external lookup. */
 export function normalizeGivenName(raw: string): string | null {
   const name = raw.trim().normalize('NFC');
