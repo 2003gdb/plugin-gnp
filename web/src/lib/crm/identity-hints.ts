@@ -23,7 +23,7 @@ export function rfcCheckDigitOk(raw: string): boolean {
   return rfc.endsWith(digit);
 }
 
-// Words the SAT skips before taking a surname's initial.
+// Words the SAT skips before taking a surname's or given name's initial.
 const PARTICLES = new Set(
   'DA DAS DE DEL DER DI DIE EL LA LAS LE LES LOS MAC MC VAN VON Y'.split(' '),
 );
@@ -56,7 +56,7 @@ export function rfcMatchesName(
     words(text)
       .find((word) => !PARTICLES.has(word))
       ?.charAt(0) ?? '';
-  const given = words(name.first_names);
+  const given = words(name.first_names).filter((word) => !PARTICLES.has(word));
   const first = (given.length > 1 && COMMON_FIRST.has(given[0] ?? '') ? given[1] : given[0]) ?? '';
   const expected = [surname(name.last_name_1), surname(name.last_name_2), first.charAt(0)];
   if (expected[0] === '' || expected[2] === '') return false;

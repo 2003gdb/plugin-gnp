@@ -29,4 +29,50 @@ describe('RFC checks', () => {
     expect(rfcMatchesName('GODE561231GR8', { ...emma, first_names: 'Juan' })).toBe(false);
     expect(rfcMatchesName('GODE561231GR8', { first_names: 'Emma' })).toBe(false);
   });
+
+  it('skips particles inside compound given names (José de Jesús, María del Rocío, María de los Ángeles)', () => {
+    expect(
+      rfcMatchesName('RAGJ6306156W5', {
+        first_names: 'JOSE DE JESUS',
+        last_name_1: 'RAMIREZ',
+        last_name_2: 'GARCIA',
+      }),
+    ).toBe(true);
+    expect(
+      rfcMatchesName('VASC610721CL6', {
+        first_names: 'MA DEL CARMEN PILAR',
+        last_name_1: 'VAZQUEZ',
+        last_name_2: 'SANCHEZ',
+      }),
+    ).toBe(true);
+    expect(
+      rfcMatchesName('QUHR7406265B5', {
+        first_names: 'MARIA DEL ROCIO',
+        last_name_1: 'QUIROZ',
+        last_name_2: 'HURTADO',
+      }),
+    ).toBe(true);
+    expect(
+      rfcMatchesName('MUVA850311PS1', {
+        first_names: 'MARIA DE LOS ANGELES',
+        last_name_1: 'MUÑOZ',
+        last_name_2: 'VALENCIA',
+      }),
+    ).toBe(true);
+    // Single given name "José" or "María" keeps its own initial, and particles alone never match.
+    expect(
+      rfcMatchesName('RAGJ6306156W5', {
+        first_names: 'JOSE',
+        last_name_1: 'RAMIREZ',
+        last_name_2: 'GARCIA',
+      }),
+    ).toBe(true);
+    expect(
+      rfcMatchesName('RAGJ6306156W5', {
+        first_names: 'DE LA',
+        last_name_1: 'RAMIREZ',
+        last_name_2: 'GARCIA',
+      }),
+    ).toBe(false);
+  });
 });
