@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
 import { allRows, isMissingColumn } from './attention-observations-data';
 import { loadAttentionInputs, loadAttentionQueue, toBotCaseRows } from './attention-queue-data';
+import { crmAttentionIssue } from './attention-reasons';
 import type { Attention } from './attention';
 import { listPaths } from './list-query';
 import {
@@ -93,7 +94,7 @@ export async function loadAgentCalendar({
     });
     return {
       entries: toQueueEntries(queue),
-      incomplete: bot === null || bot.issue !== undefined,
+      incomplete: bot === null || crmAttentionIssue(bot.issue) !== undefined,
     };
   }
 

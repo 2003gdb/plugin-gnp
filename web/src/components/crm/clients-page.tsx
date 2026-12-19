@@ -3,6 +3,7 @@
 import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import { useCallback, useState, type Dispatch, type JSX, type SetStateAction } from 'react';
 import type { Attention } from '@/lib/crm/attention';
+import { crmAttentionIssue } from '@/lib/crm/attention-reasons';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
 import type { ClientDetail, ClientPage } from '@/lib/crm/client-types';
 import type { Opportunity } from '@/lib/crm/opportunities';
@@ -103,11 +104,6 @@ function initialFilterPage(props: PageProps) {
     : { rows: props.attention.rows, more: false, attention: props.attention };
 }
 
-/** The clients list never asks for the second factor; only the bot's own screens do (owner, 2026-12-10). */
-export function listIssue(issue: PortalIssue | undefined): PortalIssue | undefined {
-  return issue === 'mfa' ? undefined : issue;
-}
-
 function AttentionBanner({
   issue,
 }: {
@@ -145,7 +141,7 @@ function FilterableClients(props: PageProps): JSX.Element {
     api,
   });
   const { query, page } = filters.selection;
-  const attentionIssue = listIssue(page?.attention?.issue ?? props.attention.issue);
+  const attentionIssue = crmAttentionIssue(page?.attention?.issue ?? props.attention.issue);
   const openUpload =
     props.viewAs === undefined
       ? (): void => {
