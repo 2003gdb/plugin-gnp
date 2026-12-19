@@ -23,18 +23,22 @@ export function IntakeGender(props: {
   if (saved?.person_type === 'moral') return null;
   const chosen = state.manual.person['gender'];
   const ine = state.documents.ine?.person?.['gender'];
+  const poliza = state.documents.poliza?.person?.['gender'];
+  const docGender = ine ?? poliza;
   const firstNames = hasUncertainName(state)
     ? undefined
     : (state.draft.person['first_names'] ?? saved?.first_names);
   const documentConflict =
-    ine?.status === 'revisar' || state.alternatives['person.curp'] !== undefined;
+    docGender?.status === 'revisar' ||
+    (ine !== undefined && poliza !== undefined && ine.value !== poliza.value) ||
+    state.alternatives['person.curp'] !== undefined;
   return (
     <GenderSelector
       key={saved?.id ?? 'nuevo'}
       value={chosen ?? saved?.gender}
       firstNames={firstNames}
       curp={state.draft.person['curp'] ?? saved?.curp}
-      documentGender={ine?.value}
+      documentGender={docGender?.value}
       documentConflict={documentConflict}
       allowRemote={props.allowRemote === true}
       suppressHint={chosen === ''}

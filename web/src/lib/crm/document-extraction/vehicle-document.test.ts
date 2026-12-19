@@ -40,4 +40,14 @@ describe('vehicle document extraction', () => {
       ),
     ).toEqual({});
   });
+  it('reads circulation_state from an explicit label or issuing state header', () => {
+    expect(
+      readVehicleDocument(
+        'GOBIERNO DE LA CIUDAD DE MEXICO\nTARJETA DE CIRCULACION\nPlacas: A12-BCD\nModelo: 2022',
+      ).circulation_state,
+    ).toEqual({ value: 'Ciudad de México', status: 'revisar' });
+    expect(
+      readVehicleDocument('Entidad federativa: Jalisco\nPlacas: JAA-1234').circulation_state,
+    ).toEqual({ value: 'Jalisco', status: 'leido' });
+  });
 });
