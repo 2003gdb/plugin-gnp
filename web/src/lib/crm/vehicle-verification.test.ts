@@ -10,18 +10,31 @@ describe('estimated vehicle verification periods', () => {
     ['0', ['05', 'mayo–junio'], ['11', 'noviembre–diciembre']],
   ] as const)('maps digit %s in both semesters', (digit, [first, period1], [second, period2]) => {
     expect(
-      estimatedVerificationPeriod(`2026-${first}`, `A-12${digit}-BC`, 'Distrito Federal'),
+      estimatedVerificationPeriod(`2026-${first}`, `A-12${digit}-BC`, 'Distrito Federal')?.label,
     ).toBe(period1);
-    expect(estimatedVerificationPeriod(`2026-${second}`, `ABC-12${digit}`, 'Edo. Méx.')).toBe(
-      period2,
-    );
+    expect(
+      estimatedVerificationPeriod(`2026-${second}`, `ABC-12${digit}`, 'Edo. Méx.')?.label,
+    ).toBe(period2);
   });
 
   it('includes the full two-month period across the current and following year', () => {
-    expect(estimatedVerificationPeriod('2026-12', 'ABC-120', 'CDMX')).toBe('noviembre–diciembre');
-    expect(estimatedVerificationPeriod('2027-01', 'ABC-125', 'CDMX')).toBe('enero–febrero');
-    expect(estimatedVerificationPeriod('2027-02', 'ABC-125', 'CDMX')).toBe('enero–febrero');
+    expect(estimatedVerificationPeriod('2026-12', 'ABC-120', 'CDMX')).toEqual({
+      label: 'noviembre–diciembre',
+      reminderOn: '2026-12-16',
+    });
+    const february = { label: 'enero–febrero', reminderOn: '2027-02-13' };
+    expect(estimatedVerificationPeriod('2027-01', 'ABC-125', 'CDMX')).toEqual(february);
+    expect(estimatedVerificationPeriod('2027-02', 'ABC-125', 'CDMX')).toEqual(february);
     expect(estimatedVerificationPeriod('2027-03', 'ABC-125', 'CDMX')).toBeNull();
+  });
+
+  it('uses 15 calendar days and handles 30-day months and leap years', () => {
+    expect(estimatedVerificationPeriod('2026-04', 'ABC-123', 'CDMX')?.reminderOn).toBe(
+      '2026-04-15',
+    );
+    expect(estimatedVerificationPeriod('2028-02', 'ABC-125', 'CDMX')?.reminderOn).toBe(
+      '2028-02-14',
+    );
   });
 
   it('requires a plausible plate and a supported, unambiguous state', () => {
