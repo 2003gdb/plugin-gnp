@@ -42,6 +42,12 @@ describe('client filter navigation', () => {
     expect(fetchPage).toHaveBeenCalledExactlyOnceWith(query, 1);
   });
 
+  it('waits for the server on opportunities: no loaded page holds them', () => {
+    const cache = createFilterCache({ query: all, page: filtered }, vi.fn());
+    expect(cache.peek({ ...all, opps: ['sin_gmm'] })).toBeUndefined();
+    expect(cache.peek({ ...all, view: 'polizas', opps: ['sin_gmm'] })).toBeUndefined();
+  });
+
   it('narrows the loaded list by ramo right away, before the server answers', () => {
     const row = {
       id: 'a',

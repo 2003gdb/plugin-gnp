@@ -2,7 +2,12 @@
 // /api/clientes. Anyone who is not an admin gets a plain 404, so the route is not revealed.
 import type { NextRequest } from 'next/server';
 import { currentAdmin, isUuid } from '@/lib/admin/admins';
-import { viewedAttention, viewedClients, viewedInsurers } from '@/lib/admin/view-as';
+import {
+  viewedAttention,
+  viewedClients,
+  viewedInsurers,
+  viewedOpportunities,
+} from '@/lib/admin/view-as';
 import { queryMatchingClientIds } from '@/lib/crm/clients-data';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { parseListQuery } from '@/lib/crm/list-query';
@@ -25,11 +30,12 @@ export async function GET(
   try {
     const filters = parseListQuery(query);
     if (query['metadatos'] === '1') {
-      const [insurers, { counts }] = await Promise.all([
+      const [insurers, opportunities, { counts }] = await Promise.all([
         viewedInsurers(agentId),
+        viewedOpportunities(agentId),
         viewedAttention(agentId, null),
       ]);
-      return Response.json({ insurers, counts }, { headers: NO_STORE });
+      return Response.json({ insurers, opportunities, counts }, { headers: NO_STORE });
     }
     if (query['coincidencias'] === '1') {
       const ids = await queryMatchingClientIds(createAdminClient(), agentId, filters);

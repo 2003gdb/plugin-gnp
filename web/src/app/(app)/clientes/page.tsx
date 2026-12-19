@@ -6,9 +6,13 @@ import type { PortalIssue } from '@/lib/engine-portal/result';
 import Link from 'next/link';
 import type { JSX } from 'react';
 import { ClientsPageView } from '@/components/crm/clients-page';
-import { loadAttentionQueue, toBotCaseRows } from '@/lib/crm/attention-queue-data';
+import {
+  loadAttentionInputs,
+  loadAttentionQueue,
+  toBotCaseRows,
+} from '@/lib/crm/attention-queue-data';
 import { loadClientDetail } from '@/lib/crm/client-detail-data';
-import { listClients, listInsurers } from '@/lib/crm/clients-data';
+import { listClients, listInsurers, listOpportunities } from '@/lib/crm/clients-data';
 import { loadAttention } from '@/lib/crm/attention';
 import { panelTab, parseListQuery } from '@/lib/crm/list-query';
 import { createClient } from '@/lib/supabase/server';
@@ -30,10 +34,14 @@ export default async function ClientesPage({
   const openId = typeof cliente === 'string' && UUID.test(cliente) ? cliente : null;
 
   const supabase = await createClient();
-  const [page, open, insurers, attention] = await Promise.all([
+  // Started now so the carrier and portfolio reads overlap with the list reads below.
+  const attentionInputs = loadAttentionInputs(agent.id);
+  attentionInputs.catch(() => undefined);
+  const [page, open, insurers, opportunities, attention] = await Promise.all([
     query.attention === null ? listClients(query, 0, supabase) : Promise.resolve(NO_PAGE),
     openId !== null ? loadClientDetail(openId, supabase) : Promise.resolve(null),
     listInsurers(supabase),
+    listOpportunities(supabase),
     loadAttention({
       db: supabase,
       agentId: agent.id,
@@ -45,6 +53,7 @@ export default async function ClientesPage({
   const attentionQueue = await loadAttentionQueue(agent.id, {
     hasBotEngine: access.value.hasBotEngine,
     botCases: toBotCaseRows(attention),
+    inputs: attentionInputs,
   });
   return (
     <ClientsPageView
@@ -57,6 +66,7 @@ export default async function ClientesPage({
       open={open}
       tab={panelTab(query, params['tab'])}
       insurers={insurers}
+      opportunities={opportunities}
     />
   );
 }

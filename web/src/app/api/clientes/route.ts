@@ -7,6 +7,7 @@ import { ISSUE_TEXT } from '@/lib/engine-portal/result';
 import { queryClients, queryInsurers, queryMatchingClientIds } from '@/lib/crm/clients-data';
 import { loadAttention } from '@/lib/crm/attention';
 import { createClient } from '@/lib/supabase/server';
+import { queryOpportunities } from '@/lib/crm/opportunities-data';
 import { parseListQuery } from '@/lib/crm/list-query';
 
 const MAX_OFFSET = 100_000;
@@ -37,11 +38,12 @@ export async function GET(request: NextRequest): Promise<Response> {
       hasBotEngine: access.value.hasBotEngine,
     };
     if (params['metadatos'] === '1') {
-      const [insurers, { counts }] = await Promise.all([
+      const [insurers, opportunities, { counts }] = await Promise.all([
         queryInsurers(db, access.value.agentId),
+        queryOpportunities(db, access.value.agentId),
         loadAttention({ ...attentionInput, filter: null }),
       ]);
-      return Response.json({ insurers, counts }, { headers });
+      return Response.json({ insurers, opportunities, counts }, { headers });
     }
     if (params['coincidencias'] === '1') {
       const ids = await queryMatchingClientIds(db, access.value.agentId, query);
@@ -54,7 +56,8 @@ export async function GET(request: NextRequest): Promise<Response> {
       });
       return Response.json({ rows, more: false, attention }, { headers });
     }
-    const carrierSnapshot = await loadCarrierPolicySnapshot(access.value.agentId);
+    // Not awaited: the clients read runs while the carrier reports load.
+    const carrierSnapshot = loadCarrierPolicySnapshot(access.value.agentId);
     return Response.json(
       await queryClients(db, access.value.agentId, { query, offset, carrierSnapshot }),
       { headers },

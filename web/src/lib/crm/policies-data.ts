@@ -49,8 +49,17 @@ async function fetchAllPolicies(
 export async function queryPolicies(
   db: SupabaseClient<Database>,
   agentId: string,
-  { query, snapshot, today }: { query: ListQuery; snapshot: CarrierPolicySnapshot; today: string },
+  {
+    query,
+    snapshot: snapshotLoad,
+    today,
+  }: {
+    query: ListQuery;
+    /** May still be loading: the policies read does not wait for it. */
+    snapshot: CarrierPolicySnapshot | Promise<CarrierPolicySnapshot>;
+    today: string;
+  },
 ): Promise<PolicyListRow[]> {
-  const raw = await fetchAllPolicies(db, agentId);
+  const [raw, snapshot] = await Promise.all([fetchAllPolicies(db, agentId), snapshotLoad]);
   return filterPolicyRows(buildPolicyRows(raw, { snapshot, today, q: query.q }), query);
 }

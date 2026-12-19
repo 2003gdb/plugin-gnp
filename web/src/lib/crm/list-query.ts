@@ -5,6 +5,7 @@ import type { ClientType, Line } from '@/types';
 import { REASONS, type Reason } from './attention-reasons';
 import { isPortfolioState, type PortfolioState } from './carrier-status';
 import { normalizeSearch } from './fuzzy';
+import { OPPORTUNITIES, type Opportunity } from './opportunities';
 
 /** The "Por atender" tab: every bot conversation that needs César, or one reason only. */
 export type AttentionFilter = 'todas' | Reason;
@@ -22,6 +23,8 @@ export interface ListQuery {
   line?: Line | null | undefined;
   /** The Pólizas tab (`?vista=polizas`): one row per policy instead of one per client. */
   view?: 'polizas' | null | undefined;
+  /** Sales opportunities (`?oportunidad=sin_gmm,sin_vida`): a client must have all of them. */
+  opps?: readonly Opportunity[] | undefined;
 }
 
 const first = (v: string | string[] | undefined): string | undefined =>
@@ -34,6 +37,12 @@ function parseAttention(value: string | undefined): AttentionFilter | null {
 
 const parseLine = (value: string | undefined): Line | null =>
   LINES.find((l) => l.value === value)?.value ?? null;
+
+/** Known opportunities only, each once, in the menu's order. */
+const parseOpps = (value: string | undefined): Opportunity[] => {
+  const picked = new Set((value ?? '').split(','));
+  return OPPORTUNITIES.map((o) => o.value).filter((o) => picked.has(o));
+};
 
 export function parseListQuery(params: Record<string, string | string[] | undefined>): ListQuery {
   const type = CLIENT_TYPES.find((t) => t.value === first(params['tipo']))?.value ?? null;
@@ -52,15 +61,17 @@ export function parseListQuery(params: Record<string, string | string[] | undefi
 /** Filters left out of the query when unset, so older links and tests keep their shape. */
 function optionalFilters(
   params: Record<string, string | string[] | undefined>,
-): Pick<ListQuery, 'estado' | 'line' | 'view'> {
+): Pick<ListQuery, 'estado' | 'line' | 'view' | 'opps'> {
   const rawEstado = first(params['estado']);
   const estado = isPortfolioState(rawEstado) ? rawEstado : null;
   const line = parseLine(first(params['ramo']));
   const view = first(params['vista']) === 'polizas' ? 'polizas' : null;
+  const opps = parseOpps(first(params['oportunidad']));
   return {
     ...(estado !== null ? { estado } : {}),
     ...(line !== null ? { line } : {}),
     ...(view !== null ? { view } : {}),
+    ...(opps.length > 0 ? { opps } : {}),
   };
 }
 
@@ -70,7 +81,11 @@ export const isFiltered = (query: ListQuery): boolean =>
   query.insurer !== null ||
   query.q !== '' ||
   (query.estado ?? null) !== null ||
-  (query.line ?? null) !== null;
+  (query.line ?? null) !== null ||
+  hasOpps(query);
+
+/** True when the list is narrowed to sales opportunities. */
+export const hasOpps = (query: ListQuery): boolean => (query.opps?.length ?? 0) > 0;
 
 /** The list page (/clientes, or an admin's "ver como") with this list state, plus the open client. */
 export function listHref(
@@ -89,6 +104,7 @@ export function listHref(
     ['estado', query.estado],
     ['ramo', query.line],
     ['vista', query.view],
+    ['oportunidad', hasOpps(query) ? query.opps?.join(',') : null],
     ['cliente', cliente],
     ['tab', tab === 'datos' && panelTab(query, undefined) === 'datos' ? null : tab],
   ];

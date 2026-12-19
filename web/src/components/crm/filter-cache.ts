@@ -1,7 +1,7 @@
 import type { Attention } from '@/lib/crm/attention';
 import type { ClientPage, ClientRow } from '@/lib/crm/client-types';
 import type { Reason } from '@/lib/crm/attention-reasons';
-import { ATTENTION_QUERY, listHref, type ListQuery } from '@/lib/crm/list-query';
+import { ATTENTION_QUERY, hasOpps, listHref, type ListQuery } from '@/lib/crm/list-query';
 import { filterPolicyRows } from '@/lib/crm/policies-list';
 
 export interface FilterPage extends ClientPage {
@@ -88,6 +88,8 @@ export function createFilterCache(
     const hit = get(query);
     if (hit !== undefined || query.attention === 'todas') return hit;
     if (query.attention !== null) return forReason(get(ATTENTION_QUERY), query.attention);
+    // Opportunities are worked out on the server: no broader page holds them.
+    if (hasOpps(query)) return undefined;
     if (query.view === 'polizas') return forPolicies(get(policiesBase(query)), query);
     return fromBroaderClients(query, partial);
   }

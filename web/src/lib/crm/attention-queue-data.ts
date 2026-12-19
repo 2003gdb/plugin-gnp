@@ -15,6 +15,7 @@ import {
   type AdminDb,
 } from './attention-observations-data';
 import { buildAttentionQueue } from './attention-queue';
+import { loadActiveObservations, type ActiveObservations } from './carrier-observations-cache';
 import type {
   AttentionQueue,
   BuildAttentionQueueInput,
@@ -35,11 +36,32 @@ function parseFollowupStatus(raw: string | null | undefined): 'contactado' | 'at
   return raw === 'contactado' ? 'contactado' : 'atendido';
 }
 
+/** One snapshot per kept set of observations: built once, shared by every request that reuses it. */
+const snapshots = new WeakMap<ActiveObservations, CarrierPolicySnapshot>();
+
+function snapshotOf(observations: ActiveObservations): CarrierPolicySnapshot {
+  const hit = snapshots.get(observations);
+  if (hit !== undefined) return hit;
+  const { receipts, renewals, cancellations, previousPending } = observations;
+  const snapshot = withUnconfirmedPayments(
+    buildCarrierPolicySnapshot([...receipts], [...renewals], [...cancellations]),
+    [...previousPending],
+  );
+  snapshots.set(observations, snapshot);
+  return snapshot;
+}
+
 async function loadSnapshot(
   agentId: string,
   policyNumbers?: readonly string[],
 ): Promise<CarrierPolicySnapshot> {
   const db = createAdminClient();
+  if (policyNumbers === undefined) {
+    const observations = await loadActiveObservations(db, agentId);
+    if (observations === null || observations.scope.rows.length === 0)
+      return EMPTY_CARRIER_SNAPSHOT;
+    return snapshotOf(observations);
+  }
   const scope = await fetchUploadScope(db, agentId);
   if (scope === null || scope.rows.length === 0) return EMPTY_CARRIER_SNAPSHOT;
   const [receipts, previousPending, renewals, cancellations] = await Promise.all([
@@ -220,41 +242,33 @@ export async function loadAttentionQueue(
     readonly hasBotEngine?: boolean | undefined;
     readonly botCases?: readonly QueueBotCaseRow[] | undefined;
     readonly today?: string | undefined;
+    /** Inputs already being loaded, so callers can start them alongside their own reads. */
+    readonly inputs?: Promise<AttentionInputs> | undefined;
   },
 ): Promise<AttentionQueue> {
   return buildAttentionQueue({
     today: options?.today,
-    ...(await loadAttentionInputs(agentId)),
+    ...(await (options?.inputs ?? loadAttentionInputs(agentId))),
     hasBotEngine: options?.hasBotEngine ?? false,
     botCases: options?.botCases,
   });
 }
 
+export type AttentionInputs = Omit<BuildAttentionQueueInput, 'today' | 'hasBotEngine' | 'botCases'>;
+
 /** The carrier and portfolio rows the attention queue is built from (also read by Finanzas). */
-export async function loadAttentionInputs(
-  agentId: string,
-): Promise<Omit<BuildAttentionQueueInput, 'today' | 'hasBotEngine' | 'botCases'>> {
+export async function loadAttentionInputs(agentId: string): Promise<AttentionInputs> {
   const db = createAdminClient();
-  const scope = await fetchUploadScope(db, agentId);
-  const [receipts, renewals, policyCancellations, portfolio] = await Promise.all([
-    scope === null
-      ? []
-      : fetchReceipts(
-          db,
-          { agentId, uploadIds: scope.receiptUploadIds },
-          scope.receiptCutoffByUpload,
-        ),
-    scope === null ? [] : fetchRenewals(db, { agentId, uploadIds: scope.renewalUploadIds }, scope.renewalCutoffByUpload),
-    scope === null
-      ? []
-      : fetchPolicyCancellations(db, { agentId, uploadIds: scope.cancellationUploadIds }),
-    fetchPortfolioTables(db, agentId, scope !== null),
+  const [observations, portfolio] = await Promise.all([
+    loadActiveObservations(db, agentId),
+    // Whether carrier tracking is installed only changes how followups are read: assume it is.
+    fetchPortfolioTables(db, agentId, true),
   ]);
   return {
-    uploads: scope?.rows ?? [],
-    receipts,
-    renewals,
-    policyCancellations,
+    uploads: observations?.scope.rows ?? [],
+    receipts: [...(observations?.receipts ?? [])],
+    renewals: [...(observations?.renewals ?? [])],
+    policyCancellations: [...(observations?.cancellations ?? [])],
     ...portfolio,
   };
 }

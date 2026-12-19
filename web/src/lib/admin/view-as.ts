@@ -5,6 +5,7 @@ import 'server-only';
 // session. Every view is logged. Owner edits record the owner as their author.
 import { cache } from 'react';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
+import type { AttentionInputs } from '@/lib/crm/attention-queue-data';
 import {
   loadAttentionQueue,
   loadCarrierPolicySnapshot,
@@ -14,6 +15,8 @@ import { queryClientRecord } from '@/lib/crm/client-detail-data';
 import { contactLinks } from '@/lib/crm/client-links';
 import { EMPTY_CONTACT_LINKS, type ClientDetail, type ClientPage } from '@/lib/crm/client-types';
 import { queryClients, queryInsurers } from '@/lib/crm/clients-data';
+import { queryOpportunities } from '@/lib/crm/opportunities-data';
+import type { Opportunity } from '@/lib/crm/opportunities';
 import { EMPTY_ATTENTION, loadAttention, type Attention } from '@/lib/crm/attention';
 import type { AttentionFilter, ListQuery } from '@/lib/crm/list-query';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -50,12 +53,17 @@ export async function viewedClients(
   query: ListQuery,
   offset: number,
 ): Promise<ClientPage> {
-  const carrierSnapshot = await loadCarrierPolicySnapshot(agentId);
+  const carrierSnapshot = loadCarrierPolicySnapshot(agentId);
   return queryClients(createAdminClient(), agentId, { query, offset, carrierSnapshot });
 }
 
 export function viewedInsurers(agentId: string): Promise<string[]> {
   return queryInsurers(createAdminClient(), agentId);
+}
+
+/** The sales opportunities among the viewed agent's clients, for the filter menu. */
+export function viewedOpportunities(agentId: string): Promise<Opportunity[]> {
+  return queryOpportunities(createAdminClient(), agentId);
 }
 
 /** The agent's conversational "Por atender" rows, or an empty queue when they use only CRM. */
@@ -78,10 +86,11 @@ export async function viewedAttention(
 export async function viewedAttentionQueue(
   agentId: string,
   attention: Attention,
+  inputs?: Promise<AttentionInputs>,
 ): Promise<AttentionQueue> {
   const botCases = toBotCaseRows(attention);
   const hasBotEngine = hasConfiguredWhatsapp(await viewedConnection(agentId));
-  return loadAttentionQueue(agentId, { hasBotEngine, botCases });
+  return loadAttentionQueue(agentId, { hasBotEngine, botCases, inputs });
 }
 
 /** The agent's client panel, with the agent's linked cases (read only). Commercial edits stay with the agent. */

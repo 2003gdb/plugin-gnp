@@ -44,6 +44,8 @@ interface Props {
   onListChange: () => void;
   initialTab: Tab;
   emptyText: string;
+  /** A newer list is loading: this one stays in place, dimmed and not clickable, until it arrives. */
+  stale?: boolean | undefined;
   /** The agent an admin is looking at ("ver como"); absent on the agent's own list. */
   viewAs?: string | undefined;
   /** Momento 2 4-milestone attention queue (urgent, next, contacted, done + upload freshness). */
@@ -255,6 +257,11 @@ export function ClientsView(props: Props): JSX.Element {
     details.change(panel.id, patch);
     if (details.detail?.id === panel.id) list.replace({ ...details.detail, ...patch });
   }
+  // The delay keeps quick loads from flashing.
+  const listClass =
+    props.stale === true
+      ? 'overflow-x-auto pointer-events-none opacity-50 transition-opacity delay-150 duration-200'
+      : 'overflow-x-auto';
   return (
     <>
       {props.query.attention !== null ? (
@@ -276,7 +283,7 @@ export function ClientsView(props: Props): JSX.Element {
         (props.policies ?? []).length === 0 ? (
           <p className="px-5 py-16 text-center text-[14px] text-neutral-400">{props.emptyText}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className={listClass} aria-busy={props.stale}>
             <PoliciesTable
               policies={props.policies ?? []}
               hrefFor={(id) => listHref(props.query, { path, cliente: id, tab: defaultTab })}
@@ -291,7 +298,7 @@ export function ClientsView(props: Props): JSX.Element {
       ) : list.rows.length === 0 ? (
         <p className="px-5 py-16 text-center text-[14px] text-neutral-400">{props.emptyText}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className={listClass} aria-busy={props.stale}>
           <ClientsTable
             clients={list.rows}
             hrefFor={(id) => listHref(props.query, { path, cliente: id, tab: defaultTab })}
