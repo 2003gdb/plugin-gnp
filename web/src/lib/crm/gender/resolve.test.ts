@@ -45,7 +45,28 @@ describe('gender suggestions', () => {
       source: 'cdmx',
     });
     expect(resolveGender({ firstNames: 'Cruz' })).toEqual({ kind: 'pending' });
-    expect(resolveGender({ firstNames: 'José' })).toEqual({ kind: 'pending' });
+    expect(resolveGender({ firstNames: 'Guadalupe' })).toEqual({ kind: 'pending' });
+    // The source undercounts José (it splits "María José"); alone it is a man's name.
+    expect(resolveGender({ firstNames: 'José' })).toEqual({
+      kind: 'suggestion',
+      gender: 'masculino',
+      source: 'cdmx',
+    });
+  });
+
+  it('gives a compound name the gender of its first name, as in José María and María José', () => {
+    const expected: [string, 'femenino' | 'masculino'][] = [
+      ['José Luis', 'masculino'],
+      ['José María', 'masculino'],
+      ['José de Jesús', 'masculino'],
+      ['María José', 'femenino'],
+      ['María de Jesús', 'femenino'],
+      ['Ma del Carmen Pilar', 'femenino'],
+      ['Guadalupe Fabiola', 'femenino'],
+      ['Karla Sinteticanombre', 'femenino'],
+    ];
+    for (const [firstNames, gender] of expected)
+      expect(resolveGender({ firstNames })).toEqual({ kind: 'suggestion', gender, source: 'cdmx' });
   });
 
   it('suggests for compound names only when every name agrees and abstains on conflicts or ambiguity', () => {
@@ -70,10 +91,9 @@ describe('gender suggestions', () => {
       source: 'cdmx',
     });
     for (const ambiguous of [
-      'José María',
-      'María José',
       'Gary Yoselin',
-      'Karla Sinteticanombre',
+      'Guadalupe Cruz',
+      'Guadalupe Sinteticanombre',
       'de Ana',
       'Ana M.',
     ])
