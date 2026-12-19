@@ -19,6 +19,19 @@ function Icon({ children }: { children: ReactNode }): JSX.Element {
   );
 }
 
+export const FemaleIcon = (): JSX.Element => (
+  <Icon>
+    <circle cx="12" cy="8" r="5" />
+    <path d="M12 13v8m-4-3h8" />
+  </Icon>
+);
+export const MaleIcon = (): JSX.Element => (
+  <Icon>
+    <circle cx="9" cy="15" r="5" />
+    <path d="m13 11 7-7m-6 0h6v6" />
+  </Icon>
+);
+
 export const UserIcon = (): JSX.Element => (
   <Icon>
     <circle cx="12" cy="8" r="4" />
