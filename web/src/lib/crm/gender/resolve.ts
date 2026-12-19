@@ -1,6 +1,6 @@
 import { cdmxCompoundGender, cdmxGender } from './cdmx';
 import { documentGender, type GenderDocuments } from './document';
-import { parseGivenNames, type Gender } from './rules';
+import { isConnector, parseGivenNames, type Gender } from './rules';
 
 export type { Gender } from './rules';
 
@@ -36,7 +36,7 @@ function resolveName(
   sources: GenderSources,
 ): GenderResolution {
   const names = parseGivenNames(firstNames ?? '');
-  if (names === null) return pending;
+  if (names === null || names.some(isConnector)) return pending;
   if (names.length === 1 && names[0] !== undefined) return resolveSingleName(names[0], sources);
   const agreed = sources.cdmx ? cdmxCompoundGender(names) : undefined;
   return agreed === undefined ? pending : { kind: 'suggestion', gender: agreed, source: 'cdmx' };
