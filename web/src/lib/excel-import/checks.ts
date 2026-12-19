@@ -1,6 +1,5 @@
-// Facts read from one Excel row and the "⚠ revisar" notes it deserves. Nothing is corrected:
-// values stay as written and a note says what looks off.
-import type { SourceRow } from './sheet.ts';
+// Facts read from one Excel row. Deductions live in deduce.ts; rowNotes() is for operator CLI summaries only.
+import { normKey, type SourceRow } from './sheet.ts';
 
 export const K = {
   nombre: 'NOMBRE TIT',
@@ -36,11 +35,60 @@ function cellOf(row: SourceRow, key: string): SourceRow['cells'][number] | undef
   return row.cells.find((c) => c.key === key);
 }
 
-const RFC = /^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/u;
+const RFC = /^[A-ZÑ&]{3,4}(\d{6})[A-Z0-9]{3}$/u;
 /** Letters and birth date only: the RFC is missing its 3-character homoclave. */
-const RFC_BASE = /^[A-ZÑ&]{3,4}\d{6}$/u;
+const RFC_BASE = /^[A-ZÑ&]{3,4}(\d{6})$/u;
+
+function validYymmdd(digits: string): boolean {
+  const mm = Number(digits.slice(2, 4));
+  const dd = Number(digits.slice(4, 6));
+  if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return false;
+  // Use leap year 2000 so Feb 29 stays accepted for leap-year births.
+  const iso = `2000-${digits.slice(2, 4)}-${digits.slice(4, 6)}`;
+  const t = Date.parse(`${iso}T00:00:00Z`);
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === iso;
+}
+
 export function validRfc(rfc: string): boolean {
-  return RFC.test(rfc);
+  const m = RFC.exec(rfc);
+  return m !== null && validYymmdd(m[1] ?? '');
+}
+
+export function validRfcBase(rfc: string): boolean {
+  const m = RFC_BASE.exec(rfc);
+  return m !== null && validYymmdd(m[1] ?? '');
+}
+
+export function validRfcOrBase(rfc: string): boolean {
+  return validRfc(rfc) || validRfcBase(rfc);
+}
+
+/** First clean policy number between POLIZA ACTUAL and NUMERO DE POLIZA, rejecting JSON or placeholders. */
+const POLICY_PLACEHOLDERS = new Set([
+  'PENDIENTE',
+  'NUEVA',
+  'RENOVACION',
+  'NA',
+  'N/A',
+  'S/N',
+  'SN',
+  'SIN POLIZA',
+]);
+export function cleanPolicyNumber(raw: string): string | null {
+  const v = raw.trim();
+  if (v === '' || v.startsWith('{') || POLICY_PLACEHOLDERS.has(normKey(v))) return null;
+  return v.length <= 60 ? v : null;
+}
+
+export function policyNumberOf(row: SourceRow): string | null {
+  return cleanPolicyNumber(get(row, K.poliza)) ?? cleanPolicyNumber(get(row, K.numeroPoliza));
+}
+
+const CANCEL_TEXT_RE = /\b(CANCELAD[AO]|CANCELACION|CANCELAR|BAJA|NTU|ANULAD[AO])\b/u;
+
+export function isCancellationText(raw: string): boolean {
+  const key = normKey(raw);
+  return key !== '' && CANCEL_TEXT_RE.test(key);
 }
 
 export function phone10(row: SourceRow): string | null {
@@ -60,7 +108,9 @@ export function isDate(v: string): boolean {
 }
 
 export function cancelled(row: SourceRow): boolean {
-  return get(row, K.otCanc) !== '' || get(row, K.fechaCanc) !== '';
+  const ot = get(row, K.otCanc);
+  const fc = get(row, K.fechaCanc);
+  return isCancellationText(ot) || isCancellationText(fc) || isDate(fc);
 }
 
 function money(row: SourceRow, key: string): number | null {
@@ -124,7 +174,7 @@ export function rowNotes(row: SourceRow): string[] {
   if (isDate(ini) && isDate(fin) && fin <= ini)
     notes.push('el fin de vigencia no es posterior al inicio');
   notes.push(...identityNotes(row));
-  if (get(row, K.poliza) === '') notes.push('fila sin número de póliza');
+  if (policyNumberOf(row) === null) notes.push('fila sin número de póliza');
   if (
     row.cells.some(
       (c) => c.value.includes('[tarjeta eliminada]') || c.value.includes('[CVV eliminado]'),

@@ -58,8 +58,10 @@ function objectText(o: Record<string, unknown>): string {
     );
   }
   if ('result' in o) return scalar(o['result']);
+  // Formula objects without a cached result must never serialize as raw JSON.
+  if ('formula' in o || 'sharedFormula' in o) return '';
   if ('text' in o) return scalar(o['text']);
-  if ('error' in o) return scalar(o['error']);
+  if ('error' in o) return '';
   return JSON.stringify(o);
 }
 
@@ -73,8 +75,12 @@ function scalar(v: unknown): string {
 
 /** exceljs translates shared formulas, so every formula cell reports its own references. */
 function formulaOf(cell: Cell): string | null {
-  const f: unknown = cell.formula;
-  return typeof f === 'string' && f !== '' ? `=${f}` : null;
+  try {
+    const f: unknown = cell.formula;
+    return typeof f === 'string' && f !== '' ? `=${f}` : null;
+  } catch {
+    return null;
+  }
 }
 
 function headers(ws: Worksheet): Map<number, { key: string; title: string }> {
@@ -123,6 +129,39 @@ export function isIdentifierColumn(key: string): boolean {
   return IDENTIFIER_COLUMNS.has(base) || IDENTIFIER_PATTERN.test(base);
 }
 
+const ROW_ANCHOR_KEYS = new Set([
+  'NOMBRE TIT',
+  'PATERNO TIT',
+  'MATERNO TIT',
+  'NOMBRE COMPLETO DEL ASEGURADO',
+  'POLIZA ACTUAL',
+  'NUMERO DE POLIZA',
+  'SERIE',
+  'VIN',
+  'PLACAS',
+  'R.F.C. TIT',
+  'TEL.',
+]);
+
+/** Evaluates simple same-row formulas (=COL{row}, =0+COL{row}, =COL{row}*k) when Excel omitted <v>. */
+function resolveSimpleRowFormula(
+  formula: string,
+  rowNumber: number,
+  byCol: ReadonlyMap<string, string>,
+): string {
+  const m = /^=(?:0\+)?\$?([A-Z]+)\$?(\d+)(?:\*(\d+(?:\.\d+)?))?$/u.exec(
+    formula.replace(/\s+/gu, ''),
+  );
+  if (m === null || Number(m[2]) !== rowNumber) return '';
+  const ref = byCol.get(m[1] ?? '');
+  if (ref === undefined || ref === '') return '';
+  if (m[3] === undefined) return ref;
+  const num = Number(ref.replace(/[$\s,]/gu, ''));
+  const factor = Number(m[3]);
+  if (!Number.isFinite(num) || num <= 0 || !Number.isFinite(factor)) return '';
+  return String(Math.round(num * factor * 100) / 100);
+}
+
 export function parseSheet(ws: Worksheet): ParsedSheet {
   const head = headers(ws);
   const records: SourceRow[] = [];
@@ -134,23 +173,45 @@ export function parseSheet(ws: Worksheet): ParsedSheet {
     if (rowNumber <= HEADER_ROWS[1]) return;
     const cells: SourceCell[] = [];
     const typed: SourceCell[] = [];
+    const pendingFormulas: { col: string; key: string; title: string; formula: string }[] = [];
+    const valueByCol = new Map<string, string>();
     row.eachCell({ includeEmpty: false }, (cell, col) => {
       const letter = ws.getColumn(col).letter;
       const h = head.get(col) ?? { key: `COLUMNA ${letter}`, title: `Columna ${letter}` };
       const formula = formulaOf(cell);
       const plain = scalar(cell.value);
-      if (plain === '') return;
+      if (plain === '') {
+        if (formula !== null) {
+          pendingFormulas.push({ col: letter, key: h.key, title: h.title, formula });
+        }
+        return;
+      }
       const { text, redacted } = isIdentifierColumn(h.key)
         ? { text: plain, redacted: false }
         : redactCard(plain);
       if (redacted) redactedCells += 1;
       const source: SourceCell = { col: letter, key: h.key, title: h.title, value: text, formula };
       cells.push(source);
+      valueByCol.set(letter, text);
       if (!isIndexColumn(col, h.key) && formula === null) typed.push(source);
     });
+    for (const pf of pendingFormulas) {
+      const evaluated = resolveSimpleRowFormula(pf.formula, rowNumber, valueByCol);
+      if (evaluated !== '') {
+        cells.push({
+          col: pf.col,
+          key: pf.key,
+          title: pf.title,
+          value: evaluated,
+          formula: pf.formula,
+        });
+        valueByCol.set(pf.col, evaluated);
+      }
+    }
     totalCells += cells.length;
-    // A client row has many typed values; a template row has at most one pre-filled default.
-    if (typed.length >= 2) records.push({ sheet: ws.name, row: rowNumber, cells });
+    const hasAnchor = cells.some((c) => ROW_ANCHOR_KEYS.has(c.key) && c.value !== '');
+    // A client row has typed values and an identity/policy/vehicle anchor; template rows do not.
+    if (typed.length >= 2 && hasAnchor) records.push({ sheet: ws.name, row: rowNumber, cells });
     else {
       noiseCells += cells.length;
       for (const c of typed) singles.push({ row: rowNumber, key: c.key, value: c.value });

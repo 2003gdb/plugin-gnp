@@ -41,6 +41,7 @@ export const MERGEABLE_VEHICLE_FIELDS = [
   ['origin', 'Procedencia'],
   ['use', 'Uso'],
   ['circulation_state', 'Estado donde circula'],
+  ['verification_due_on', 'Próxima verificación'],
   ['gnp_catalog_key', 'Clave GNP'],
 ] as const;
 

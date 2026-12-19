@@ -1,5 +1,4 @@
 import { useId, useState, type JSX, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
 import { fieldDef } from '@/lib/crm/portfolio-fields';
 import type { ClientDocumentView, PolicyView } from '@/lib/crm/portfolio-types';
 import { ListIcon } from '../icons';
@@ -9,7 +8,6 @@ import { FieldRow } from './edit-field';
 import {
   DETAIL_TAB_SECTIONS,
   DetailTabBar,
-  tabOfSection,
   tabPanelId,
   tabButtonId,
   type DetailTab,
@@ -17,7 +15,6 @@ import {
 } from './policy-detail-tabs';
 import { PolicyReceiptsPanel } from './policy-receipt-history';
 import { buildReceiptHistory, formatShortDateMx } from './policy-receipts';
-import { ReviewBanner, usePolicyReviewFlow } from './policy-review-flow';
 import { POLICY_DETAIL_SECTIONS } from './policy-sections';
 import { PortfolioKeyValues } from './section';
 
@@ -72,47 +69,18 @@ function CancellationDetails({
   );
 }
 
-function ExcelExtras({
-  policy,
-  reviewId,
-  importNotes,
-}: {
-  policy: PolicyView;
-  reviewId: string;
-  importNotes: readonly string[] | undefined;
-}): JSX.Element {
+function AdditionalPolicyData({ policy }: { policy: PolicyView }): JSX.Element {
   return (
-    <FormSection title="Datos del Excel" Icon={ListIcon}>
+    <FormSection title="Datos adicionales" Icon={ListIcon}>
       <PortfolioKeyValues title="Agente" value={policy.agent_info} />
-      <PortfolioKeyValues title="Más datos del Excel" value={policy.extra} />
-      {importNotes === undefined ? null : (
-        <div
-          id={`${reviewId}-import`}
-          tabIndex={-1}
-          className="scroll-m-4 rounded pt-2 text-xs text-neutral-700 focus:outline-2 focus:outline-red-600"
-        >
-          <p className="font-semibold">Notas de la importación</p>
-          <ul className="mt-1 list-disc space-y-1 pl-4">
-            {importNotes.map((note) => (
-              <li key={note}>{note}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <PortfolioKeyValues title="Otros datos" value={policy.extra} />
     </FormSection>
   );
-}
-
-function tabOfField(field: string): DetailTabId {
-  const section = POLICY_DETAIL_SECTIONS.find(({ fields }) => fields.some((f) => f === field));
-  return section === undefined ? 'poliza' : tabOfSection(section.title);
 }
 
 export function PolicyDetailsForm({
   policy,
   people,
-  reviewId,
-  reviewNotes,
   cancelled,
   openCancellation,
   documents,
@@ -120,47 +88,19 @@ export function PolicyDetailsForm({
 }: {
   policy: PolicyView;
   people: ReactNode;
-  reviewId: string;
-  reviewNotes: ReadonlyMap<string, readonly string[]>;
   cancelled: boolean;
   openCancellation?: boolean | undefined;
   documents?: readonly ClientDocumentView[] | undefined;
   agentId?: string | undefined;
 }): JSX.Element {
   const target = { entity: 'policy' as const, id: policy.id, updatedAt: policy.updated_at };
-  const importNotes = reviewNotes.get('import');
   const receiptHistory = buildReceiptHistory(policy.carrier_receipts);
-  const hasExcelExtras =
-    hasKeyValues(policy.agent_info) || hasKeyValues(policy.extra) || importNotes !== undefined;
+  const hasAdditionalData = hasKeyValues(policy.agent_info) || hasKeyValues(policy.extra);
   const [tab, setTab] = useState<DetailTabId | null>(openCancellation === true ? 'poliza' : null);
   const tabsPrefix = useId();
-  const labelOf = (field: string): string => fieldLabel(field) ?? field;
-  const goTo = (field: string): void => {
-    flushSync(() => {
-      setTab(field === 'import' ? 'mas' : tabOfField(field));
-    });
-    const el = document.getElementById(`${reviewId}-${field}`);
-    el?.focus({ preventScroll: true });
-    el?.scrollIntoView({ block: 'nearest' });
-  };
-  const flow = usePolicyReviewFlow({
-    policyId: policy.id,
-    notes: cancelled ? new Map() : reviewNotes,
-    labelOf,
-    goTo,
-  });
-  const liveNotes = flow.active;
-  const flagged = liveNotes.size > 0;
   const notesByTab = new Map<DetailTabId, string[]>();
-  if (flagged) {
-    for (const [field, notes] of liveNotes) {
-      const id = field === 'import' ? 'mas' : tabOfField(field);
-      notesByTab.set(id, [...(notesByTab.get(id) ?? []), ...notes]);
-    }
-  }
   if (!cancelled && receiptHistory.some((r) => r.kind === 'conflicto_pago')) {
     notesByTab.set('recibos', [
-      ...(notesByTab.get('recibos') ?? []),
       'Un recibo pagado volvió a aparecer pendiente en un reporte posterior.',
     ]);
   }
@@ -169,7 +109,7 @@ export function PolicyDetailsForm({
     { id: 'cobro' as const },
     { id: 'recibos' as const },
     { id: 'observaciones' as const },
-    ...(hasExcelExtras ? [{ id: 'mas' as const }] : []),
+    ...(hasAdditionalData ? [{ id: 'mas' as const }] : []),
   ].map((t) => ({
     ...t,
     notes: notesByTab.get(t.id),
@@ -186,25 +126,12 @@ export function PolicyDetailsForm({
     const def = fieldDef('policy', field);
     if (def === undefined) return null;
     const label = fieldLabel(field) ?? def.label;
-    const notes = liveNotes.get(field);
     const help = FIELD_HELP[field];
-    const wide = field === 'beneficiary_clause' || field === 'observations' || notes !== undefined;
+    const wide = field === 'beneficiary_clause' || field === 'observations';
     return (
-      <div
-        key={field}
-        id={notes === undefined ? undefined : `${reviewId}-${field}`}
-        tabIndex={notes === undefined ? undefined : -1}
-        className={`min-w-0 ${wide ? 'col-span-full' : ''} ${notes === undefined ? '' : 'scroll-m-4 rounded-md focus:outline-2 focus:outline-offset-2 focus:outline-red-600'}`}
-      >
+      <div key={field} className={`min-w-0 ${wide ? 'col-span-full' : ''}`}>
         <FieldRow def={{ ...def, label }} value={policy[field]} target={target} stacked />
         {help === undefined ? null : <p className="mt-1 px-2 text-xs text-neutral-600">{help}</p>}
-        {notes === undefined ? null : (
-          <ul className="mt-1 rounded-md bg-red-50 px-2 py-1 text-xs text-red-900 ring-1 ring-inset ring-red-200/80">
-            {notes.map((note) => (
-              <li key={note}>{note}</li>
-            ))}
-          </ul>
-        )}
       </div>
     );
   }
@@ -214,9 +141,6 @@ export function PolicyDetailsForm({
       <DetailTabBar tabs={tabs} active={tab} prefix={tabsPrefix} onPick={setTab} />
       {tab === null ? null : (
         <div className="rounded-b-lg bg-neutral-50/40 px-3.5">
-          {flagged ? (
-            <ReviewBanner pending={flow.pending} labelOf={labelOf} onStart={flow.start} />
-          ) : null}
           {tabs
             .filter(({ id }) => id === tab)
             .map(({ id }) => (
@@ -249,12 +173,10 @@ export function PolicyDetailsForm({
                   <PolicyReceiptsPanel
                     insurer={policy.insurer}
                     rows={receiptHistory}
-                    excelReceipts={policy.receipts}
+                    registeredReceipts={policy.receipts}
                   />
                 ) : null}
-                {id === 'mas' ? (
-                  <ExcelExtras policy={policy} reviewId={reviewId} importNotes={importNotes} />
-                ) : null}
+                {id === 'mas' ? <AdditionalPolicyData policy={policy} /> : null}
               </div>
             ))}
         </div>
@@ -267,6 +189,12 @@ function hasKeyValues(value: unknown): boolean {
   return (
     typeof value === 'object' &&
     value !== null &&
-    Object.keys(value).some((key) => !key.startsWith('_'))
+    Object.entries(value).some(
+      ([key, val]) =>
+        !key.startsWith('_') &&
+        val !== null &&
+        val !== undefined &&
+        (typeof val !== 'string' || val.trim() !== ''),
+    )
   );
 }

@@ -60,22 +60,22 @@ export function PolicyReceiptHistory({
 export function PolicyReceiptsPanel({
   insurer,
   rows,
-  excelReceipts,
+  registeredReceipts,
 }: {
   readonly insurer: string;
   readonly rows: readonly ReceiptDisplayRow[];
-  readonly excelReceipts: PolicyView['receipts'];
+  readonly registeredReceipts: PolicyView['receipts'];
 }): JSX.Element {
-  const excel = Array.isArray(excelReceipts) ? excelReceipts : [];
-  const empty = rows.length === 0 && excel.length === 0;
+  const registered = Array.isArray(registeredReceipts) ? registeredReceipts : [];
+  const empty = rows.length === 0 && registered.length === 0;
   return (
     <div className="space-y-4 py-4">
       {rows.length > 0 ? <PolicyReceiptHistory insurer={insurer} rows={rows} /> : null}
-      {excel.length > 0 ? (
+      {registered.length > 0 ? (
         <PortfolioKeyValues
-          title="Recibos del Excel"
+          title="Recibos registrados"
           value={Object.fromEntries(
-            excel.map((r, i) => [`Recibo ${String(i + 1)}`, receiptText(r)]),
+            registered.map((r, i) => [`Recibo ${String(i + 1)}`, receiptText(r)]),
           )}
         />
       ) : null}

@@ -84,21 +84,21 @@ describe('buildPortfolio', () => {
     expect(counts.cells).toBe(rows.reduce((n, r) => n + r.cells.length, 0));
   });
 
-  it('makes one policy per row and one car per serie', () => {
-    expect(payload.policies).toHaveLength(4);
+  it('makes one policy per row with policy data and skips empty policy drafts while keeping the car', () => {
+    expect(payload.policies).toHaveLength(3);
     expect(payload.vehicles).toHaveLength(3);
     const ana = payload.policies.filter((p) => p.ref.startsWith('p:GNP'));
     expect(new Set(ana.map((p) => p.vehicle)).size).toBe(1);
   });
 
-  it('reads money and dates, and keeps what does not read in extra with a note', () => {
+  it('reads money and dates, consumes redundant NUMERO DE POLIZA, and never emits Excel review_notes', () => {
     const p6 = payload.policies.find((p) => p.ref === 'p:GNP!6');
     expect(p6?.fields['total_premium']).toBe(15763);
-    expect(p6?.fields['extra']).toMatchObject({ 'NUMERO DE POLIZA': '111' });
+    expect(p6?.fields['extra']).not.toHaveProperty('NUMERO DE POLIZA');
+    expect(p6?.fields['review_notes']).toEqual([]);
     const p7 = payload.policies.find((p) => p.ref === 'p:GNP!7');
     expect(p7?.fields['payment_date']).toBeNull();
-    expect(p7?.fields['extra']).toMatchObject({ 'FECHA DE PAGO': 'PENDIENTE' });
-    expect(notes(p7?.fields['review_notes'])).toMatch(/FECHA DE PAGO/);
+    expect(p7?.fields['review_notes']).toEqual([]);
   });
 
   it('groups people sharing a phone under the one who kept the WhatsApp', () => {
@@ -116,14 +116,11 @@ describe('buildPortfolio', () => {
     ]);
   });
 
-  it('turns a row without a name into a policy without contratante, and its contact goes away', () => {
+  it('omits empty policy drafts without number, dates or premium while keeping vehicle and dropping nameless contact', () => {
     const p10 = payload.policies.find((p) => p.ref === 'p:QUALITAS!10');
-    expect(p10?.people).toEqual([]);
+    expect(p10).toBeUndefined();
     expect(payload.drop_contacts).toHaveLength(1);
-    expect(notes(p10?.fields['review_notes'])).toMatch(/sin contratante/);
-    expect(notes(p10?.fields['review_notes'])).toMatch(/no parece nombre/);
-    expect(p10?.fields['extra']).toEqual({ 'CONDUCTOR HABITUAL': 'MENOR 25 AÑOS' });
-    expect(p10?.fields['agent_info']).toEqual({ OFICINA: 'CENTRO' });
+    expect(payload.vehicles.some((v) => v.ref === 'v:QUALITAS!10')).toBe(true);
   });
 
   it('fills the person from the newest row, with the postal code leading zero back', () => {

@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import type { JSX } from 'react';
 import { signOut } from '@/app/actions/session';
 import { Avatar } from '@/components/crm/avatar';
+import { CalendarIcon } from '@/components/crm/icons';
 import { listPaths } from '@/lib/crm/list-query';
 import type { AssistantStatus } from '@/lib/whatsapp/assistant-status';
 import { AssistantStatusCard } from './assistant-status';
@@ -16,6 +17,7 @@ function items(base: string) {
   return [
     // In "ver como" the case pages live next to the list (/casos) instead of under it.
     { href: `${base}/clientes`, also: `${base}/casos/`, label: 'Clientes', Icon: PeopleIcon },
+    { href: `${base}/calendario`, also: null, label: 'Calendario', Icon: CalendarIcon },
     { href: `${base}/finanzas`, also: null, label: 'Finanzas', Icon: FinanceIcon },
     { href: `${base}/ajustes`, also: null, label: 'Ajustes', Icon: GearIcon },
   ];
@@ -33,7 +35,11 @@ function NavLinks({ compact, base }: { compact: boolean; base: string }): JSX.El
             key={href}
             href={href}
             aria-current={active ? 'page' : undefined}
-            className={`press flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[14px] transition-colors ${
+            className={`press flex shrink-0 items-center rounded-lg py-1.5 transition-colors ${
+              compact
+                ? 'gap-1 px-1 text-[13px] max-sm:[&_svg]:size-3.5 sm:gap-2.5 sm:px-2.5 sm:text-sm'
+                : 'gap-2.5 px-2.5 text-sm'
+            } ${
               active
                 ? 'bg-neutral-900/[0.06] font-medium text-neutral-900'
                 : 'text-neutral-600 hover:bg-neutral-900/[0.04] hover:text-neutral-900'
@@ -115,7 +121,7 @@ export function Sidebar({
         </div>
       </aside>
 
-      <header className="material sticky top-0 z-20 flex items-center gap-1 overflow-x-auto border-b border-neutral-200/70 bg-neutral-100/80 px-3 py-2 backdrop-blur-xl md:hidden">
+      <header className="material sticky top-0 z-20 flex items-center gap-1 overflow-x-auto border-b border-neutral-200/70 bg-neutral-100/80 px-2 py-2 backdrop-blur-xl sm:px-3 md:hidden">
         {viewAs === undefined ? null : <BackToAdmin compact />}
         <NavLinks compact base={base} />
         <div className="ml-auto">

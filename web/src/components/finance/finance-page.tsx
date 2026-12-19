@@ -3,7 +3,7 @@
 import type { JSX } from 'react';
 import { loadFinance } from '@/lib/finance/finance-data';
 import { ATTENTION_QUERY, listHref, listPaths } from '@/lib/crm/list-query';
-import type { ClientPanelProps } from './finance-client';
+import type { ClientPanelProps } from '@/components/crm/use-client-panel';
 import { FinanceMonthsView } from './finance-months';
 import { SavingsStrip } from './savings-strip';
 
