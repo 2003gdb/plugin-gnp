@@ -13,7 +13,10 @@ import { listPaths } from './list-query';
 
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({}) }));
-vi.mock('./attention-observations-data', () => ({ allRows: () => Promise.resolve([]) }));
+const allCalendarRows = vi.hoisted(() =>
+  vi.fn<() => Promise<unknown[]>>(() => Promise.resolve([])),
+);
+vi.mock('./attention-observations-data', () => ({ allRows: allCalendarRows }));
 vi.mock('./attention-queue-data', () => ({
   loadAttentionInputs: () => Promise.resolve({}),
   loadAttentionQueue: () => Promise.resolve({ urgent: [], next: [task], contacted: [], done: [] }),
@@ -49,6 +52,48 @@ const entry = (item: AttentionTaskItem): QueueEntry => ({
 });
 
 describe('agent calendar', () => {
+  it('shows the verification reminder only in the closing month and preserves a recorded date', async () => {
+    const vehicle = {
+      id: 'vehicle-1',
+      brand: 'Auto',
+      sub_brand: 'Prueba',
+      model_year: 2020,
+      plates: 'ABC-120',
+      circulation_state: 'CDMX',
+      contacts: { name: 'Cliente' },
+      contact_id: 'client-id',
+      verification_due_on: null,
+    };
+    const load = (rawMonth: string) => {
+      allCalendarRows
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          vehicle,
+          { ...vehicle, id: 'vehicle-2', verification_due_on: '2026-12-22' },
+        ]);
+      return loadAgentCalendar({
+        agentId: 'agent-id',
+        rawMonth,
+        today,
+        readAttention: () =>
+          Promise.resolve({ counts: { te_busca: 0, cotizar: 0, pausa: 0 }, rows: [], info: {} }),
+      });
+    };
+    const november = await load('2026-11');
+    expect(november.estimatedVerifications).toHaveLength(1);
+    expect(november.events).toEqual([]);
+    const december = await load('2026-12');
+    expect(december.events).toMatchObject([
+      {
+        kind: 'verification',
+        date: '2026-12-16',
+        detail: 'Avisar de verificación · noviembre–diciembre · Auto Prueba 2020 ABC-120',
+        action: { contactId: 'client-id', tab: 'datos' },
+      },
+      { kind: 'verification', date: '2026-12-22' },
+    ]);
+  });
+
   it.each([
     ['mfa', []],
     ['unavailable', ['attention']],

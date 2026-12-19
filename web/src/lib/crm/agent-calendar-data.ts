@@ -124,6 +124,8 @@ export async function loadAgentCalendar({
       const label = vehicleLabel({ ...car, description: car.sub_brand ?? car.description });
       const owner = car.contacts?.name ?? '';
       const title = owner !== '' ? owner : label !== '' ? label : 'Auto';
+      const action =
+        car.contact_id === null ? null : { contactId: car.contact_id, tab: 'datos' as const };
       if (car.verification_due_on === null) {
         const period = estimatedVerificationPeriod(month, car.plates, car.circulation_state);
         if (period !== null) {
@@ -132,8 +134,18 @@ export async function loadAgentCalendar({
             contactId: car.contact_id,
             title,
             vehicle: owner !== '' ? label : '',
-            period,
+            period: period.label,
           });
+          if (action !== null && calendarMonth(period.reminderOn) === month) {
+            events.push({
+              id: `verification-reminder:${car.id}`,
+              kind: 'verification',
+              date: period.reminderOn,
+              title,
+              detail: ['Avisar de verificación', period.label, label].filter(Boolean).join(' · '),
+              action,
+            });
+          }
         }
         continue;
       }
@@ -144,7 +156,7 @@ export async function loadAgentCalendar({
         date: car.verification_due_on,
         title,
         detail: owner !== '' && label !== '' ? `Verificación · ${label}` : 'Verificación vehicular',
-        action: car.contact_id === null ? null : { contactId: car.contact_id, tab: 'datos' },
+        action,
       });
     }
   } else {

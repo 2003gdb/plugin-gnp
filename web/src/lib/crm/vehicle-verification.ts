@@ -1,3 +1,4 @@
+import { addCalendarDays } from './carrier-calendar';
 import { realPlateKey } from './vehicle-status';
 
 export interface EstimatedVerification {
@@ -41,7 +42,7 @@ export function estimatedVerificationPeriod(
   month: string,
   plates: string | null,
   circulationState: string | null,
-): string | null {
+): { label: string; reminderOn: string } | null {
   const state = circulationState
     ?.normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -60,5 +61,10 @@ export function estimatedVerificationPeriod(
   if (firstMonth === undefined) return null;
   const start = firstMonth + (visibleMonth >= 6 ? 6 : 0);
   if (visibleMonth !== start && visibleMonth !== start + 1) return null;
-  return months.slice(start, start + 2).join('–');
+  const year = Number(month.slice(0, 4));
+  const end = new Date(Date.UTC(year, start + 2, 0)).toISOString().slice(0, 10);
+  return {
+    label: months.slice(start, start + 2).join('–'),
+    reminderOn: addCalendarDays(end, -15),
+  };
 }
