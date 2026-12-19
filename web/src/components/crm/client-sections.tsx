@@ -4,7 +4,7 @@
 // them, what they do, health and retirement, identity, tax data and public office. A CURP or RFC that
 // checks out fills the empty identity fields by itself in the database (contacts_identity); what an
 // unchecked one suggests is offered in one click.
-import { useState, type JSX } from 'react';
+import { Fragment, useState, type JSX } from 'react';
 import type { ClientDetail } from '@/lib/crm/client-types';
 import { mexicoToday } from '@/lib/crm/carrier-status';
 import { identityHints, type IdentityHints } from '@/lib/crm/identity-hints';
@@ -26,7 +26,6 @@ import {
   NoteIcon,
   PhoneIcon,
   ReceiptIcon,
-  UserIcon,
 } from './icons';
 import { FieldRow } from './portfolio/edit-field';
 import { formatShortDateMx } from './portfolio/policy-receipts';
@@ -55,10 +54,10 @@ const HEALTH = [
   'retirement',
   'retirement_other',
 ] as const;
+// Right after the name, in the same section (owner, 2026-12-19).
 const IDENTITY = [
-  'rfc',
-  // Gender sits top right, beside the RFC (owner, 2026-12-19).
   'gender',
+  'rfc',
   'birth_date',
   'person_type',
   'curp',
@@ -148,10 +147,13 @@ function Fields(props: {
   version: number;
   lead?: JSX.Element | null;
   viewAs?: string | undefined;
+  /** Inside a grid the caller already draws (the name's, in Datos personales). */
+  inline?: boolean;
 }): JSX.Element {
   const row: Record<string, unknown> = props.person;
+  const Grid = props.inline === true ? Fragment : 'div';
   return (
-    <div className={FIELD_GRID}>
+    <Grid {...(props.inline === true ? {} : { className: FIELD_GRID })}>
       {props.lead}
       {props.names.map((name) => {
         const def = fieldDef('contact', name);
@@ -184,7 +186,7 @@ function Fields(props: {
           />
         );
       })}
-    </div>
+    </Grid>
   );
 }
 
@@ -199,23 +201,23 @@ export function ClientSections(props: Props): JSX.Element {
       <FormSection title="Notas" Icon={NoteIcon}>
         <ClientNotes person={person} target={target} />
       </FormSection>
-      <FormSection title="Relación comercial" Icon={UserIcon}>
-        <ClientDetails detail={props.detail} />
-      </FormSection>
       <FormSection title="Datos personales" Icon={IdCardIcon}>
-        <Fields
-          names={moral ? [...IDENTITY, ...COMPANY] : IDENTITY}
-          {...common}
-          lead={
-            <HintsBar
-              person={person}
-              target={target}
-              onSaved={() => {
-                setVersion((v) => v + 1);
-              }}
-            />
-          }
-        />
+        <ClientDetails detail={props.detail}>
+          <Fields
+            inline
+            names={moral ? [...IDENTITY, ...COMPANY] : IDENTITY}
+            {...common}
+            lead={
+              <HintsBar
+                person={person}
+                target={target}
+                onSaved={() => {
+                  setVersion((v) => v + 1);
+                }}
+              />
+            }
+          />
+        </ClientDetails>
       </FormSection>
       <FormSection title="Contacto" Icon={PhoneIcon}>
         <Fields names={CONTACT} {...common} />
