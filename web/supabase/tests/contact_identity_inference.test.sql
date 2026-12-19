@@ -53,6 +53,22 @@ begin
   insert into public.contacts (agent_id, name, gender) values (a, 'Ana Pérez López', 'masculino') returning * into c;
   if c.gender <> 'masculino' then raise exception 'gender overwritten'; end if;
 
+  -- Compound given names with particles after José / María ("José de Jesús", "María de los Ángeles") match SAT's RFC initial.
+  insert into public.contacts (agent_id, name, first_names, last_name_1, last_name_2, rfc)
+  values (a, 'JOSE DE JESUS RAMIREZ GARCIA', 'JOSE DE JESUS', 'RAMIREZ', 'GARCIA', 'RAGJ6306156W5') returning * into c;
+  if c.fiscal_name is distinct from 'JOSE DE JESUS RAMIREZ GARCIA'
+    or c.birth_date is distinct from date '1963-06-15'
+    or c.person_type is distinct from 'fisica' then
+    raise exception 'compound given name RFC did not fill identity: %', row_to_json(c);
+  end if;
+
+  if not public.rfc_matches_name('MUVA850311PS1', 'MARIA DE LOS ANGELES', 'MUÑOZ', 'VALENCIA')
+    or not public.rfc_matches_name('VASC610721CL6', 'MA DEL CARMEN PILAR', 'VAZQUEZ', 'SANCHEZ')
+    or not public.rfc_matches_name('QUHR7406265B5', 'MARIA DEL ROCIO', 'QUIROZ', 'HURTADO')
+    or public.rfc_matches_name('RAGJ6306156W5', 'DE LA', 'RAMIREZ', 'GARCIA') then
+    raise exception 'rfc_matches_name particles';
+  end if;
+
   if not public.rfc_check_digit_ok('GODE561231GR8') or public.rfc_check_digit_ok('GODE561231GR9') then
     raise exception 'rfc check digit';
   end if;
