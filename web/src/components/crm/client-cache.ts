@@ -9,6 +9,7 @@ import type { FilterPage } from './filter-cache';
 import { REASONS } from '@/lib/crm/attention-reasons';
 import type { Portfolio } from '@/lib/crm/portfolio-types';
 import type { PolicyListRow } from '@/lib/crm/policies-list';
+import { isOpportunity } from '@/lib/crm/opportunities';
 
 const Detail = z.object({
   id: z.string(),
@@ -50,7 +51,11 @@ const Row = z.object({
 }) satisfies z.ZodType<ClientRow>;
 
 const Counts = z.record(z.enum(REASONS), z.number());
-const Metadata = z.object({ counts: Counts, insurers: z.array(z.string()) });
+const Metadata = z.object({
+  counts: Counts,
+  insurers: z.array(z.string()),
+  opportunities: z.array(z.string()).transform((values) => values.filter(isOpportunity)),
+});
 export async function loadListMetadata(api: string): Promise<z.infer<typeof Metadata>> {
   const response = await fetch(api + '?metadatos=1', { cache: 'no-store' });
   if (!response.ok) throw new Error('No se pudieron actualizar los filtros.');

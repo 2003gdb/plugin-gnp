@@ -1,25 +1,20 @@
 'use client';
 
 // The Cliente tab of Perfil, grouped by what the agent is doing: who they are to César, how to reach
-// them, what they do, health and retirement, identity, tax data and public office. Identity gaps
-// the CURP or RFC can fill are offered in one click; a missing birth date is saved by itself when
-// the RFC checks out (check digit and name letters).
-import { useEffect, useRef, useState, type JSX } from 'react';
+// them, what they do, health and retirement, identity, tax data and public office. A CURP or RFC that
+// checks out fills the empty identity fields by itself in the database (contacts_identity); what an
+// unchecked one suggests is offered in one click.
+import { Fragment, useState, type JSX } from 'react';
 import type { ClientDetail } from '@/lib/crm/client-types';
 import { mexicoToday } from '@/lib/crm/carrier-status';
-import {
-  birthDateFromRfc,
-  identityHints,
-  rfcCheckDigitOk,
-  rfcMatchesName,
-  type IdentityHints,
-} from '@/lib/crm/identity-hints';
+import { identityHints, type IdentityHints } from '@/lib/crm/identity-hints';
 import { fieldDef } from '@/lib/crm/portfolio-fields';
 import type { PersonView } from '@/lib/crm/portfolio-types';
 import { profileFieldShown } from '@/lib/crm/profile-questions';
 import { AgeField } from './age-field';
 import { ClientDetails } from './client-details';
 import { ClientNotes } from './client-notes';
+import { ContactGender } from './contact-gender';
 import { useContactEditing, type RowTarget } from './contact-editing';
 import { Button } from './controls/button';
 import { FIELD_GRID, FormSection } from './controls/form-section';
@@ -31,7 +26,6 @@ import {
   NoteIcon,
   PhoneIcon,
   ReceiptIcon,
-  UserIcon,
 } from './icons';
 import { FieldRow } from './portfolio/edit-field';
 import { formatShortDateMx } from './portfolio/policy-receipts';
@@ -45,6 +39,7 @@ interface Props {
   readonly detail: ClientDetail;
   readonly person: PersonView;
   readonly suggestions: Suggestions;
+  readonly viewAs?: string | undefined;
 }
 
 // Sections and fields follow how often they are filled (contacts: rfc, birth date, person type ~87%,
@@ -59,7 +54,9 @@ const HEALTH = [
   'retirement',
   'retirement_other',
 ] as const;
+// Right after the name, in the same section (owner, 2026-12-19).
 const IDENTITY = [
+  'gender',
   'rfc',
   'birth_date',
   'person_type',
@@ -72,14 +69,6 @@ const TAX = ['fiscal_name', 'fiscal_regime', 'fiscal_address_same'] as const;
 const PUBLIC_OFFICE = ['pep', 'pep_agency', 'pep_role'] as const;
 
 const PERSON_TYPE = { fisica: 'Persona física', moral: 'Persona moral' } as const;
-
-/** The birth date to save without asking: empty today and read from an RFC we can trust. */
-function rfcBirthDate(person: PersonView, today: string): string | undefined {
-  if ((person.birth_date ?? '') !== '') return undefined;
-  const rfc = person.rfc ?? '';
-  if (!rfcCheckDigitOk(rfc) || !rfcMatchesName(rfc, person)) return undefined;
-  return birthDateFromRfc(rfc, today) ?? undefined;
-}
 
 /** The empty identity fields the CURP / RFC can fill, as [field, value to save, text to show]. */
 export function pendingIdentityHints(
@@ -111,22 +100,7 @@ function HintsBar(props: {
   const editing = useContactEditing();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
-  const today = mexicoToday();
-  const auto = rfcBirthDate(props.person, today);
-  const items = pendingIdentityHints(props.person, identityHints(props.person, today)).filter(
-    ([field]) => auto === undefined || field !== 'birth_date',
-  );
-  const { person, target, onSaved } = props;
-  const tried = useRef<string>(undefined);
-  useEffect(() => {
-    const key = `${person.id}:${person.rfc ?? ''}`;
-    if (auto === undefined || editing.disabled || tried.current === key) return;
-    tried.current = key;
-    void editing.saveRow(target, 'birth_date', auto).then((res) => {
-      if (res.ok) onSaved();
-      else setError(res.error);
-    });
-  }, [auto, editing, person.id, person.rfc, target, onSaved]);
+  const items = pendingIdentityHints(props.person, identityHints(props.person, mexicoToday()));
   if (items.length === 0 || editing.disabled) return null;
   const source = (props.person.curp ?? '') !== '' ? 'CURP' : 'RFC';
   const apply = async (): Promise<void> => {
@@ -172,16 +146,29 @@ function Fields(props: {
   /** Changes after a hint is accepted, so the fields show what was saved. */
   version: number;
   lead?: JSX.Element | null;
+  viewAs?: string | undefined;
+  /** Inside a grid the caller already draws (the name's, in Datos personales). */
+  inline?: boolean;
 }): JSX.Element {
   const row: Record<string, unknown> = props.person;
+  const Grid = props.inline === true ? Fragment : 'div';
   return (
-    <div className={FIELD_GRID}>
+    <Grid {...(props.inline === true ? {} : { className: FIELD_GRID })}>
       {props.lead}
       {props.names.map((name) => {
         const def = fieldDef('contact', name);
         if (def === undefined || !profileFieldShown(name, row)) return null;
         if (name === 'age')
           return <AgeField key={name} person={props.person} target={props.target} />;
+        if (name === 'gender')
+          return (
+            <div key={name} className="grid min-w-0 content-start gap-0.5">
+              <span className="px-2 text-xs font-medium text-neutral-600">{def.label}</span>
+              <div>
+                <ContactGender person={props.person} viewAs={props.viewAs} />
+              </div>
+            </div>
+          );
         const list =
           name === 'business'
             ? props.suggestions?.business
@@ -199,7 +186,7 @@ function Fields(props: {
           />
         );
       })}
-    </div>
+    </Grid>
   );
 }
 
@@ -207,30 +194,30 @@ export function ClientSections(props: Props): JSX.Element {
   const { person } = props;
   const target: RowTarget = { entity: 'contact', id: person.id, updatedAt: person.updated_at };
   const [version, setVersion] = useState(0);
-  const common = { person, target, version };
+  const common = { person, target, version, viewAs: props.viewAs };
   const moral = person.person_type === 'moral';
   return (
     <div className="-mt-4">
       <FormSection title="Notas" Icon={NoteIcon}>
         <ClientNotes person={person} target={target} />
       </FormSection>
-      <FormSection title="Relación comercial" Icon={UserIcon}>
-        <ClientDetails detail={props.detail} />
-      </FormSection>
       <FormSection title="Datos personales" Icon={IdCardIcon}>
-        <Fields
-          names={moral ? [...IDENTITY, ...COMPANY] : IDENTITY}
-          {...common}
-          lead={
-            <HintsBar
-              person={person}
-              target={target}
-              onSaved={() => {
-                setVersion((v) => v + 1);
-              }}
-            />
-          }
-        />
+        <ClientDetails detail={props.detail}>
+          <Fields
+            inline
+            names={moral ? [...IDENTITY, ...COMPANY] : IDENTITY}
+            {...common}
+            lead={
+              <HintsBar
+                person={person}
+                target={target}
+                onSaved={() => {
+                  setVersion((v) => v + 1);
+                }}
+              />
+            }
+          />
+        </ClientDetails>
       </FormSection>
       <FormSection title="Contacto" Icon={PhoneIcon}>
         <Fields names={CONTACT} {...common} />

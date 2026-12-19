@@ -1,5 +1,5 @@
 'use client';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 import type { ClientDetail } from '@/lib/crm/client-types';
 import { fieldDef } from '@/lib/crm/portfolio-fields';
 import { useContactEditing } from './contact-editing';
@@ -11,7 +11,14 @@ import { TextProp } from './props';
 
 const NAME_FIELDS = ['first_names', 'last_name_1', 'last_name_2'] as const;
 
-export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element {
+/** The client's name and contracted lines; `children` go in between, in the same grid. */
+export function ClientDetails({
+  detail,
+  children,
+}: {
+  detail: ClientDetail;
+  children?: ReactNode;
+}): JSX.Element {
   const editing = useContactEditing();
   const person = detail.portfolio?.person;
   const needsReview =
@@ -46,6 +53,7 @@ export function ClientDetails({ detail }: { detail: ClientDetail }): JSX.Element
             );
           })
         )}
+        {children}
         <div className="col-span-full grid gap-1">
           <span className="px-2 text-xs font-medium text-neutral-600">Ramos contratados</span>
           {detail.lines.length === 0 ? (

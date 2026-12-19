@@ -12,19 +12,20 @@ vi.mock('server-only', () => ({}));
 const noop = (): void => undefined;
 
 describe('GenderButtons and GenderSelector', () => {
-  it('renders dashed suggestion when pending and confirmed state with checkmark when saved', () => {
+  it('shows an assumed gender filled like a saved one, and only the saved one with a checkmark', () => {
     const suggested = renderToStaticMarkup(
       createElement(GenderButtons, { value: null, hint: 'femenino', onChange: noop }),
     );
-    expect(suggested).toContain('aria-label="Sugerencia: Mujer. Confirmar"');
-    expect(suggested).toContain('border-dashed');
-    expect(suggested).toContain('aria-label="Confirmar: Hombre"');
-    expect(suggested).not.toContain('aria-pressed="true"');
+    expect(suggested).toContain('aria-label="Mujer (asumido). Guardar"');
+    expect(suggested).toContain('bg-pink-500');
+    expect(suggested).not.toContain('border-dashed');
+    expect(suggested).toContain('aria-label="Cambiar a Hombre"');
+    expect(suggested).toContain('aria-pressed="true"');
 
     const confirmed = renderToStaticMarkup(
       createElement(GenderButtons, { value: 'masculino', hint: 'femenino', onChange: noop }),
     );
-    expect(confirmed).toContain('aria-label="Hombre confirmado. Volver a pendiente"');
+    expect(confirmed).toContain('aria-label="Hombre. Quitar"');
     expect(confirmed).toContain('aria-pressed="true"');
     expect(confirmed).not.toContain('border-dashed');
   });
@@ -121,6 +122,7 @@ describe('HintsBar regression', () => {
       data: {},
       extra: {},
       search_text: null,
+      completeness: 0,
       created_at: '2026-12-18T00:00:00Z',
       updated_at: '2026-12-18T00:00:00Z',
     };

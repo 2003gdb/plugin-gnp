@@ -4,14 +4,14 @@
 // cancelled ones, a way to add a policy, and the follow-ups that belong to no policy.
 import type { JSX } from 'react';
 import { mexicoToday } from '@/lib/crm/carrier-status';
-import type { PolicyView, Portfolio } from '@/lib/crm/portfolio-types';
+import { orText, type PolicyView, type Portfolio } from '@/lib/crm/portfolio-types';
+import { vehicleModelLabel } from '@/lib/crm/vehicle-model';
 import type { FollowupStatusPatch, QueueEntry } from '../attention-v2/helpers';
 import { useContactEditing } from '../contact-editing';
 import { AddPolicy } from './add-policy';
 import { PolicyCard } from './policy-card';
 import { partitionClientFollowups } from './policy-followups';
 import { groupPolicies } from './policy-grouping';
-import { vehicleLabel } from './section';
 import { UnlinkedFollowupsSection } from './unlinked-followups';
 
 export function PortfolioDetails(props: {
@@ -26,7 +26,20 @@ export function PortfolioDetails(props: {
 }): JSX.Element {
   const { person, vehicles, policies } = props.portfolio;
   const today = mexicoToday();
-  const carName = new Map(vehicles.map((v) => [v.id, vehicleLabel(v)]));
+  const carModel = new Map(vehicles.map((v) => [v.id, vehicleModelLabel(v)]));
+  const carDetails = new Map(
+    vehicles.map((v) => [
+      v.id,
+      [[v.brand, v.description].filter((x) => x !== null).join(' '), v.model_year, v.plates]
+        .filter((x) => x !== null && x !== '')
+        .join(' · '),
+    ]),
+  );
+  const { main, members } = props.portfolio.group;
+  const insuredOptions = [person, ...(main === null ? [] : [main]), ...members].map((p) => ({
+    id: p.id,
+    name: orText(p.name, 'Sin nombre'),
+  }));
   const { byPolicyId, unlinked } = partitionClientFollowups(
     props.queueEntries ?? [],
     person.id,
@@ -60,7 +73,10 @@ export function PortfolioDetails(props: {
         personId={person.id}
         focused={targeted}
         openCancellation={targeted && props.policyTarget?.cancellation === true}
-        carName={policy.vehicle_id === null ? undefined : carName.get(policy.vehicle_id)}
+        carModel={policy.vehicle_id === null ? undefined : carModel.get(policy.vehicle_id)}
+        carDetails={policy.vehicle_id === null ? undefined : carDetails.get(policy.vehicle_id)}
+        insuredOptions={insuredOptions}
+        onPeopleChange={props.onDone}
         today={today}
         followups={byPolicyId.get(policy.id) ?? []}
         documents={(props.portfolio.documents ?? []).filter((doc) => doc.policy_id === policy.id)}

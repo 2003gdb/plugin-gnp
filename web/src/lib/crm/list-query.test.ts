@@ -115,6 +115,20 @@ describe('ramo filter', () => {
   });
 });
 
+describe('oportunidades filter', () => {
+  it('keeps known opportunities once in menu order, drops the rest, and round-trips', () => {
+    const query = parseListQuery({ oportunidad: 'sin_vida,barcos,sin_gmm,sin_vida' });
+    expect(query.opps).toEqual(['sin_gmm', 'sin_vida']);
+    expect(parseListQuery({ oportunidad: 'barcos' }).opps).toBeUndefined();
+    const href = listHref(query);
+    expect(href).toBe('/clientes?oportunidad=sin_gmm%2Csin_vida');
+    const params = Object.fromEntries(new URLSearchParams(href.split('?')[1]));
+    expect(parseListQuery(params).opps).toEqual(['sin_gmm', 'sin_vida']);
+    expect(isFiltered(query)).toBe(true);
+    expect(listHref({ ...query, opps: [] })).toBe('/clientes');
+  });
+});
+
 describe('pólizas view', () => {
   it('keeps the policies view in the URL and drops unknown views', () => {
     expect(parseListQuery({ vista: 'polizas' }).view).toBe('polizas');
