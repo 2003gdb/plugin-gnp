@@ -4,7 +4,7 @@ import { InfoTooltip } from '../info-tooltip';
 
 export type DetailTabId = 'poliza' | 'cobro' | 'recibos' | 'observaciones' | 'mas';
 
-// Section titles shown in each tab. Recibos and Más hold the carrier/Excel blocks, not form sections.
+// Section titles shown in each tab. Recibos and Más hold receipt history and additional data blocks.
 export const DETAIL_TAB_SECTIONS: Readonly<Record<DetailTabId, readonly string[]>> = {
   poliza: ['Datos de la póliza', 'Cancelación', 'Vigencia', 'Datos complementarios'],
   cobro: ['Cobro', 'Prima y comisión'],
@@ -99,7 +99,7 @@ export function DetailTabBar({
     <div
       role="group"
       aria-label="Detalles de la póliza"
-      className={`flex gap-1 overflow-x-auto overflow-y-hidden px-2${active === null ? '' : 'border-b border-neutral-200/70'}`}
+      className={`flex gap-1 overflow-x-auto overflow-y-hidden px-2 ${active === null ? '' : 'border-b border-neutral-200/70'}`}
     >
       {tabs.map((tab) => {
         const toggle = (): void => {
@@ -122,7 +122,7 @@ export function DetailTabBar({
             key={tab.id}
             content={
               <>
-                <span className="block font-semibold">Datos por revisar</span>
+                <span className="block font-semibold">Recibos por revisar</span>
                 <span role="list" className="mt-1 block max-h-40 list-disc overflow-y-auto pl-4">
                   {notes.map((note) => (
                     <span role="listitem" className="list-item" key={note}>

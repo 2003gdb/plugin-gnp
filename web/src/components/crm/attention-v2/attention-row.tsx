@@ -5,15 +5,10 @@
 import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import type { JSX } from 'react';
 import type { Tab } from '@/lib/crm/list-query';
-import { REJECTED_PAYMENT_LABEL, REPORTED_CANCELLATION_LABEL } from '../policy-state-pill';
-import { AttentionInfo } from './attention-info';
+import { AttentionPriorityGlyph, AttentionStatusTag } from './attention-status-tag';
 import { NAME_COLUMN, PolicyCell } from './attention-policy-cell';
 import { RowContactActions, type PhoneSavedPayload } from './attention-row-actions';
-import {
-  followupStatusInfo,
-  originalReasonLabel,
-  type QueueEntry,
-} from './helpers';
+import type { QueueEntry } from './helpers';
 
 export type { PhoneSavedPayload } from './attention-row-actions';
 
@@ -82,33 +77,6 @@ function ToggleCheckbox(props: {
   );
 }
 
-function PriorityGlyph({ entry }: { readonly entry: QueueEntry }): JSX.Element {
-  const toneClass =
-    entry.status === 'atendido'
-      ? 'bg-emerald-50 text-emerald-600'
-      : entry.status === 'contactado'
-        ? 'bg-sky-50 text-sky-600'
-        : entry.origin === 'urgent'
-          ? 'bg-red-50 text-red-600'
-          : 'bg-amber-50 text-amber-600';
-  const symbol =
-    entry.status === 'atendido'
-      ? '✓'
-      : entry.status === 'contactado'
-        ? '•'
-        : entry.origin === 'urgent'
-          ? '!'
-          : '•';
-  return (
-    <span
-      aria-hidden
-      className={`inline-flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-[3.5px] text-[10.5px] font-bold ${toneClass}`}
-    >
-      {symbol}
-    </span>
-  );
-}
-
 function ClientNameCell(props: {
   readonly entry: QueueEntry;
   readonly detailLabel: string | null;
@@ -171,44 +139,6 @@ function ClientNameCell(props: {
   return <span className={baseClass}>{label}</span>;
 }
 
-function StatusTag({ entry }: { readonly entry: QueueEntry }): JSX.Element {
-  const { category, shortTag } = entry.item;
-  if (entry.status === 'contactado') {
-    const reason = originalReasonLabel(entry.item);
-    return (
-      <AttentionInfo label={`Contactado · ${reason}`} text={followupStatusInfo(entry)}>
-        <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-sky-50 py-0.5 pr-2 pl-1.5 text-[11.5px] font-medium text-sky-800 ring-1 ring-inset ring-sky-200/80 tabular-nums">
-          <span aria-hidden className="h-[5.5px] w-[5.5px] rounded-full bg-sky-500" />
-          {reason}
-        </span>
-      </AttentionInfo>
-    );
-  }
-  const isDone = entry.status === 'atendido';
-  const dotClass = isDone
-    ? 'bg-emerald-500'
-    : entry.item.tone === 'red'
-      ? 'bg-red-500'
-      : 'bg-amber-500';
-  const text = isDone
-    ? 'Atendido'
-    : category === 'rechazo'
-      ? shortTag === 'Rechazo'
-        ? REJECTED_PAYMENT_LABEL
-        : shortTag
-      : category === 'cancelacion'
-        ? REPORTED_CANCELLATION_LABEL
-        : shortTag;
-  return (
-    <AttentionInfo label={text} text={followupStatusInfo(entry)}>
-      <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-neutral-100 py-0.5 pr-2 pl-1.5 text-[11.5px] font-medium text-neutral-600 tabular-nums">
-        <span aria-hidden className={`h-[5.5px] w-[5.5px] rounded-full ${dotClass}`} />
-        {text}
-      </span>
-    </AttentionInfo>
-  );
-}
-
 export function AttentionRow(props: AttentionRowProps): JSX.Element {
   const { entry, isCue, isCompleting, isLeaving, readOnly } = props;
   const checked = entry.status !== 'pendiente' || isCompleting;
@@ -222,7 +152,7 @@ export function AttentionRow(props: AttentionRowProps): JSX.Element {
         isLeaving ? '-translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
       }`}
     >
-      <PriorityGlyph entry={entry} />
+      <AttentionPriorityGlyph entry={entry} />
       <ToggleCheckbox
         clientName={entry.item.clientName}
         state={entry.status}
@@ -242,7 +172,7 @@ export function AttentionRow(props: AttentionRowProps): JSX.Element {
         onPrefetchClient={props.onPrefetchClient}
       />
       <PolicyCell entry={entry} />
-      <StatusTag entry={entry} />
+      <AttentionStatusTag entry={entry} />
       <RowContactActions {...props} />
     </li>
   );

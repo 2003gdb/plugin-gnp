@@ -119,6 +119,7 @@ function makePortfolio(documents: readonly ClientDocumentView[]): Portfolio {
         origin: 'residentes',
         use: null,
         circulation_state: null,
+        verification_due_on: null,
         gnp_catalog_key: null,
         insured: false,
         extra: {},

@@ -216,6 +216,7 @@ export const FIELDS: readonly FieldDef[] = [
     ],
     ['use', 'Uso', 'text', 60],
     ['circulation_state', 'Estado donde circula', 'text', 60],
+    ['verification_due_on', 'Próxima verificación', 'date'],
     ['gnp_catalog_key', 'Clave GNP', 'text', 40],
     ['insured', '¿Sigue asegurado?', 'bool', undefined, yesNo],
   ]),
