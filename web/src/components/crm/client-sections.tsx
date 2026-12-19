@@ -63,8 +63,9 @@ const HEALTH = [
 ] as const;
 const IDENTITY = [
   'rfc',
-  'birth_date',
+  // Gender sits top right, beside the RFC (owner, 2026-12-19).
   'gender',
+  'birth_date',
   'person_type',
   'curp',
   'nationality',
