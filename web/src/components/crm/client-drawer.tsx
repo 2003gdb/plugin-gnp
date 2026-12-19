@@ -9,7 +9,6 @@ import { Avatar } from './avatar';
 import { DetailsSkeleton } from './client-details';
 import { ClientProfile } from './client-profile';
 import { ContactEditing } from './contact-editing';
-import { ContactGender } from './contact-gender';
 import { ClientHistory } from './client-history';
 import { ContactPanels } from './contact-panels';
 import { useModalDialog } from './drawer-focus';
@@ -160,9 +159,6 @@ function DrawerContent(
           ? null
           : createPortal(
               <>
-                {props.detail.portfolio === null ? null : (
-                  <ContactGender person={props.detail.portfolio.person} viewAs={props.viewAs} />
-                )}
                 <SaveIndicator />
               </>,
               props.saveStatusTarget,

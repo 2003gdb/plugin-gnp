@@ -14,7 +14,7 @@ export function GenderIcon({ gender }: { readonly gender: string | null | undefi
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-label="Mujer"
-        className="inline-block shrink-0 text-rose-500"
+        className="inline-block shrink-0 text-pink-500"
       >
         <title>Mujer</title>
         <circle cx="8" cy="5.5" r="3.5" />

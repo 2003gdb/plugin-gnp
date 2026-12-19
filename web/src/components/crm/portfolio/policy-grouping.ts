@@ -2,6 +2,7 @@
 // whose name it is under, and how the tab groups policies (own, family, cancelled).
 import type { PolicyStatusInput } from '@/lib/crm/carrier-policy-status';
 import { classifyPolicy } from '@/lib/crm/carrier-status';
+import { INSURED_LINES } from '@/lib/crm/policy-lines';
 import { orText, type PolicyView } from '@/lib/crm/portfolio-types';
 import { LINES } from '@/types';
 import type { QueueEntry } from '../attention-v2/helpers';
@@ -16,6 +17,29 @@ export const lineLabel = (line: string | null, hasVehicle: boolean): string => {
   if (line === null) return hasVehicle ? 'Autos' : 'Póliza';
   return LINES.find((l) => l.value === line)?.label ?? line;
 };
+
+/** The person the agent picked as covered by the policy, if any. */
+export const insuredOf = (
+  policy: Pick<PolicyView, 'people'>,
+): PolicyView['people'][number] | undefined => policy.people.find((x) => x.role === 'asegurado');
+
+/**
+ * The card's heading: the car ("VW Jetta") for Autos, the covered person for Vida and Gastos médicos
+ * when it is someone other than this client, and the ramo otherwise.
+ */
+export function policyHeading(
+  policy: Pick<PolicyView, 'line' | 'vehicle_id' | 'people'>,
+  personId: string,
+  carModel: string | null | undefined,
+): string {
+  const ramo = lineLabel(policy.line, policy.vehicle_id !== null);
+  if (policy.vehicle_id !== null || policy.line === 'autos') return carModel ?? ramo;
+  if (policy.line === null || !INSURED_LINES.has(policy.line)) return ramo;
+  const insured = insuredOf(policy);
+  return insured === undefined || insured.contact_id === personId
+    ? ramo
+    : orText(insured.name, ramo);
+}
 
 export function resolvePolicyStateInput(
   policy: PolicyStatusInput & Pick<PolicyView, 'carrier_state'>,
