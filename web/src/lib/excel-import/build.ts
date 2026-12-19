@@ -1,6 +1,17 @@
 // Turns Excel rows into one CRM contact per person: name, phone, RFC and kind of client. Cars and
 // policies come next from portfolio.ts, which keeps every cell of every row.
-import { K, cancelled, fullName, get, isDate, phone10, rowNotes, validRfc } from './checks.ts';
+import {
+  K,
+  cancelled,
+  fullName,
+  get,
+  isDate,
+  phone10,
+  policyNumberOf,
+  rowNotes,
+  validRfc,
+  validRfcOrBase,
+} from './checks.ts';
 import type { Database, Json } from '../../types/database.ts';
 import { normKey } from './sheet.ts';
 import type { SourceRow } from './sheet.ts';
@@ -37,16 +48,37 @@ const where = (r: SourceRow): string => `${r.sheet}!${String(r.row)}`;
 const normRfc = (r: SourceRow): string => get(r, K.rfc).replace(/[\s-]/gu, '').toUpperCase();
 const nameKey = (r: SourceRow): string => fullName(r).toUpperCase().replace(/\s+/gu, ' ');
 
-/** Rows of the same person: same valid RFC, or same full name and phone (an RFC typed two ways). */
+const cleanRfcOf = (r: SourceRow): string => {
+  const raw = normRfc(r);
+  if (!validRfcOrBase(raw)) return '';
+  // Reject vehicle VIN/engine/plate values accidentally pasted into the RFC column.
+  const vehicleIds = [get(r, K.serie), get(r, 'MOTOR'), get(r, K.placas)].map((v) =>
+    v.replace(/[\s-]/gu, '').toUpperCase(),
+  );
+  return vehicleIds.includes(raw) ? '' : raw;
+};
+
+const rfcBaseKey = (rfc: string): string => {
+  const fisica = /^[A-ZÑ&]{4}\d{6}/u.exec(rfc);
+  if (fisica !== null) return fisica[0];
+  const moral = /^[A-ZÑ&]{3}\d{6}/u.exec(rfc);
+  return moral?.[0] ?? '';
+};
+
+/** Rows of the same person: same valid RFC, same full name + RFC base, or same full name + phone. */
 export function groupPeople(rows: readonly SourceRow[]): SourceRow[][] {
   const parent = rows.map((_, i) => i);
   const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i] ?? i)));
   const firstBy = new Map<string, number>();
   rows.forEach((r, i) => {
     const keys: string[] = [];
-    if (validRfc(normRfc(r))) keys.push(`rfc:${normRfc(r)}`);
+    const rfc = cleanRfcOf(r);
+    if (validRfc(rfc)) keys.push(`rfc:${rfc}`);
+    const name = nameKey(r);
+    const base = rfcBaseKey(rfc);
+    if (base !== '' && name !== '') keys.push(`rfcbase:${name}|${base}`);
     const tel = phone10(r);
-    if (tel !== null && nameKey(r) !== '') keys.push(`name:${nameKey(r)}|${tel}`);
+    if (tel !== null && name !== '') keys.push(`name:${name}|${tel}`);
     for (const k of keys) {
       const j = firstBy.get(k);
       if (j === undefined) firstBy.set(k, i);
@@ -59,14 +91,14 @@ export function groupPeople(rows: readonly SourceRow[]): SourceRow[][] {
 }
 
 function newest(rows: readonly SourceRow[]): SourceRow | undefined {
-  const withPolicy = rows.filter((r) => get(r, K.poliza) !== '');
+  const withPolicy = rows.filter((r) => policyNumberOf(r) !== null);
   const pool = withPolicy.filter((r) => !cancelled(r));
   const candidates = pool.length > 0 ? pool : withPolicy.length > 0 ? withPolicy : rows;
   return [...candidates].sort((a, b) => get(b, K.inicio).localeCompare(get(a, K.inicio)))[0];
 }
 
 function clientType(rows: readonly SourceRow[], today: string): ContactDraft['client_type'] {
-  const policies = rows.filter((r) => get(r, K.poliza) !== '');
+  const policies = rows.filter((r) => policyNumberOf(r) !== null);
   if (policies.some((r) => !cancelled(r) && isDate(get(r, K.fin)) && get(r, K.fin) >= today))
     return 'cliente';
   return policies.length > 0 ? 'antiguo_cliente' : 'prospecto';
@@ -86,10 +118,11 @@ export function draftContact(rows: readonly SourceRow[], input: BuildInput): Con
   const sorted = [...rows].sort((a, b) => get(b, K.inicio).localeCompare(get(a, K.inicio)));
   const notes = sorted.flatMap((r) => rowNotes(r).map((n) => `${where(r)}: ${n}`));
   const cells = sorted.map(where);
-  // The RFC with homoclave wins (César, 2026-12-01): the main row's if it has one, else the newest
-  // row's that does; only without any does the RFC stay as written (its rows are flagged).
-  const rfc = [main, ...sorted].map(normRfc).find(validRfc) ?? normRfc(main);
-  const homoclaves = new Set(sorted.map(normRfc).filter(validRfc));
+  // The RFC with homoclave wins: main row's if full, else newest row's full RFC, else valid 9-10 base;
+  // malformed values (VIN/engine/labels) are omitted as null.
+  const rfcs = [main, ...sorted].map(cleanRfcOf).filter((v) => v !== '');
+  const rfc = rfcs.find(validRfc) ?? rfcs[0] ?? '';
+  const homoclaves = new Set(rfcs.filter(validRfc));
   if (homoclaves.size > 1)
     notes.push(`${String(homoclaves.size)} RFC con homoclave distinta: confirmar cuál es`);
   const data = {

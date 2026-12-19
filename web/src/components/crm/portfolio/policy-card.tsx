@@ -2,7 +2,7 @@
 
 // One policy card of the Pólizas tab: insurer, ramo, number and state on top, then the policy's
 // follow-ups or its next payment, then the closed detail tabs.
-import { useEffect, useId, useRef, type JSX } from 'react';
+import { useEffect, useRef, type JSX } from 'react';
 import { formatPolicyNumber } from '@/lib/crm/policy-number';
 import { INSURED_LINES } from '@/lib/crm/policy-lines';
 import { orText, type ClientDocumentView, type PolicyView } from '@/lib/crm/portfolio-types';
@@ -30,7 +30,6 @@ import {
 } from './policy-grouping';
 import { PolicyInsuredPicker, type InsuredOption } from './policy-insured-picker';
 import { formatShortDateMx, nextUpcomingReceipt, paymentSummaryLabel } from './policy-receipts';
-import { policyReviewNotes } from './policy-review-notes';
 
 const ROLE: Record<string, string> = {
   contratante: 'Contratante',
@@ -73,8 +72,6 @@ export function PolicyCard(props: {
   const namesState = (label: string): boolean =>
     label === state.label || (cancelled && label === 'Cancelada');
   const stateLabel = state.label === 'Rechazo' ? REJECTED_PAYMENT_LABEL : state.label;
-  const reviewId = useId();
-  const reviewNotes = policyReviewNotes(p.review_notes, cancelled);
   const otherHolder = contratanteOfOtherPerson(p, props.personId);
   const heading = policyHeading(p, props.personId, props.carModel);
   const lineKey = p.line ?? (p.vehicle_id !== null ? 'autos' : null);
@@ -190,8 +187,6 @@ export function PolicyCard(props: {
         policy={p}
         openCancellation={props.openCancellation}
         cancelled={cancelled}
-        reviewId={reviewId}
-        reviewNotes={reviewNotes}
         documents={props.documents}
         agentId={props.agentId}
         people={

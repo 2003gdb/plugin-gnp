@@ -4,7 +4,14 @@
 import type { Json } from '../../types/database.ts';
 import type { ContactDraft } from './build.ts';
 import { insurerOf } from './build.ts';
-import { K, fullName, get, rowNotes } from './checks.ts';
+import { K, cleanPolicyNumber, fullName, get, isCancellationText } from './checks.ts';
+import {
+  deduceCorrectedVin,
+  deduceEndOn,
+  deducePaymentFrequency,
+  extractEmbeddedDate,
+  reconcilePremiums,
+} from './deduce.ts';
 import {
   cellAt,
   date,
@@ -17,7 +24,7 @@ import {
   text,
   type Read,
 } from './portfolio-values.ts';
-import type { SourceRow } from './sheet.ts';
+import { normKey, type SourceRow } from './sheet.ts';
 
 type Role = 'contratante' | 'conductor' | 'asegurado';
 type Fields = Record<string, Json>;
@@ -64,14 +71,13 @@ class RowReader {
     return cellAt(this.row, header)?.value ?? '';
   }
 
-  /** Reads a cell; on success it counts as used, otherwise it stays in extra with a note. */
+  /** Reads a cell; on success it counts as used, otherwise it is omitted cleanly. */
   take<T>(header: string, read: (raw: string) => Read<T>): T | null {
     const cell = cellAt(this.row, header);
     if (cell === undefined) return null;
     const out = read(cell.value);
     if (!out.ok) {
       this.unreadable += 1;
-      this.notes.push(`${cell.title}: no se pudo leer, quedó como texto en "Más datos"`);
       return null;
     }
     this.used.add(cell.key);
@@ -186,21 +192,50 @@ function personFields(rows: RowReader[], draft: ContactDraft, today: string): Fi
   };
 }
 
-function vehicleFields(r: RowReader): Fields {
+function vehicleFields(r: RowReader): { fields: Fields; vinRecoveredFrom: string | null } {
+  const rawVin = r.take(K.serie, upper(30));
+  const { vin, recoveredFrom } = deduceCorrectedVin(rawVin, [r.raw(K.fechaCanc), r.raw(K.otCanc)]);
   return {
-    vin: r.take(K.serie, upper(30)),
-    plates: r.take(K.placas, upper(15)),
-    engine_number: r.take('MOTOR', t(40)),
-    brand: r.take('MARCA', t(60)),
-    description: r.take('DESCRIPCION', t(200)),
-    model_year: r.take('MODELO', (raw) => integer(raw, 1900, 2100)),
-    use: r.take('USO DE LA UNIDAD', t(60)),
-    circulation_state: r.take('ESTADO DONDE CIRCULA', t(60)),
-    origin: 'residentes',
+    vinRecoveredFrom: recoveredFrom,
+    fields: {
+      vin,
+      plates: r.take(K.placas, upper(15)),
+      engine_number: r.take('MOTOR', t(40)),
+      brand: r.take('MARCA', t(60)),
+      description: r.take('DESCRIPCION', t(200)),
+      model_year: r.take('MODELO', (raw) => integer(raw, 1900, 2100)),
+      use: r.take('USO DE LA UNIDAD', t(60)),
+      circulation_state: r.take('ESTADO DONDE CIRCULA', t(60)),
+      origin: 'residentes',
+    },
   };
 }
 
-function policyFields(r: RowReader): Fields {
+const PAID_STATUS_WORDS = new Set(['PAGADA', 'PAGADO', 'LIQUIDADA', 'LIQUIDADO']);
+
+function readPolicyNumber(r: RowReader): string | null {
+  const actual = cleanPolicyNumber(r.raw(K.poliza));
+  if (actual !== null) {
+    r.use(K.poliza);
+    r.use(K.numeroPoliza);
+    return actual;
+  }
+  const alt = cleanPolicyNumber(r.raw(K.numeroPoliza));
+  if (alt !== null) {
+    r.use(K.numeroPoliza);
+    return alt;
+  }
+  return null;
+}
+
+function appendObservation(base: string | null, addition: string): string {
+  const trimmed = addition.trim();
+  if (trimmed === '') return base ?? '';
+  if (base === null || base.trim() === '') return trimmed;
+  return base.includes(trimmed) ? base : `${base}\n${trimmed}`;
+}
+
+function policyFields(r: RowReader, vinRecoveredFrom: string | null): Fields {
   const receipts = ['RECIBO 1', 'RECIBO 2', 'RECIBO 3', 'RECIBO 4'].flatMap((h, i) => {
     const v = r.raw(h);
     if (v === '') return [];
@@ -217,32 +252,148 @@ function policyFields(r: RowReader): Fields {
       },
     ),
   );
+
+  const line = r.take('RAMO', policyLine);
+  const policy_number = readPolicyNumber(r);
+  const previous_policy_number = r.take('POLIZA ANTERIOR', t(60));
+  const renewal_policy_number = r.take('POLIZA RENOVACION', t(60));
+  const issued_on = r.take('FECHA DE EMISION', (raw) => date(raw));
+  const start_on = r.take(K.inicio, (raw) => date(raw));
+  const rawEndOn = r.take(K.fin, (raw) => date(raw, start_on));
+  const new_or_renewal = r.take('NUEVA RENOVACION', t(40));
+  const product = r.take(K.producto, t(120));
+  const pkg = r.take(K.paquete, t(120));
+  const payments_count = r.take('NO. PAGOS', (raw) => integer(raw, 0, 120));
+
+  const rawNet = r.take(K.neta, money);
+  const rawFee = r.take(K.gastos, money);
+  const rawSurcharge = r.take(K.recargo, money);
+  const rawTax = r.take(K.iva, money);
+  const rawTotal = r.take(K.total, money);
+  const rawCommission = r.take(K.comision, money);
+  const commissionCell = cellAt(r.row, K.comision);
+  const netCell = cellAt(r.row, K.neta);
+
+  const rawOt = r.raw(K.otCanc);
+  const rawFechaCanc = r.raw(K.fechaCanc);
+  let observations = r.take('OBSERVACIONES', t(2000));
+
+  const paymentCells = r.row.cells.filter((c) => c.key.startsWith(K.formaPago));
+  for (const c of paymentCells) r.use(c.key);
+  const payment_frequency = deducePaymentFrequency(
+    paymentCells.map((c) => c.value),
+    {
+      paymentsCount: payments_count,
+      netPremium: rawNet,
+      surcharge: rawSurcharge,
+      totalPremium: rawTotal,
+      tax: rawTax,
+      fee: rawFee,
+      notesText: `${rawOt} ${observations ?? ''}`,
+    },
+  );
+
+  const end_on = deduceEndOn(start_on, rawEndOn, { line, paymentFrequency: payment_frequency });
+
+  const premiums = reconcilePremiums({
+    line,
+    paymentFrequency: payment_frequency,
+    net: rawNet,
+    fee: rawFee,
+    surcharge: rawSurcharge,
+    tax: rawTax,
+    total: rawTotal,
+    commission: rawCommission,
+    commissionFormula: commissionCell?.formula ?? null,
+    netCol: netCell?.col ?? null,
+  });
+
+  const commission_paid = r.take('PAGO DE COMISION', t(60));
+  let payment_status = r.take('ESTATUS DEL PAGO', t(60));
+  const rawPaymentDate = r.raw('FECHA DE PAGO');
+  let payment_date: string | null = null;
+  if (rawPaymentDate !== '') {
+    if (PAID_STATUS_WORDS.has(normKey(rawPaymentDate))) {
+      r.use('FECHA DE PAGO');
+      if (payment_status === null || normKey(payment_status) === 'PENDIENTE') {
+        payment_status = 'PAGADA';
+      }
+    } else {
+      payment_date = r.take('FECHA DE PAGO', (raw) => date(raw));
+    }
+  }
+
+  // Semantic cancellation handling: real cancellations populate cancel_ot/cancel_date; operational
+  // notes move to observations and recovered VINs are consumed cleanly.
+  let cancel_ot: string | null = null;
+  let cancel_date: string | null = null;
+  const parsedCancelDate = rawFechaCanc === '' ? null : date(rawFechaCanc);
+  const hasRealCancel =
+    isCancellationText(rawOt) ||
+    isCancellationText(rawFechaCanc) ||
+    (parsedCancelDate !== null && parsedCancelDate.ok && parsedCancelDate.value !== null);
+
+  if (hasRealCancel) {
+    cancel_ot = r.take(K.otCanc, t(200));
+    if (parsedCancelDate !== null && parsedCancelDate.ok && parsedCancelDate.value !== null) {
+      r.use(K.fechaCanc);
+      cancel_date = parsedCancelDate.value;
+    } else if (rawFechaCanc !== '' && vinRecoveredFrom === rawFechaCanc) {
+      r.use(K.fechaCanc);
+    } else if (isCancellationText(rawFechaCanc)) {
+      r.use(K.fechaCanc);
+      cancel_ot = cancel_ot ?? rawFechaCanc.trim().slice(0, 200);
+    }
+    if (cancel_date === null && cancel_ot !== null) {
+      cancel_date = extractEmbeddedDate(cancel_ot, start_on, end_on);
+    }
+  } else {
+    if (rawOt !== '') {
+      r.use(K.otCanc);
+      const isOnlySeriesFix = vinRecoveredFrom !== null && normKey(rawOt) === 'CORREGIR SERIE';
+      if (!isOnlySeriesFix && vinRecoveredFrom !== rawOt) {
+        const nextObs = appendObservation(observations, rawOt).slice(0, 2000);
+        observations = nextObs === '' ? null : nextObs;
+      }
+    }
+    if (rawFechaCanc !== '') {
+      r.use(K.fechaCanc);
+      if (vinRecoveredFrom !== rawFechaCanc && rawFechaCanc.trim().length > 0) {
+        const k = normKey(rawFechaCanc);
+        if (k !== 'CORREGIR SERIE') {
+          const nextObs = appendObservation(observations, rawFechaCanc).slice(0, 2000);
+          observations = nextObs === '' ? null : nextObs;
+        }
+      }
+    }
+  }
+
   return {
-    line: r.take('RAMO', policyLine),
+    line,
     insurer: insurerOf(r.row.sheet),
-    policy_number: r.take(K.poliza, t(60)) ?? r.take(K.numeroPoliza, t(60)),
-    previous_policy_number: r.take('POLIZA ANTERIOR', t(60)),
-    renewal_policy_number: r.take('POLIZA RENOVACION', t(60)),
-    issued_on: r.take('FECHA DE EMISION', date),
-    start_on: r.take(K.inicio, date),
-    end_on: r.take(K.fin, date),
-    new_or_renewal: r.take('NUEVA RENOVACION', t(40)),
-    product: r.take(K.producto, t(120)),
-    package: r.take(K.paquete, t(120)),
-    payment_frequency: r.take(K.formaPago, t(40)),
-    payments_count: r.take('NO. PAGOS', (raw) => integer(raw, 0, 120)),
-    net_premium: r.take(K.neta, money),
-    policy_fee: r.take(K.gastos, money),
-    installment_surcharge: r.take(K.recargo, money),
-    tax: r.take(K.iva, money),
-    total_premium: r.take(K.total, money),
-    commission: r.take(K.comision, money),
-    commission_paid: r.take('PAGO DE COMISION', t(60)),
-    payment_status: r.take('ESTATUS DEL PAGO', t(60)),
-    payment_date: r.take('FECHA DE PAGO', date),
-    cancel_ot: r.take(K.otCanc, t(200)),
-    cancel_date: r.take(K.fechaCanc, date),
-    observations: r.take('OBSERVACIONES', t(2000)),
+    policy_number,
+    previous_policy_number,
+    renewal_policy_number,
+    issued_on,
+    start_on,
+    end_on,
+    new_or_renewal,
+    product,
+    package: pkg,
+    payment_frequency,
+    payments_count,
+    net_premium: premiums.net,
+    policy_fee: premiums.fee,
+    installment_surcharge: premiums.surcharge,
+    tax: premiums.tax,
+    total_premium: premiums.total,
+    commission: premiums.commission,
+    commission_paid,
+    payment_status,
+    payment_date,
+    cancel_ot,
+    cancel_date,
+    observations,
     receipts,
     agent_info: agentInfo,
   };
@@ -256,7 +407,6 @@ function namedPeople(r: RowReader): { role: Role; name: string | null }[] {
     if (value.trim() === '') return;
     const same = nameBag(value) === titular;
     if (!same && !looksLikeName(value)) {
-      r.notes.push(`${role} nombrado con un texto que no parece nombre: revisar en "Más datos"`);
       return;
     }
     for (const h of headers) r.use(h);
@@ -307,10 +457,10 @@ function carKeyOf(r: RowReader): string {
   return plates === '' ? where(r.row) : plates;
 }
 
-/** One policy per row, its car when vehicle data is present (once per serie), and the people the row names. */
+/** One policy per row (when policy data exists), its car (once per serie), and named people. */
 function addRow(ctx: RowContext, r: RowReader): void {
   const { payload, person, cars, mainOf } = ctx;
-  const fields = vehicleFields(r);
+  const { fields, vinRecoveredFrom } = vehicleFields(r);
   let car: string | null = null;
   if (hasVehicleData(fields)) {
     const carKey = carKeyOf(r);
@@ -323,9 +473,17 @@ function addRow(ctx: RowContext, r: RowReader): void {
       car = existing;
     }
   }
+  const policy = policyFields(r, vinRecoveredFrom);
+  // Draft rows without policy number, coverage dates or premium keep only the contact and car.
+  const isEmptyPolicyDraft =
+    policy['policy_number'] === null &&
+    policy['start_on'] === null &&
+    policy['end_on'] === null &&
+    policy['total_premium'] === null;
+  if (isEmptyPolicyDraft) return;
+
   const people: { person: string; role: Role }[] = [];
   if (person !== null) people.push({ person, role: 'contratante' });
-  else r.notes.push('póliza sin contratante: falta saber de quién es');
   for (const named of namedPeople(r)) {
     if (named.name === null) {
       if (person !== null) people.push({ person, role: named.role });
@@ -336,15 +494,13 @@ function addRow(ctx: RowContext, r: RowReader): void {
     if (person !== null) payload.groups.push({ member: ref, main: mainOf.get(person) ?? person });
     people.push({ person: ref, role: named.role });
   }
-  const policy = policyFields(r);
-  r.notes.unshift(...rowNotes(r.row));
   const cells = Object.fromEntries(r.row.cells.map((c) => [c.title, c.value]));
   payload.policies.push({
     ref: `p:${where(r.row)}`,
     vehicle: car,
     fields: {
       ...policy,
-      review_notes: r.notes,
+      review_notes: [],
       extra: r.extra(),
       source: { sheet: r.row.sheet, row: r.row.row, cells },
     },

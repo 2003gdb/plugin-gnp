@@ -42,7 +42,9 @@ export function PortfolioSection(props: {
           <ChevronIcon />
         </span>
       </summary>
-      <div className="@container border-t border-neutral-100 px-3.5 pt-3 pb-4">{props.children}</div>
+      <div className="@container border-t border-neutral-100 px-3.5 pt-3 pb-4">
+        {props.children}
+      </div>
     </details>
   );
 }
@@ -98,7 +100,13 @@ export function PortfolioKeyValues({
   value: unknown;
 }): JSX.Element | null {
   if (typeof value !== 'object' || value === null) return null;
-  const entries = Object.entries(value).filter(([k]) => !k.startsWith('_'));
+  const entries = Object.entries(value).filter(
+    ([k, v]) =>
+      !k.startsWith('_') &&
+      v !== null &&
+      v !== undefined &&
+      (typeof v !== 'string' || v.trim() !== ''),
+  );
   if (entries.length === 0) return null;
   return (
     <div className="pt-2">

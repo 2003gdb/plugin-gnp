@@ -1,5 +1,5 @@
-// Reading single Excel values into typed fields. A value that does not read cleanly is never guessed:
-// the caller keeps the cell as written ("Más datos") and adds a review note.
+// Reading single Excel values into typed fields. Uses tolerant MX date parsing and clean omission on junk.
+import { parseTolerantDate } from './deduce.ts';
 import { normKey, type SourceRow } from './sheet.ts';
 
 export type Read<T> = { ok: true; value: T | null } | { ok: false };
@@ -33,17 +33,11 @@ export function integer(raw: string, min: number, max: number): Read<number> {
   return n >= min && n <= max ? { ok: true, value: n } : { ok: false };
 }
 
-export function date(raw: string): Read<string> {
+export function date(raw: string, anchorStartOn?: string | null): Read<string> {
   const typed = raw.trim();
   if (typed === '') return empty();
-  // Excel dates arrive as YYYY-MM-DD; a date typed as text in Mexico is DD/MM/YYYY.
-  const mx = /^(\d{2})\/(\d{2})\/(\d{4})$/u.exec(typed);
-  const v = mx === null ? typed : `${mx[3] ?? ''}-${mx[2] ?? ''}-${mx[1] ?? ''}`;
-  if (!/^\d{4}-\d{2}-\d{2}$/u.test(v)) return { ok: false };
-  const t = Date.parse(`${v}T00:00:00Z`);
-  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === v
-    ? { ok: true, value: v }
-    : { ok: false };
+  const parsed = parseTolerantDate(typed, anchorStartOn);
+  return parsed === null ? { ok: false } : { ok: true, value: parsed };
 }
 
 /** Mexican postal code: 5 digits. A 4-digit number lost its leading zero in Excel. */
@@ -90,10 +84,28 @@ export function nameBag(name: string): string {
     .join(' ');
 }
 
-/** Looks like a person's full name: two or more words, letters only. */
+const NON_NAME_WORDS = new Set([
+  'PAGADA',
+  'PAGADO',
+  'PENDIENTE',
+  'CANCELADA',
+  'CANCELADO',
+  'LIQUIDADA',
+  'RENOVACION',
+  'NUEVA',
+]);
+const CORPORATE_SUFFIX_RE =
+  /\b(S\.?A\.?\s+DE\s+C\.?V\.?|S\.?\s+DE\s+R\.?L\.?|S\.?C\.?|A\.?C\.?)\b/u;
+
+/** Looks like a person's full name (or Mexican company name): 2+ letter words, not status/codes. */
 export function looksLikeName(value: string): boolean {
-  const words = normKey(value)
-    .split(' ')
-    .filter((w) => w !== '');
-  return words.length >= 2 && words.every((w) => /^[A-ZÑ.]+$/u.test(w));
+  const key = normKey(value);
+  if (key === '' || NON_NAME_WORDS.has(key)) return false;
+  if (CORPORATE_SUFFIX_RE.test(key)) return true;
+  const words = key.split(' ').filter((w) => w !== '');
+  return (
+    words.length >= 2 &&
+    words.every((w) => /^[A-ZÑ.]+$/u.test(w)) &&
+    !words.every((w) => NON_NAME_WORDS.has(w))
+  );
 }
