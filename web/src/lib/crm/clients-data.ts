@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase/server';
 import { logger } from '@/platform/logger';
 import { requireCrmReader } from './agenda-session';
 import type { Database } from '@/types/database';
-import { searchPattern } from './list-query';
+import { hasOpps, searchPattern } from './list-query';
 import { rowPolicy } from './portfolio-types';
 import {
   classifyClient,
@@ -22,9 +22,11 @@ import type { ListQuery } from './list-query';
 import { queryPolicies } from './policies-data';
 import { contractedLines } from './policy-lines';
 import { clientAge } from './client-age';
-import { withDependents } from './client-dependents';
+import { loadDependentCounts, withDependents } from './client-dependents';
 import type { ClientPage, ClientRow } from './client-types';
 import { collectRanked, rankedClientIds } from './clients-ranked';
+import { opportunityIds, queryOpportunities } from './opportunities-data';
+import type { Opportunity } from './opportunities';
 
 export const PAGE_SIZE = 50;
 const STATE_SCAN_BATCH = 500;
@@ -183,6 +185,30 @@ async function searchRanking(db: Db, agentId: string, q: string): Promise<string
 }
 
 /**
+ * The list's ranked ids, or null for its normal order. A search ranks by closeness; opportunities
+ * narrow it (and rank by need when nothing is searched).
+ */
+async function listRanking(
+  db: Db,
+  agentId: string,
+  {
+    query,
+    snapshot,
+    today,
+  }: { query: ListQuery; snapshot: Promise<CarrierPolicySnapshot>; today: string },
+): Promise<string[] | null> {
+  const [search, opps] = await Promise.all([
+    searchRanking(db, agentId, query.q),
+    hasOpps(query)
+      ? opportunityIds(db, agentId, { opps: query.opps ?? [], snapshot, today })
+      : Promise.resolve(null),
+  ]);
+  if (opps === null || search === null) return search ?? opps;
+  const keep = new Set(opps);
+  return search.filter((id) => keep.has(id));
+}
+
+/**
  * One page of one agent's clients. When `query.estado` is set, evaluates all matching contacts
  * against their policies and latest carrier observations so state filtering and global urgency
  * sorting operate across the full portfolio (never truncated to 50 rows).
@@ -197,20 +223,34 @@ export async function queryClients(
   }: {
     query: ListQuery;
     offset: number;
-    carrierSnapshot?: CarrierPolicySnapshot | undefined;
+    /** May still be loading: the clients read does not wait for it. */
+    carrierSnapshot?: CarrierPolicySnapshot | Promise<CarrierPolicySnapshot> | undefined;
   },
 ): Promise<ClientPage> {
-  const snapshot = carrierSnapshot ?? EMPTY_CARRIER_SNAPSHOT;
+  const snapshotLoad = Promise.resolve(carrierSnapshot ?? EMPTY_CARRIER_SNAPSHOT);
+  // Awaited on every path below; this only keeps an early failure from going unhandled.
+  snapshotLoad.catch(() => undefined);
   const today = mexicoToday();
   if (query.view === 'polizas') {
-    const policies = await queryPolicies(db, agentId, { query, snapshot, today });
-    return { rows: [], more: false, policies };
+    const [policies, opps] = await Promise.all([
+      queryPolicies(db, agentId, { query, snapshot: snapshotLoad, today }),
+      hasOpps(query)
+        ? opportunityIds(db, agentId, { opps: query.opps ?? [], snapshot: snapshotLoad, today })
+        : Promise.resolve(null),
+    ]);
+    if (opps === null) return { rows: [], more: false, policies };
+    const keep = new Set(opps);
+    return { rows: [], more: false, policies: policies.filter((p) => keep.has(p.contactId)) };
   }
-  const ranking = await searchRanking(db, agentId, query.q);
+  const dependentsLoad = loadDependentCounts(db, agentId);
+  const ranking = await listRanking(db, agentId, { query, snapshot: snapshotLoad, today });
   const targetEstado = query.estado ?? null;
 
   if (targetEstado !== null) {
-    const all = await fetchContacts(db, agentId, { query, ranking, need: Infinity });
+    const [all, snapshot] = await Promise.all([
+      fetchContacts(db, agentId, { query, ranking, need: Infinity }),
+      snapshotLoad,
+    ]);
     const matched = all
       .map((raw) => classifyContactRow(raw, snapshot, today))
       .filter((entry) => entry.row.portfolioState === targetEstado);
@@ -225,24 +265,26 @@ export async function queryClients(
     }
     const slice = matched.slice(offset, offset + PAGE_SIZE);
     return {
-      rows: await withDependents(
-        db,
-        agentId,
+      rows: withDependents(
         slice.map((entry) => entry.row),
+        await dependentsLoad,
       ),
       more: matched.length > offset + PAGE_SIZE,
     };
   }
 
   // One extra row tells whether another page exists, without counting the table.
-  const data =
+  const [data, snapshot, dependents] = await Promise.all([
     ranking === null
-      ? await fetchContactRange(db, agentId, { query, from: offset, to: offset + PAGE_SIZE })
-      : (await fetchContacts(db, agentId, { query, ranking, need: offset + PAGE_SIZE + 1 })).slice(
-          offset,
-        );
+      ? fetchContactRange(db, agentId, { query, from: offset, to: offset + PAGE_SIZE })
+      : fetchContacts(db, agentId, { query, ranking, need: offset + PAGE_SIZE + 1 }).then((rows) =>
+          rows.slice(offset),
+        ),
+    snapshotLoad,
+    dependentsLoad,
+  ]);
   const rows = data.slice(0, PAGE_SIZE).map((raw) => classifyContactRow(raw, snapshot, today).row);
-  return { rows: await withDependents(db, agentId, rows), more: data.length > PAGE_SIZE };
+  return { rows: withDependents(rows, dependents), more: data.length > PAGE_SIZE };
 }
 
 /** Applies the same contact filters as Todos to the full set of eligible queue contacts. */
@@ -251,12 +293,17 @@ export async function queryMatchingClientIds(
   agentId: string,
   query: ListQuery,
 ): Promise<string[]> {
-  const ranking = await searchRanking(db, agentId, query.q);
-  const rows = await fetchContacts(db, agentId, { query, ranking, need: Infinity });
   const state = query.estado ?? null;
-  const snapshot =
-    state === null ? EMPTY_CARRIER_SNAPSHOT : await loadCarrierPolicySnapshot(agentId);
+  const snapshotLoad =
+    state === null && !hasOpps(query)
+      ? Promise.resolve(EMPTY_CARRIER_SNAPSHOT)
+      : loadCarrierPolicySnapshot(agentId);
   const today = mexicoToday();
+  const ranking = await listRanking(db, agentId, { query, snapshot: snapshotLoad, today });
+  const [rows, snapshot] = await Promise.all([
+    fetchContacts(db, agentId, { query, ranking, need: Infinity }),
+    snapshotLoad,
+  ]);
   return rows.flatMap((row) =>
     state === null || classifyContactRow(row, snapshot, today).row.portfolioState === state
       ? [row.id]
@@ -284,10 +331,8 @@ export async function listClients(
   supabase?: Supabase,
 ): Promise<ClientPage> {
   const reader = await requireCrmReader();
-  const [db, carrierSnapshot] = await Promise.all([
-    supabase ?? createClient(),
-    loadCarrierPolicySnapshot(reader.agentId),
-  ]);
+  const carrierSnapshot = loadCarrierPolicySnapshot(reader.agentId);
+  const db = supabase ?? (await createClient());
   return queryClients(db, reader.agentId, { query, offset, carrierSnapshot });
 }
 
@@ -295,4 +340,10 @@ export async function listClients(
 export async function listInsurers(supabase?: Supabase): Promise<string[]> {
   const reader = await requireCrmReader();
   return queryInsurers(supabase ?? (await createClient()), reader.agentId);
+}
+
+/** The opportunities among the signed-in agent's clients. */
+export async function listOpportunities(supabase?: Supabase): Promise<Opportunity[]> {
+  const reader = await requireCrmReader();
+  return queryOpportunities(supabase ?? (await createClient()), reader.agentId);
 }

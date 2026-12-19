@@ -11,7 +11,9 @@ import {
   viewedClient,
   viewedClients,
   viewedInsurers,
+  viewedOpportunities,
 } from '@/lib/admin/view-as';
+import { loadAttentionInputs } from '@/lib/crm/attention-queue-data';
 import { panelTab, parseListQuery } from '@/lib/crm/list-query';
 
 // The agent's clients page in "ver como": same tabs, filters, search, table and panel.
@@ -26,17 +28,21 @@ export default async function ViewAsClientsPage({
   const query = parseListQuery(search);
   const cliente = search['cliente'];
   const openId = typeof cliente === 'string' && isUuid(cliente) ? cliente : null;
-  const [agent, page, open, insurers, attention] = await Promise.all([
+  // Started now so the carrier and portfolio reads overlap with the list reads below.
+  const attentionInputs = loadAttentionInputs(agentId);
+  attentionInputs.catch(() => undefined);
+  const [agent, page, open, insurers, opportunities, attention] = await Promise.all([
     viewedAgent(adminId, agentId),
     query.attention === null
       ? viewedClients(agentId, query, 0)
       : Promise.resolve({ rows: [], more: false }),
     openId === null ? Promise.resolve(null) : viewedClient(adminId, agentId, openId),
     viewedInsurers(agentId),
+    viewedOpportunities(agentId),
     viewedAttention(agentId, query.attention ?? 'todas'),
   ]);
   if (agent === null) notFound();
-  const attentionQueue = await viewedAttentionQueue(agentId, attention);
+  const attentionQueue = await viewedAttentionQueue(agentId, attention, attentionInputs);
   return (
     <ClientsPageView
       scope={`admin:${adminId}:${agentId}`}
@@ -49,6 +55,7 @@ export default async function ViewAsClientsPage({
       open={open}
       tab={panelTab(query, search['tab'])}
       insurers={insurers}
+      opportunities={opportunities}
     />
   );
 }

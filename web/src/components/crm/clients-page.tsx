@@ -5,6 +5,7 @@ import { useCallback, useState, type Dispatch, type JSX, type SetStateAction } f
 import type { Attention } from '@/lib/crm/attention';
 import type { AttentionQueue } from '@/lib/crm/attention-queue';
 import type { ClientDetail, ClientPage } from '@/lib/crm/client-types';
+import type { Opportunity } from '@/lib/crm/opportunities';
 import { isFiltered, listHref, listPaths, type ListQuery, type Tab } from '@/lib/crm/list-query';
 import {
   applyFollowupStatus,
@@ -46,6 +47,7 @@ interface PageProps {
   open: ClientDetail | null;
   tab: Tab;
   insurers: string[];
+  opportunities: Opportunity[];
   viewAs?: string | undefined;
 }
 
@@ -139,6 +141,7 @@ function FilterableClients(props: PageProps): JSX.Element {
     },
     counts: props.attention.counts,
     insurers: props.insurers,
+    opportunities: props.opportunities,
     api,
   });
   const { query, page } = filters.selection;
@@ -160,7 +163,12 @@ function FilterableClients(props: PageProps): JSX.Element {
           onOpenUpload={openUpload}
         />
         <AttentionBanner issue={attentionIssue} />
-        <FilterBar query={query} insurers={filters.insurers} path={path} />
+        <FilterBar
+          query={query}
+          insurers={filters.insurers}
+          opportunities={filters.opportunities}
+          path={path}
+        />
         <ClientListContent
           props={props}
           filters={filters}
@@ -201,13 +209,26 @@ function ClientListContent({
   onFollowupChange: (patch: FollowupStatusPatch) => void;
   onOpenUpload: (() => void) | undefined;
 }): JSX.Element {
-  const { query, page, id, tab, error } = filters.selection;
+  const { previous } = filters.selection;
+  // While a new list loads, the last one stays in place (same view only) instead of a blank screen.
+  const stale =
+    filters.selection.page === undefined &&
+    filters.selection.error !== true &&
+    filters.selection.query.attention === null &&
+    previous?.query.attention === null &&
+    previous.query.view === filters.selection.query.view &&
+    // Same key would keep the old view mounted and never show the reloaded rows.
+    listHref(previous.query) !== listHref(filters.selection.query)
+      ? previous
+      : undefined;
+  const { query, page, id, tab, error, fromServer } = stale ?? filters.selection;
   if (query.attention === null && page === undefined) {
     return <ListStatus error={error === true} retry={filters.retry} />;
   }
   return (
     <ClientsView
       key={listHref(query)}
+      stale={stale !== undefined}
       scope={props.scope}
       whatsappTemplates={props.whatsappTemplates}
       viewAs={props.viewAs}
@@ -220,7 +241,7 @@ function ClientListContent({
       onFollowupChange={onFollowupChange}
       onOpenUpload={onOpenUpload}
       initialId={id}
-      initialOpen={filters.selection.fromServer === true ? props.open : null}
+      initialOpen={fromServer === true ? props.open : null}
       initialTab={tab}
       cache={filters.cache}
       onListChange={filters.invalidate}

@@ -54,7 +54,7 @@ it.each([
   },
 );
 
-it('gets one filtered page with its policy summaries, then its dependents', async () => {
+it('gets one filtered page with its policy summaries and the agent dependents', async () => {
   const requests: URL[] = [];
   const contact = {
     id: 'client',
@@ -83,7 +83,7 @@ it('gets one filtered page with its policy summaries, then its dependents', asyn
   const fetcher: typeof fetch = (input) => {
     const url = new URL(input instanceof Request ? input.url : input);
     requests.push(url);
-    // The second read: relatives marked as economic dependents of the page's clients.
+    // The agent's relatives marked as economic dependents, read alongside the page.
     if (url.searchParams.has('group_main_id'))
       return Promise.resolve(
         Response.json([{ group_main_id: '0' }, { group_main_id: '0' }, { group_main_id: '7' }]),
@@ -119,7 +119,8 @@ it('gets one filtered page with its policy summaries, then its dependents', asyn
     offset: PAGE_SIZE,
   });
   expect(requests.map((url) => url.pathname)).toEqual(['/rest/v1/contacts', '/rest/v1/contacts']);
-  const [request, dependents] = requests;
+  const dependents = requests.find((url) => url.searchParams.has('economic_dependent'));
+  const request = requests.find((url) => !url.searchParams.has('economic_dependent'));
   expect(dependents?.searchParams.get('economic_dependent')).toBe('eq.true');
   expect(dependents?.searchParams.get('agent_id')).toBe('eq.agent');
   if (request === undefined) throw new Error('Missing contacts request');

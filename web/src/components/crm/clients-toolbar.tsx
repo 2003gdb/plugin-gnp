@@ -8,6 +8,7 @@ import type { JSX, ReactNode } from 'react';
 import { ATTENTION_QUERY, listHref } from '@/lib/crm/list-query';
 import type { ListQuery } from '@/lib/crm/list-query';
 import { CLIENT_TYPES, LINES } from '@/types';
+import { OPPORTUNITIES, type Opportunity } from '@/lib/crm/opportunities';
 import { FiltersMenu, PORTFOLIO_FILTERS } from './filters-menu';
 import { PolicyIcon } from './icons';
 import type { ClientType } from '@/types';
@@ -98,19 +99,33 @@ function ViewIcon({ attention = false }: { attention?: boolean }): JSX.Element {
   );
 }
 
-/** `insurers`: the insurers among the agent's clients (GNP, Quálitas, any other), from the data. */
+/**
+ * `insurers`: the insurers among the agent's clients (GNP, Quálitas, any other), from the data.
+ * `opportunities`: the sales opportunities some client has.
+ */
 export function FilterBar({
   query,
   insurers,
+  opportunities,
   path,
 }: {
   query: ListQuery;
   insurers: readonly string[];
+  opportunities: readonly Opportunity[];
   path?: string;
 }): JSX.Element {
+  const opps = query.opps ?? [];
   return (
     <div className="flex items-center flex-wrap gap-2 border-b border-neutral-200/80 px-5 py-2">
-      <FiltersMenu query={query} insurers={insurers} path={path} />
+      <FiltersMenu query={query} insurers={insurers} opportunities={opportunities} path={path} />
+      {OPPORTUNITIES.filter(({ value }) => opps.includes(value)).map(({ value, label }) => (
+        <Chip
+          key={value}
+          href={listHref({ ...query, opps: opps.filter((o) => o !== value) }, { path })}
+        >
+          {label}
+        </Chip>
+      ))}
       {query.insurer !== null ? (
         <Chip href={listHref({ ...query, insurer: null }, { path })}>
           Aseguradora: {query.insurer}

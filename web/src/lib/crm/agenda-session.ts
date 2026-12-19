@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { getCurrentAgent } from '@/lib/auth';
+import { currentUserId, getCurrentAgent, readAgent } from '@/lib/auth';
 import { agendaPortalSession, enginePortalSession } from '@/lib/engine-portal/server';
 import type { PortalSession } from '@/lib/engine-portal/server';
 import type { PortalIssue, PortalResult } from '@/lib/engine-portal/result';
@@ -32,9 +32,12 @@ export const readAgendaSession = cache(async (): Promise<PortalResult<AgendaRead
 
 /** Commercial access follows the verified agent. A configured channel can add conversation data. */
 export const readCrmSession = cache(async (): Promise<PortalResult<CrmReader>> => {
-  const agent = await getCurrentAgent();
+  const userId = await currentUserId();
+  if (userId === null) return { ok: false, error: 'session' };
+  // The agent row and the WhatsApp connection are read together: both only need the user id.
+  const [agent, connection] = await Promise.all([readAgent(userId), readOwnCrmConnection(userId)]);
   if (agent === null) return { ok: false, error: 'session' };
-  const hasBotEngine = hasConfiguredWhatsapp(await readOwnCrmConnection(agent.id));
+  const hasBotEngine = hasConfiguredWhatsapp(connection);
   const engineSession = hasBotEngine
     ? await agendaPortalSession()
     : ({ ok: false, error: 'not_configured' } as const);

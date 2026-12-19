@@ -6,6 +6,7 @@ import { listHref, parseListQuery, panelTab, type ListQuery, type Tab } from '@/
 import { createFilterCache, type FilterCache, type FilterPage } from './filter-cache';
 import { loadPage, loadListMetadata } from './client-cache';
 import type { Navigation } from './filter-navigation';
+import type { Opportunity } from '@/lib/crm/opportunities';
 
 interface Selection {
   query: ListQuery;
@@ -14,6 +15,8 @@ interface Selection {
   tab: Tab;
   error?: boolean;
   fromServer?: boolean;
+  /** The last list that was shown, kept on screen while this one loads. */
+  previous?: Selection | undefined;
 }
 
 function readQuery(url: URL): ListQuery {
@@ -23,6 +26,7 @@ function readQuery(url: URL): ListQuery {
 interface Filters extends Navigation {
   selection: Selection;
   insurers: string[];
+  opportunities: Opportunity[];
   invalidate: () => void;
   counts: Attention['counts'];
   cache: FilterCache;
@@ -33,6 +37,7 @@ interface FilterOptions {
   initial: Selection & { page: FilterPage };
   counts: Attention['counts'];
   insurers: string[];
+  opportunities: Opportunity[];
   api: string;
 }
 
@@ -40,6 +45,7 @@ export function useFilterList({
   initial,
   counts: initialCounts,
   insurers,
+  opportunities,
   api,
 }: FilterOptions): Filters {
   const [cache] = useState(() =>
@@ -47,9 +53,9 @@ export function useFilterList({
       loadPage(new URLSearchParams(listHref(query).split('?')[1]), offset, api),
     ),
   );
-  const { counts, setCounts, options, refreshMetadata, markChanged } = useFilterMetadata(
+  const { counts, setCounts, options, opps, refreshMetadata, markChanged } = useFilterMetadata(
     initialCounts,
-    insurers,
+    { insurers, opportunities },
     api,
   );
   const { selection, select } = useSelection(initial, cache, { setCounts, refreshMetadata });
@@ -59,6 +65,7 @@ export function useFilterList({
     selection,
     counts,
     insurers: options,
+    opportunities: opps,
     invalidate: () => {
       cache.clear();
       markChanged();
@@ -100,7 +107,16 @@ function useSelection(
         id: url.searchParams.get('cliente'),
         tab: panelTab(query, url.searchParams.get('tab') ?? undefined),
       };
-      setSelection({ ...next, page });
+      setSelection((shown) => ({
+        ...next,
+        page,
+        previous:
+          page !== undefined
+            ? undefined
+            : shown.page !== undefined
+              ? { ...shown, previous: undefined }
+              : shown.previous,
+      }));
       if (page !== undefined) {
         if (page.attention !== undefined) setCounts(page.attention.counts);
         return;
@@ -122,9 +138,14 @@ function useSelection(
   return { selection, select };
 }
 
-function useFilterMetadata(initialCounts: Attention['counts'], insurers: string[], api: string) {
+function useFilterMetadata(
+  initialCounts: Attention['counts'],
+  { insurers, opportunities }: { insurers: string[]; opportunities: Opportunity[] },
+  api: string,
+) {
   const [counts, setCounts] = useState(initialCounts);
   const [options, setOptions] = useState(insurers);
+  const [opps, setOpps] = useState(opportunities);
   const metaReadAt = useRef(0);
   useEffect(() => {
     metaReadAt.current = Date.now();
@@ -138,6 +159,7 @@ function useFilterMetadata(initialCounts: Attention['counts'], insurers: string[
         if (metaReadAt.current !== now) return;
         setCounts(meta.counts);
         setOptions(meta.insurers);
+        setOpps(meta.opportunities);
       })
       .catch(() => undefined);
   }, [api]);
@@ -145,6 +167,7 @@ function useFilterMetadata(initialCounts: Attention['counts'], insurers: string[
     counts,
     setCounts,
     options,
+    opps,
     refreshMetadata,
     markChanged: () => {
       metaReadAt.current = 0;
