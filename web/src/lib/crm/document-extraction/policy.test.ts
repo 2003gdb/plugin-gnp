@@ -157,9 +157,9 @@ RFC: GOMA900215XY4
 ASEGURADO: Óscar Pérez
 RFC: PEAO850426XY2`;
     expect(readPolicy(synthetic).person).toEqual({
-      first_names: { value: 'Ana', status: 'revisar' },
-      last_name_1: { value: 'Gómez', status: 'revisar' },
-      last_name_2: { value: 'de la Mora', status: 'revisar' },
+      first_names: { value: 'Ana', status: 'leido' },
+      last_name_1: { value: 'Gómez', status: 'leido' },
+      last_name_2: { value: 'de la Mora', status: 'leido' },
       rfc: { value: 'GOMA900215XY4', status: 'leido' },
     });
     expect(readPolicy('TITULAR: Ana Gómez').person?.first_names?.value).toBe('Ana');
@@ -248,9 +248,9 @@ describe('readPolicy tabular GNP layout and deductions', () => {
       circulation_state: { value: 'Estado de México', status: 'leido' },
     });
     expect(result.person).toEqual({
-      first_names: { value: 'Ana', status: 'revisar' },
-      last_name_1: { value: 'Gómez', status: 'revisar' },
-      last_name_2: { value: 'Mora', status: 'revisar' },
+      first_names: { value: 'Ana', status: 'leido' },
+      last_name_1: { value: 'Gómez', status: 'leido' },
+      last_name_2: { value: 'Mora', status: 'leido' },
       rfc: { value: 'GOMA900215XY4', status: 'leido' },
       street: { value: 'Roble', status: 'leido' },
       ext_number: { value: '42', status: 'leido' },

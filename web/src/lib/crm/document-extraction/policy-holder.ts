@@ -1,6 +1,7 @@
 // Policyholder and habitual-driver extraction for readPolicy (both inline and tabular layouts).
 import { rfcCheckDigitOk } from '../identity-hints';
 import { suggestNameParts } from '../name-suggestion';
+import { splitFullName } from '../name-split';
 import { streetLine } from './address-lines';
 import { normalizeMexicanState, stateFromPostalCode } from './mexico-states';
 import { fold, titleCase } from './text';
@@ -31,14 +32,17 @@ function holderBlock(all: readonly string[], start: number): string[] {
   return block;
 }
 
+/** A clear split is taken as read (same rule as the database); a guess is left for review. */
 function assignName(person: HolderFields, raw: string): void {
-  const [first, paternal, maternal] = suggestNameParts(titleCase(raw));
+  const name = titleCase(raw);
+  const clear = splitFullName(name);
+  const [first, paternal, maternal] = clear ?? suggestNameParts(name);
   for (const [field, value] of [
     ['first_names', first],
     ['last_name_1', paternal],
     ['last_name_2', maternal],
   ] as const) {
-    if (value !== '') person[field] = read(value, false);
+    if (value !== '') person[field] = read(value, clear !== null);
   }
 }
 
@@ -195,7 +199,11 @@ export function extractPolicyHolder(all: readonly string[]): HolderFields | unde
     if (explicitRfc !== undefined) person.rfc ??= read(explicitRfc, rfcCheckDigitOk(explicitRfc));
     const label = HOLDER_LABEL.exec(folded);
     if (label === null) continue;
-    const foundName = mergeHolderMatch(person, line.slice(label[0].length).trim(), holderBlock(all, i));
+    const foundName = mergeHolderMatch(
+      person,
+      line.slice(label[0].length).trim(),
+      holderBlock(all, i),
+    );
     holderName ??= foundName;
   }
   const gender =

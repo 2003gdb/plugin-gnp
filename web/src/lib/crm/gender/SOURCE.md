@@ -11,3 +11,5 @@ Se suman las personas de todos los años por nombre. El total incluye los regist
 La fuente separa los nombres compuestos. La cobertura corresponde a CDMX y a las generaciones incluidas en el CSV. Solo se utiliza un nombre de pila que ya esté separado de los apellidos. La sugerencia describe una frecuencia en esta fuente y solo se guarda la elección del agente.
 
 Ajustes encima del catálogo (en `cdmx.ts`): la fuente cuenta por separado cada parte de un nombre compuesto, así que "María José" deja a JOSE como dudoso. Por eso JOSE cuenta como masculino y MA (María abreviada) como femenino. En un nombre compuesto manda el primer nombre (José María, María José). Los nombres que en México se ponen de segundo a ambos géneros (María, José, Jesús, Guadalupe, Carmen…) no cuentan después del primero. Si otro nombre es del género contrario ("Gary Yoselin"), no hay sugerencia.
+
+La tabla `public.given_names` (migración `20261219140000`) copia los grupos claros de `cdmx.json` con esos dos ajustes. Si se regenera `cdmx.json`, hay que regenerar también esa tabla en una migración nueva.
