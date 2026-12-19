@@ -4,7 +4,6 @@
 import { useState, type JSX } from 'react';
 import type { PersonView } from '@/lib/crm/portfolio-types';
 import { useContactEditing, type RowTarget } from './contact-editing';
-import { PropRow } from './controls/field';
 import { TextInput } from './controls/text-input';
 import { useAutosave } from './use-autosave';
 
@@ -19,7 +18,8 @@ export function ClientNotes({
   const [value, setValue] = useState(person.notes ?? '');
   const autosave = useAutosave((raw: string) => editing.saveRow(target, 'notes', raw));
   return (
-    <PropRow stacked label="Notas">
+    // The section is already titled Notas, so the box has no label of its own (owner, 2026-12-19).
+    <div className="min-w-0 rounded-md bg-white ring-1 ring-inset ring-neutral-200">
       <TextInput
         multiline
         tall
@@ -34,6 +34,6 @@ export function ClientNotes({
         }}
         onBlur={autosave.flush}
       />
-    </PropRow>
+    </div>
   );
 }
