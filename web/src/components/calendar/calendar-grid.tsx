@@ -3,7 +3,7 @@ import { calendarDate, calendarGrid, type CalendarEvent } from '@/lib/crm/agent-
 import { addCalendarDays } from '@/lib/crm/carrier-calendar';
 import { CalendarEventControl, type CalendarEventHandlers } from './calendar-event-control';
 import { calendarEventStyle, dayFormat, kindIds } from './calendar-event-style';
-import styles from './calendar-grid.module.css';
+import './calendar-grid.css';
 
 const weekdays = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as const;
 const daySteps: Readonly<Record<string, number>> = {
@@ -70,7 +70,7 @@ export function CalendarGrid({
               <td
                 key={index}
                 role="cell"
-                className={`relative min-w-0 border-t border-r border-neutral-200/80 p-0 last:border-r-0 ${styles['day'] ?? ''} ${date === null ? 'bg-neutral-50/50' : ''}`}
+                className={`relative min-w-0 border-t border-r border-neutral-200/80 p-0 last:border-r-0 calendar-cell ${date === null ? 'bg-neutral-50/50' : ''}`}
               >
                 {date === null ? null : (
                   <CalendarDay
@@ -133,7 +133,7 @@ function CalendarDay({
         </span>
         <span
           aria-hidden
-          className={`flex max-w-full flex-wrap justify-center gap-px ${styles['summary'] ?? ''}`}
+          className="calendar-cell-summary flex max-w-full flex-wrap justify-center gap-px"
         >
           {kindIds.map((kind) => {
             const event = events.find((candidate) => candidate.kind === kind);
@@ -148,7 +148,7 @@ function CalendarDay({
         </span>
       </button>
       <div
-        className={`pointer-events-none absolute inset-x-0 top-7 min-w-0 space-y-0.5 px-1.5 ${styles['events'] ?? ''}`}
+        className="calendar-cell-events pointer-events-none absolute inset-x-0 top-7 min-w-0 space-y-0.5 px-1.5"
       >
         {events.slice(0, 2).map((event, index) => {
           const { Icon, color, fill } = calendarEventStyle(event);
@@ -158,7 +158,7 @@ function CalendarDay({
               event={event}
               handlers={handlers}
               tabIndex={selected ? undefined : -1}
-              className={`min-w-0 items-center gap-1 rounded px-1 py-0.5 text-xs hover:brightness-95 ${index === 0 ? 'flex' : (styles['secondEvent'] ?? '')} ${color} ${fill}`}
+              className={`min-w-0 items-center gap-1 rounded px-1 py-0.5 text-xs hover:brightness-95 ${index === 0 ? 'flex' : 'calendar-cell-second-event'} ${color} ${fill}`}
             >
               <span className="shrink-0 [&_svg]:size-3">
                 <Icon />
@@ -172,12 +172,12 @@ function CalendarDay({
           );
         })}
         {events.length > 1 ? (
-          <span className={`block px-1 text-xs text-neutral-600 ${styles['moreAfterOne'] ?? ''}`}>
+          <span className="calendar-cell-more-after-one block px-1 text-xs text-neutral-600">
             +{events.length - 1} más
           </span>
         ) : null}
         {events.length > 2 ? (
-          <span className={`px-1 text-xs text-neutral-600 ${styles['moreAfterTwo'] ?? ''}`}>
+          <span className="calendar-cell-more-after-two px-1 text-xs text-neutral-600">
             +{events.length - 2} más
           </span>
         ) : null}
