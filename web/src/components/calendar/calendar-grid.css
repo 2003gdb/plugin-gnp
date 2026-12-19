@@ -1,36 +1,36 @@
-.day {
+.calendar-cell {
   container: calendar-day / size;
 }
 
-.events {
+.calendar-cell-events {
   display: none;
 }
 
-.secondEvent,
-.moreAfterTwo {
+.calendar-cell-second-event,
+.calendar-cell-more-after-two {
   display: none;
 }
 
 @container calendar-day (min-width: 4.5rem) and (min-height: 4.5rem) {
-  .summary {
+  .calendar-cell-summary {
     display: none;
   }
 
-  .events {
+  .calendar-cell-events {
     display: block;
   }
 }
 
 @container calendar-day (min-width: 4.5rem) and (min-height: 6rem) {
-  .secondEvent {
+  .calendar-cell-second-event {
     display: flex;
   }
 
-  .moreAfterOne {
+  .calendar-cell-more-after-one {
     display: none;
   }
 
-  .moreAfterTwo {
+  .calendar-cell-more-after-two {
     display: block;
   }
 }

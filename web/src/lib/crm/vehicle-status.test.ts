@@ -27,6 +27,7 @@ function makeVehicle(overrides: Partial<VehicleView> = {}): VehicleView {
     origin: 'residentes',
     use: null,
     circulation_state: null,
+    verification_due_on: null,
     gnp_catalog_key: null,
     insured: true,
     extra: {},
