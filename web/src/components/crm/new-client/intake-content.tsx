@@ -16,6 +16,7 @@ import {
   vehicleText,
 } from './intake-summary';
 import { ClientSearch, SuggestedClients, type useIntakeMatches } from './intake-matches';
+import { IntakeGender } from './intake-gender';
 import { AddressFields, IdentityFields, PolicyEditor } from './review-step';
 import type { ClientDraft } from './use-client-draft';
 import type { DocumentReader, SelectedDocument } from './use-document-reader';
@@ -50,7 +51,13 @@ export function IntakeContent(props: ContentProps): JSX.Element {
     onFiles: reader.read,
     onRemove: reader.remove,
   };
-  const fields = { state: draft.state, portfolio, onEdit: draft.edit, onPhone: draft.setPhone };
+  const fields = {
+    state: draft.state,
+    portfolio,
+    onEdit: draft.edit,
+    onPhone: draft.setPhone,
+    allowRemote: props.viewAs === undefined,
+  };
   const policy = {
     ...fields,
     onSelectVehicle: draft.selectVehicle,
@@ -101,7 +108,16 @@ export function IntakeContent(props: ContentProps): JSX.Element {
         <IntakeDataDisclosure
           {...disclosure}
           label={hasIdentity ? 'Editar identidad' : 'Continuar sin archivo'}
-          preview={identity}
+          preview={
+            hasIdentity ? (
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 break-words">{identity}</span>
+                <IntakeGender {...fields} />
+              </div>
+            ) : (
+              ''
+            )
+          }
         >
           <IdentityFields {...fields} />
         </IntakeDataDisclosure>

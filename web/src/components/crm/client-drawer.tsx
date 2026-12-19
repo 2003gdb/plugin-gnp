@@ -9,6 +9,7 @@ import { Avatar } from './avatar';
 import { DetailsSkeleton } from './client-details';
 import { ClientProfile } from './client-profile';
 import { ContactEditing } from './contact-editing';
+import { ContactGender } from './contact-gender';
 import { ClientHistory } from './client-history';
 import { ContactPanels } from './contact-panels';
 import { useModalDialog } from './drawer-focus';
@@ -148,9 +149,6 @@ function DrawerContent(
   };
   return (
     <SaveStatusProvider>
-      {props.saveStatusTarget === null
-        ? null
-        : createPortal(<SaveIndicator />, props.saveStatusTarget)}
       <SaveError />
       <ContactEditing
         detail={props.detail}
@@ -158,6 +156,17 @@ function DrawerContent(
         onChange={props.onChange}
         onReload={props.onReload}
       >
+        {props.saveStatusTarget === null
+          ? null
+          : createPortal(
+              <>
+                {props.detail.portfolio === null ? null : (
+                  <ContactGender person={props.detail.portfolio.person} viewAs={props.viewAs} />
+                )}
+                <SaveIndicator />
+              </>,
+              props.saveStatusTarget,
+            )}
         <ContactPanels
           active={props.tab}
           data={
@@ -213,11 +222,11 @@ function Header({
     <header className="flex items-start gap-3 px-5 pt-5 pb-3">
       <Avatar name={summary.name} fallback={rawPhone ?? ''} size="lg" />
       <div className="min-w-0 flex-1">
-        <div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h2 id="contact-title" className="inline break-words text-[19px] font-semibold">
             {summary.name === '' ? phone : summary.name}
           </h2>
-          <span ref={saveStatusRef} />
+          <span ref={saveStatusRef} className="inline-flex flex-wrap items-center" />
         </div>
         <p className="text-[13px] text-neutral-500">{phone} · Agenda comercial</p>
       </div>

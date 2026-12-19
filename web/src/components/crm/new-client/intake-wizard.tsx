@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type JSX } from 'react';
+import { useRef, useState, type JSX } from 'react';
 import { listPaths } from '@/lib/crm/list-query';
 import type { ExistingClient } from '@/lib/crm/new-client';
 import type { Portfolio } from '@/lib/crm/portfolio-types';
@@ -39,6 +39,7 @@ export function IntakeWizard(props: Props): JSX.Element {
   const [newPolicyHolder, setNewPolicyHolder] = useState(false);
   const [recipient, setRecipient] = useState<ExistingClient>();
   const [portfolio, setPortfolio] = useState<Portfolio>();
+  const latestSelection = useRef(0);
   const [loadingClient, setLoadingClient] = useState(false);
   const [ignoreMatch, setIgnoreMatch] = useState(false);
   const [returnToReview, setReturnToReview] = useState(false);
@@ -101,17 +102,21 @@ export function IntakeWizard(props: Props): JSX.Element {
   }
 
   function clearRecipient(): void {
+    ++latestSelection.current;
+    setLoadingClient(false);
     draft.setExisting(undefined);
     setPortfolio(undefined);
     setRecipient(undefined);
   }
 
   async function selectClient(client: ExistingClient): Promise<void> {
+    const request = ++latestSelection.current;
     setLoadingClient(true);
     setError(undefined);
     try {
       const api = listPaths(props.viewAs).api;
       const detail = await createClientCache(api, fetch, api).load(client.id);
+      if (request !== latestSelection.current) return;
       if (detail.portfolio === null) throw new Error();
       draft.setExisting(client.id, detail.portfolio);
       setPortfolio(detail.portfolio);
@@ -119,9 +124,10 @@ export function IntakeWizard(props: Props): JSX.Element {
       if (step === 'match') setNewPolicyHolder(false);
       go('review');
     } catch {
+      if (request !== latestSelection.current) return;
       setError('No se pudo abrir la ficha. Vuelve a seleccionar al cliente.');
     } finally {
-      setLoadingClient(false);
+      if (request === latestSelection.current) setLoadingClient(false);
     }
   }
 

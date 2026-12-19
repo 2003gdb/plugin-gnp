@@ -15,6 +15,7 @@ import {
   withPerson,
   withPolicy,
 } from './draft';
+import { IntakeGender } from './intake-gender';
 import { ReviewStep, type ReviewProps } from './review-step';
 import { intakeSteps, stepProblem } from './intake-flow';
 import { IntakeDataDisclosure } from './intake-summary';
@@ -196,6 +197,89 @@ describe('new client draft', () => {
       curp: '',
       policyNumbers: [''],
     });
+  });
+  it('keeps INE gender out of the draft payload until explicitly chosen and survives document updates', () => {
+    let state = withPerson(initialDraft(), {
+      first_names: read('Ana', true),
+      curp: read('GOMA900215MDFRRN04', true),
+      gender: read('femenino', true),
+    });
+    expect(state.draft.person['gender']).toBeUndefined();
+    const unsaved = parseNewClient({
+      ...state.draft,
+      phone: { countryCode: '52', number: '5512345678' },
+    });
+    expect(unsaved.ok && unsaved.input['person']).not.toHaveProperty('gender');
+
+    const suggestedHtml = renderToStaticMarkup(
+      createElement(IntakeGender, { state, onEdit: () => undefined }),
+    );
+    expect(suggestedHtml).toContain('aria-label="Sugerencia: Mujer. Confirmar"');
+    expect(suggestedHtml).toContain('border-dashed');
+
+    state = edit(state, { target: person, field: 'gender' }, 'masculino');
+    state = withPerson(state, { first_names: read('Ana', true), gender: read('femenino', true) });
+    const saved = parseNewClient({
+      ...state.draft,
+      phone: { countryCode: '52', number: '5512345678' },
+    });
+    expect(saved.ok && saved.input['person']).toMatchObject({ gender: 'masculino' });
+
+    const moral = selectExisting(state, 'company-id', {
+      person: { id: 'company-id', updated_at: '2026-12-18T00:00:00Z', person_type: 'moral' },
+      policies: [],
+      vehicles: [],
+    });
+    expect(moral.manual.person['gender']).toBeUndefined();
+    expect(
+      renderToStaticMarkup(createElement(IntakeGender, { state: moral, onEdit: () => undefined })),
+    ).toBe('');
+
+    const cleared = edit(state, { target: person, field: 'gender' }, '');
+    expect(
+      renderToStaticMarkup(
+        createElement(IntakeGender, { state: cleared, onEdit: () => undefined }),
+      ),
+    ).not.toContain('border-dashed');
+
+    const conflicted = withPerson(initialDraft(), {
+      first_names: read('Ana', true),
+      gender: read('X', false),
+    });
+    expect(
+      renderToStaticMarkup(
+        createElement(IntakeGender, { state: conflicted, onEdit: () => undefined }),
+      ),
+    ).not.toContain('border-dashed');
+  });
+
+  it('sends null when clearing gender on an existing client only with a revision timestamp', () => {
+    const id = '0f9a1c5e-8d1b-4b7e-9f2a-3c4d5e6f7a8b';
+    const cleared = parseNewClient({
+      person: { gender: '' },
+      phone: { countryCode: '52', number: '' },
+      policies: [],
+      existingContactId: id,
+      contactUpdatedAt: '2026-12-18T00:00:00Z',
+    });
+    expect(cleared).toEqual({
+      ok: true,
+      input: {
+        person: { gender: null },
+        vehicles: [],
+        policies: [],
+        existing_contact: id,
+        expected_contact_updated_at: '2026-12-18T00:00:00Z',
+      },
+    });
+    expect(
+      parseNewClient({
+        person: { gender: '' },
+        phone: { countryCode: '52', number: '' },
+        policies: [],
+        existingContactId: id,
+      }),
+    ).toEqual({ ok: false, error: 'Recarga la ficha antes de cambiar el género.' });
   });
 });
 

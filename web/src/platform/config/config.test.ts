@@ -36,6 +36,7 @@ describe('parseServer', () => {
       kapsoApiKey: undefined,
       kapsoWebhookSecret: undefined,
       jotformApiKey: undefined,
+      genderizeApiKey: undefined,
       adminUserIds: [],
     });
   });

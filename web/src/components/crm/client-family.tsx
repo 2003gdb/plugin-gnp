@@ -9,6 +9,7 @@ import { fieldDef, RELATIONSHIPS } from '@/lib/crm/portfolio-fields';
 import type { FamilyMember, Portfolio } from '@/lib/crm/portfolio-types';
 import { AgeField } from './age-field';
 import { useContactEditing, type RowTarget } from './contact-editing';
+import { ContactGender } from './contact-gender';
 import { FamilyActions, type FamilyAction } from './family-actions';
 import { AddRelative, FamilySuggestions } from './family-add';
 import { FIELD_GRID } from './controls/form-section';
@@ -17,10 +18,6 @@ import { FieldRow } from './portfolio/edit-field';
 import { PortfolioSection } from './portfolio/section';
 import { ChoiceProp } from './props';
 
-const GENDERS = [
-  ['femenino', '♀ Mujer'],
-  ['masculino', '♂ Hombre'],
-] as const;
 const YES_NO = [
   ['true', 'Sí'],
   ['false', 'No'],
@@ -100,7 +97,14 @@ function Relative({
       badge={<PolicyBadge policy={member.policy} />}
     >
       <div className={FIELD_GRID}>
-        <Text field="name" member={member} target={target} />
+        <div className="col-span-full flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <Text field="name" member={member} target={target} />
+          </div>
+          <div className="mt-[18px] shrink-0">
+            <ContactGender person={member} viewAs={viewAs} />
+          </div>
+        </div>
         {choice({
           field: 'relationship',
           title: 'Parentesco',
@@ -109,7 +113,6 @@ function Relative({
         })}
         <AgeField person={member} target={target} />
         <Text field="phone" member={member} target={target} />
-        {choice({ field: 'gender', title: 'Género', options: GENDERS, value: member.gender ?? '' })}
         {ask('drives', '¿Maneja?')}
         {ask('other_insurance', '¿Seguro con otra?')}
         {member.other_insurance === true ? (

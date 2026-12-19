@@ -69,9 +69,10 @@ function printedBirthDate(all: readonly string[]): string | undefined {
   return m === null ? undefined : isoDate(Number(m[3]), Number(m[2]), Number(m[1]));
 }
 
-function printedGender(all: readonly string[]): 'femenino' | 'masculino' | undefined {
-  const m = /\bSEXO\s*[:.]?\s*([HM])\b/u.exec(fold(all.join('\n')));
+function printedGender(all: readonly string[]): MrzRead['gender'] {
+  const m = /\bSEXO\s*[:.]?\s*([HMX])\b/u.exec(fold(all.join('\n')));
   if (m === null) return undefined;
+  if (m[1] === 'X') return 'X';
   return m[1] === 'H' ? 'masculino' : 'femenino';
 }
 
@@ -121,11 +122,11 @@ function birthAndGender(all: readonly string[], curp: ReadValue | undefined, mrz
     printedBirthDate(all),
     mrz.birthDate,
   ]);
-  const gender = agree(fromCurp(trusted, curpGender), [
-    fromCurp(doubtful, curpGender),
-    printedGender(all),
-    mrz.gender,
-  ]);
+  const printed = printedGender(all);
+  const unspecified = curp?.value.charAt(10) === 'X' || printed === 'X' || mrz.gender === 'X';
+  const gender = unspecified
+    ? read('X', false)
+    : agree(fromCurp(trusted, curpGender), [fromCurp(doubtful, curpGender), printed, mrz.gender]);
   if (birth !== undefined) out.birth_date = birth;
   if (gender !== undefined) out.gender = gender;
   return out;

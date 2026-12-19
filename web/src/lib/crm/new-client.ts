@@ -130,6 +130,12 @@ const isFilled = (raw: Record<string, string>): boolean =>
 function person(draft: NewClientDraft): Typed {
   const fields = typed('contact', PERSON_FIELDS, draft.person);
   if (!fields.ok) return fields;
+  // The intake RPC updates only keys present in person. An explicit clear is distinct from omission.
+  if (draft.existingContactId !== undefined && draft.person['gender'] !== undefined) {
+    if ((draft.contactUpdatedAt ?? '') === '')
+      return { ok: false, error: 'Recarga la ficha antes de cambiar el género.' };
+    if (draft.person['gender'] === '') fields.fields['gender'] = null;
+  }
   const phone = toE164(draft.phone.countryCode, draft.phone.number);
   // The phone is optional when reviewing an existing client.
   if (!phone.ok && (draft.existingContactId === undefined || draft.phone.number.trim() !== ''))
