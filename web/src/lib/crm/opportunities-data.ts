@@ -40,6 +40,7 @@ function scanPage(db: Db, agentId: string, from: number) {
       .select(COLUMNS)
       .eq('agent_id', agentId)
       // The clients list's own order, so ties keep it.
+      .order('completeness', { ascending: false })
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, from + SCAN_BATCH - 1)
