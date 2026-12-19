@@ -29,7 +29,6 @@ const FIELD_LABELS: Readonly<Record<string, string>> = {
   payment_frequency: 'Periodicidad',
   payment_status: 'Estado del pago',
   payment_date: 'Fecha de pago registrada',
-  observations: 'Notas',
   cancelled: 'Marcar como cancelada',
 };
 
@@ -128,9 +127,17 @@ export function PolicyDetailsForm({
     const label = fieldLabel(field) ?? def.label;
     const help = FIELD_HELP[field];
     const wide = field === 'beneficiary_clause' || field === 'observations';
+    // The section is already titled Observaciones, so the box has no subtitle of its own (owner, 2026-12-19).
+    const bare = field === 'observations';
     return (
       <div key={field} className={`min-w-0 ${wide ? 'col-span-full' : ''}`}>
-        <FieldRow def={{ ...def, label }} value={policy[field]} target={target} stacked />
+        <FieldRow
+          def={{ ...def, label }}
+          value={policy[field]}
+          target={target}
+          stacked
+          bare={bare}
+        />
         {help === undefined ? null : <p className="mt-1 px-2 text-xs text-neutral-600">{help}</p>}
       </div>
     );
