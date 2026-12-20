@@ -25,12 +25,8 @@ export function AgeField({
   }
   const age = clientAge({ birth_date: birth }, mexicoToday());
   return (
-    <PropRow
-      stacked
-      label="Edad"
-      mark={<span className="font-normal text-neutral-400">por fecha de nacimiento</span>}
-    >
-      <p className="rounded-md bg-neutral-50 px-2 py-1.5 text-[14px] text-neutral-700">
+    <PropRow stacked label="Edad">
+      <p className="rounded-md bg-neutral-50 px-2 py-1.5 text-[14px] text-neutral-700 tabular-nums">
         {age === null ? '—' : `${String(age)} años`}
       </p>
     </PropRow>

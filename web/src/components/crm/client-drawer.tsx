@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { JSX } from 'react';
 import { createPortal } from 'react-dom';
+import { toWhatsAppUrlDigits } from '@/lib/carrier-import/core/phone';
 import type { ClientDetail, ClientRow } from '@/lib/crm/client-types';
 import type { Tab } from '@/lib/crm/list-query';
 import type { FollowupStatusPatch, QueueEntry } from './attention-v2/helpers';
@@ -13,6 +14,7 @@ import { ClientHistory } from './client-history';
 import { ContactPanels } from './contact-panels';
 import { useModalDialog } from './drawer-focus';
 import { contactPhone, formatPhone } from './format';
+import { MailIcon, WhatsAppIcon } from './icons';
 import { PortfolioDetails } from './portfolio/portfolio-details';
 import { UnlinkedFollowupsSection } from './portfolio/unlinked-followups';
 import { partitionClientFollowups } from './portfolio/policy-followups';
@@ -203,6 +205,69 @@ function DrawerContent(
     </SaveStatusProvider>
   );
 }
+function contactEmail(detail: ClientDetail | undefined): string | null {
+  const trimmed = detail?.portfolio?.person.email?.trim() ?? '';
+  return trimmed === '' ? null : trimmed;
+}
+
+const HEADER_LINK =
+  'group inline-flex min-w-0 max-w-full items-center gap-1 rounded text-neutral-500 no-underline transition-colors hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-700';
+
+function HeaderContactInfo({
+  rawPhone,
+  phone,
+  email,
+}: {
+  rawPhone: string | null;
+  phone: string;
+  email: string | null;
+}): JSX.Element {
+  const waDigits = rawPhone === null ? '' : toWhatsAppUrlDigits(rawPhone);
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-neutral-500">
+      {waDigits === '' ? (
+        <span className={rawPhone === null ? undefined : 'tabular-nums'}>{phone}</span>
+      ) : (
+        <a
+          href={`https://wa.me/${waDigits}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Abrir conversación en WhatsApp con ${phone}`}
+          title="Abrir conversación en WhatsApp"
+          className={HEADER_LINK}
+        >
+          <span
+            aria-hidden
+            className="inline-flex shrink-0 items-center text-neutral-400 transition-colors group-hover:text-emerald-600 [&>svg]:size-3.5"
+          >
+            <WhatsAppIcon />
+          </span>
+          <span className="tabular-nums">{phone}</span>
+        </a>
+      )}
+      {email === null ? null : (
+        <>
+          <span aria-hidden>·</span>
+          <a
+            href={`mailto:${email}`}
+            aria-label={`Escribir correo a ${email}`}
+            title="Escribir correo"
+            className={HEADER_LINK}
+          >
+            <span
+              aria-hidden
+              className="inline-flex shrink-0 items-center text-neutral-400 transition-colors group-hover:text-neutral-800 [&>svg]:size-3.5"
+            >
+              <MailIcon />
+            </span>
+            <span className="truncate">{email}</span>
+          </a>
+        </>
+      )}
+    </p>
+  );
+}
+
 function Header({
   summary,
   onClose,
@@ -212,7 +277,7 @@ function Header({
 }: Pick<Props, 'summary' | 'onClose' | 'detail' | 'error'> & {
   saveStatusRef: (element: HTMLSpanElement | null) => void;
 }): JSX.Element {
-  const rawPhone = contactPhone(summary);
+  const rawPhone = contactPhone(detail ?? summary);
   const phone = formatPhone(rawPhone);
   return (
     <header className="flex items-start gap-3 px-5 pt-5 pb-3">
@@ -224,7 +289,7 @@ function Header({
           </h2>
           <span ref={saveStatusRef} className="inline-flex flex-wrap items-center" />
         </div>
-        <p className="text-[13px] text-neutral-500">{phone} · Agenda comercial</p>
+        <HeaderContactInfo rawPhone={rawPhone} phone={phone} email={contactEmail(detail)} />
       </div>
       <ClientHistory
         changes={detail?.portfolio?.changes ?? []}
