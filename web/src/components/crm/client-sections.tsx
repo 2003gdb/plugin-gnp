@@ -37,7 +37,7 @@ interface Props {
 // Sections and fields follow how often they are filled (contacts: rfc, birth date, person type ~87%,
 // phone and email ~80%, everything else empty), so what is usually there comes first.
 const CONTACT = ['phone', 'email', 'phone_type'] as const;
-const WORK = ['business', 'occupation', 'age', 'marital_status', 'income_range'] as const;
+const WORK = ['business', 'occupation', 'marital_status', 'income_range'] as const;
 const HEALTH = [
   'conditions',
   'conditions_status',
@@ -46,7 +46,8 @@ const HEALTH = [
   'retirement',
   'retirement_other',
 ] as const;
-// Right after the name, in the same section (owner, 2026-12-19).
+// Right after the name, in the same section (owner, 2026-12-19). Gender and Age share the same
+// column beside Apellido materno so the compact gender buttons do not leave dead space (2026-12-20).
 const IDENTITY = [
   'gender',
   'rfc',
@@ -59,6 +60,27 @@ const IDENTITY = [
 const COMPANY = ['business_name', 'incorporation_date', 'mercantile_folio'] as const;
 const TAX = ['fiscal_name', 'fiscal_regime', 'fiscal_address_same'] as const;
 const PUBLIC_OFFICE = ['pep', 'pep_agency', 'pep_role'] as const;
+
+function GenderAgeField(props: {
+  label: string;
+  person: PersonView;
+  target: RowTarget;
+  viewAs?: string | undefined;
+}): JSX.Element | null {
+  const age = <AgeField person={props.person} target={props.target} />;
+  if (props.person.person_type === 'moral') return age;
+  return (
+    <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3">
+      <div className="grid content-start gap-0.5">
+        <span className="px-2 text-xs font-medium text-neutral-600">{props.label}</span>
+        <div>
+          <ContactGender person={props.person} viewAs={props.viewAs} />
+        </div>
+      </div>
+      {age}
+    </div>
+  );
+}
 
 function Fields(props: {
   names: readonly string[];
@@ -80,12 +102,13 @@ function Fields(props: {
           return <AgeField key={name} person={props.person} target={props.target} />;
         if (name === 'gender')
           return (
-            <div key={name} className="grid min-w-0 content-start gap-0.5">
-              <span className="px-2 text-xs font-medium text-neutral-600">{def.label}</span>
-              <div>
-                <ContactGender person={props.person} viewAs={props.viewAs} />
-              </div>
-            </div>
+            <GenderAgeField
+              key={name}
+              label={def.label}
+              person={props.person}
+              target={props.target}
+              viewAs={props.viewAs}
+            />
           );
         const list =
           name === 'business'
@@ -120,11 +143,7 @@ export function ClientSections(props: Props): JSX.Element {
       </FormSection>
       <FormSection title="Datos personales" Icon={IdCardIcon}>
         <ClientDetails detail={props.detail}>
-          <Fields
-            inline
-            names={moral ? [...IDENTITY, ...COMPANY] : IDENTITY}
-            {...common}
-          />
+          <Fields inline names={moral ? [...IDENTITY, ...COMPANY] : IDENTITY} {...common} />
         </ClientDetails>
       </FormSection>
       <FormSection title="Contacto" Icon={PhoneIcon}>

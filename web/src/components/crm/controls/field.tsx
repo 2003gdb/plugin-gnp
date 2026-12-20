@@ -33,7 +33,7 @@ export function PropRow({
   if (stacked === true) {
     return (
       <div className="grid min-w-0 content-start gap-0.5">
-        <span className="flex items-center gap-2 px-2 text-xs font-medium text-neutral-600">
+        <span className="flex min-w-0 items-center gap-2 px-2 text-xs font-medium text-neutral-600">
           {label}
           {mark}
         </span>
