@@ -1,16 +1,13 @@
 'use client';
 
-// Ajustes → Plantillas de WhatsApp. Templates sit as browser-style tabs; "+" at the end of the
-// bar adds one. Only the open template is shown. Saves on its own.
+// Ajustes → Plantillas de WhatsApp. One template per Por atender case, as browser-style tabs named
+// after the case. Only the open template is shown. Saves on its own.
 import { useRef, useState, type JSX, type KeyboardEvent } from 'react';
 import { updateWhatsAppTemplates } from '@/app/actions/crm';
-import { WHATSAPP_TEMPLATE_LIMIT, type WhatsAppTemplate } from '@/lib/whatsapp/message-template';
-import { Button } from './controls/button';
-import { IconButton, PlusIcon } from './icons';
+import { templateSlots, type WhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import { SaveError, SaveStatusProvider } from './save-status';
 import { useAutosave } from './use-autosave';
 import { WhatsAppTemplateEditor } from './whatsapp-template-editor';
-import { UndoBar, UNDO_MS } from './undo-bar';
 
 interface LibraryProps {
   initialTemplates: WhatsAppTemplate[];
@@ -26,14 +23,14 @@ export function WhatsAppTemplateLibrary(props: LibraryProps): JSX.Element {
   );
 }
 
-const tabName = (template: WhatsAppTemplate): string =>
-  template.name.trim() === '' ? 'Sin título' : template.name;
+// Named after the case: an empty case gets a fresh random id, different on the server and browser.
+const tabId = (template: WhatsAppTemplate): string =>
+  `template-tab-${template.reason ?? template.id}`;
 
 function TemplateTabs(props: {
   templates: readonly WhatsAppTemplate[];
   selectedId: string;
   onSelect: (id: string) => void;
-  onCreate: (() => void) | null;
 }): JSX.Element {
   const move = (event: KeyboardEvent<HTMLButtonElement>, index: number): void => {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
@@ -42,7 +39,7 @@ function TemplateTabs(props: {
     if (step === 0 || next === undefined) return;
     event.preventDefault();
     props.onSelect(next.id);
-    document.getElementById(`template-tab-${next.id}`)?.focus();
+    document.getElementById(tabId(next))?.focus();
   };
   return (
     <div className="relative z-10 -mb-px flex items-end gap-0.5 overflow-x-auto">
@@ -52,7 +49,7 @@ function TemplateTabs(props: {
           return (
             <button
               key={template.id}
-              id={`template-tab-${template.id}`}
+              id={tabId(template)}
               type="button"
               role="tab"
               aria-selected={selected}
@@ -70,18 +67,11 @@ function TemplateTabs(props: {
                   : 'border-transparent text-neutral-500 hover:text-neutral-900'
               }`}
             >
-              {tabName(template)}
+              {template.name}
             </button>
           );
         })}
       </div>
-      {props.onCreate === null ? null : (
-        <span className="mb-1 ml-0.5">
-          <IconButton label="Nueva plantilla" onClick={props.onCreate}>
-            <PlusIcon />
-          </IconButton>
-        </span>
-      )}
     </div>
   );
 }
@@ -104,115 +94,51 @@ function useTemplateLibrary(initialTemplates: WhatsAppTemplate[], initialRevisio
     return save;
   });
 
-  function change(next: WhatsAppTemplate[], immediate = false): void {
+  function change(next: WhatsAppTemplate[]): void {
     latest.current = next;
     setTemplates(next);
-    if (immediate) autosave.now(next);
-    else autosave.schedule(next);
+    autosave.schedule(next);
   }
 
   return { templates, change, flush: autosave.flush };
 }
 
-interface Removed {
-  template: WhatsAppTemplate;
-  index: number;
-}
-
 function TemplateLibrary({ initialTemplates, revision, readOnly }: LibraryProps): JSX.Element {
-  const { templates, change, flush } = useTemplateLibrary(initialTemplates, revision);
-  const [selectedId, setSelectedId] = useState(initialTemplates[0]?.id);
-  const [removed, setRemoved] = useState<Removed | null>(null);
-  const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [slots] = useState(() => templateSlots(initialTemplates));
+  const { templates, change, flush } = useTemplateLibrary(slots, revision);
+  const [selectedId, setSelectedId] = useState(slots[0]?.id);
   const selected = templates.find(({ id }) => id === selectedId) ?? templates[0];
-  const canCreate = !readOnly && templates.length < WHATSAPP_TEMPLATE_LIMIT;
-
-  function createTemplate(): void {
-    const id = crypto.randomUUID();
-    change([...templates, { id, name: 'Nueva plantilla', message: '', reason: null }], true);
-    setSelectedId(id);
-    requestAnimationFrame(() => {
-      const name = document.querySelector<HTMLInputElement>('#whatsapp-template-name');
-      name?.focus();
-      name?.select();
-    });
-  }
-
-  function remove(template: WhatsAppTemplate): void {
-    const index = templates.findIndex(({ id }) => id === template.id);
-    const remaining = templates.filter(({ id }) => id !== template.id);
-    setSelectedId(remaining[Math.max(0, index - 1)]?.id);
-    change(remaining, true);
-    setRemoved({ template, index });
-    clearTimeout(undoTimer.current);
-    undoTimer.current = setTimeout(() => {
-      setRemoved(null);
-    }, UNDO_MS);
-  }
-
-  function undo(): void {
-    if (removed === null) return;
-    clearTimeout(undoTimer.current);
-    // Its "Usar cuando" may have gone to another template meanwhile; one template per case.
-    const taken = templates.some(({ reason }) => reason === removed.template.reason);
-    const back = { ...removed.template, reason: taken ? null : removed.template.reason };
-    change([...templates.slice(0, removed.index), back, ...templates.slice(removed.index)], true);
-    setSelectedId(back.id);
-    setRemoved(null);
-  }
+  if (selected === undefined) return <></>;
 
   return (
     <section aria-labelledby="whatsapp-templates-heading" className="space-y-2">
       <h2 id="whatsapp-templates-heading" className="label-caps px-1 font-medium text-neutral-400">
         Plantillas de WhatsApp
       </h2>
-      {selected === undefined ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-neutral-200/80 bg-white px-4 py-3">
-          <p className="text-[13px] text-neutral-500">
-            Mensajes listos para abrir WhatsApp desde Por atender.
-          </p>
-          {canCreate ? (
-            <Button size="sm" icon={<PlusIcon />} onClick={createTemplate}>
-              Crear plantilla
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <div>
-          <TemplateTabs
-            templates={templates}
-            selectedId={selected.id}
-            onSelect={setSelectedId}
-            onCreate={canCreate ? createTemplate : null}
+      <div>
+        <TemplateTabs templates={templates} selectedId={selected.id} onSelect={setSelectedId} />
+        <div
+          id="template-panel"
+          role="tabpanel"
+          aria-labelledby={tabId(selected)}
+          className={`rounded-xl border border-neutral-200/80 bg-white ${
+            templates[0]?.id === selected.id ? 'rounded-tl-none' : ''
+          }`}
+        >
+          <WhatsAppTemplateEditor
+            key={selected.id}
+            template={selected}
+            readOnly={readOnly}
+            onChange={(next) => {
+              change(templates.map((template) => (template.id === next.id ? next : template)));
+            }}
+            onBlur={flush}
           />
-          <div
-            id="template-panel"
-            role="tabpanel"
-            aria-labelledby={`template-tab-${selected.id}`}
-            className={`rounded-xl border border-neutral-200/80 bg-white ${
-              templates[0]?.id === selected.id ? 'rounded-tl-none' : ''
-            }`}
-          >
-            <WhatsAppTemplateEditor
-              key={selected.id}
-              template={selected}
-              templates={templates}
-              readOnly={readOnly}
-              onChange={(next) => {
-                change(templates.map((template) => (template.id === next.id ? next : template)));
-              }}
-              onBlur={flush}
-              onDelete={() => {
-                remove(selected);
-              }}
-            />
-            <div className="px-4 empty:hidden">
-              <SaveError />
-            </div>
+          <div className="px-4 empty:hidden">
+            <SaveError />
           </div>
         </div>
-      )}
-      {removed === null ? null : <UndoBar message="Plantilla eliminada" onUndo={undo} />}
+      </div>
     </section>
   );
 }

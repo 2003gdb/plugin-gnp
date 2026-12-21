@@ -87,3 +87,30 @@ export function selectWhatsAppTemplate(
     available.find((template) => template.reason === 'general')
   )?.message;
 }
+
+/** The order of the template tabs in Ajustes: the Por atender cases first, General last. */
+const SLOT_ORDER: readonly TemplateReason[] = [
+  'cobranza',
+  'rechazo',
+  'renovacion',
+  'cancelacion',
+  'general',
+];
+
+/**
+ * One template per Por atender case, named after it. A saved template keeps its id and message;
+ * a case without one starts empty (Por atender then uses General). Templates without a case are
+ * not shown.
+ */
+export function templateSlots(
+  saved: readonly WhatsAppTemplate[],
+  newId: () => string = () => crypto.randomUUID(),
+): WhatsAppTemplate[] {
+  return SLOT_ORDER.map((reason) => {
+    const name = TEMPLATE_REASONS.find(([value]) => value === reason)?.[1] ?? reason;
+    const existing = saved.find((template) => template.reason === reason);
+    return existing === undefined
+      ? { id: newId(), name, message: '', reason }
+      : { ...existing, name };
+  });
+}
