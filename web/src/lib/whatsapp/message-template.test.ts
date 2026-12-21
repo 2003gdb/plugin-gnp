@@ -41,10 +41,9 @@ describe('templateMessageFor', () => {
 });
 
 describe('attentionTemplateCase', () => {
-  it('splits payments by grace and maps a client message', () => {
-    expect(attentionTemplateCase('rechazo', 'in_grace')).toBe('rechazo_gracia');
-    expect(attentionTemplateCase('cobranza', 'grace_expired')).toBe('cobranza_sin_cobertura');
-    expect(attentionTemplateCase('renovacion', 'in_grace')).toBe('renovacion');
-    expect(attentionTemplateCase('bot', null)).toBe('mensaje');
+  it('joins pending and rejected payments and maps a client message to Mensaje', () => {
+    expect(attentionTemplateCase('rechazo')).toBe('pago');
+    expect(attentionTemplateCase('cobranza')).toBe('pago');
+    expect(attentionTemplateCase('bot')).toBe('mensaje');
   });
 });

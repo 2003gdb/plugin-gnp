@@ -296,7 +296,7 @@ export function buildWhatsAppUrl(
   return whatsAppLink({
     digits: item.waDigits,
     saved: templates,
-    reason: attentionTemplateCase(item.category, item.graceState),
+    reason: attentionTemplateCase(item.category),
     values: {
       nombre: item.clientName.trim() === '' ? '' : firstNameOf(item.clientName),
       cliente: item.clientName.trim(),

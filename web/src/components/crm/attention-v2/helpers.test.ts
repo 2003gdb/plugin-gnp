@@ -339,38 +339,32 @@ describe('Momento 2 WhatsApp message and URL builder', () => {
     const url = buildWhatsAppUrl(makeTask({ category: 'rechazo' }), []);
     expect(url).toMatch(/^https:\/\/wa\.me\/525512345678\?text=/);
     expect(text(url)).toContain('Hola Sofía');
-    expect(text(url)).toContain('no pasó el cobro');
+    expect(text(url)).toContain('Te escribo por el pago de tu póliza');
     expect(text(url)).toContain('GNP · Autos · POL-1');
   });
 
   it('prefills the saved template with client and policy data, preserving line breaks', () => {
-    const saved = [template('cobranza', 'Hola {{nombre}} 👋\nPóliza {{poliza}} & seguimiento')];
+    const saved = [template('pago', 'Hola {{nombre}} 👋\nPóliza {{poliza}} & seguimiento')];
     expect(text(buildWhatsAppUrl(makeTask({ category: 'cobranza' }), saved))).toBe(
       'Hola Sofía 👋\nPóliza GNP · Autos · POL-1 & seguimiento',
     );
   });
 
-  it('picks the message by how late the payment is', () => {
-    const saved = [
-      template('cobranza', 'al día'),
-      template('cobranza_gracia', 'en gracia'),
-      template('cobranza_sin_cobertura', 'sin cobertura'),
-    ];
+  it('uses one message per case, whatever the grace state', () => {
+    const saved = [template('pago', 'pago')];
     const late = (graceState: 'in_grace' | 'grace_expired' | null) =>
       text(buildWhatsAppUrl(makeTask({ category: 'cobranza', graceState }), saved));
-    expect(late(null)).toBe('al día');
-    expect(late('in_grace')).toBe('en gracia');
-    expect(late('grace_expired')).toBe('sin cobertura');
+    expect([late(null), late('in_grace'), late('grace_expired')]).toEqual(['pago', 'pago', 'pago']);
   });
 
   it('uses General when the agent left the case empty', () => {
-    const saved = [template('cobranza', '  '), template('general', 'Hola {{cliente}}')];
+    const saved = [template('pago', '  '), template('general', 'Hola {{cliente}}')];
     expect(text(buildWhatsAppUrl(makeTask({ category: 'cobranza' }), saved))).toBe(
       'Hola Sofía Mendoza Ruiz',
     );
   });
 
-  it('answers a client who wrote first with the Mensaje del cliente case', () => {
+  it('answers a client who wrote first with the Mensaje case', () => {
     expect(text(buildWhatsAppUrl(makeTask({ category: 'bot' }), []))).toContain('Ya vi tu mensaje');
   });
 

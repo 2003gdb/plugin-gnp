@@ -12,7 +12,7 @@ import { EyeIcon } from './icons';
 import { SaveIndicator } from './save-status';
 import { TemplateMessageInput } from './template-message-input';
 
-export const EXAMPLE_VALUES = {
+const EXAMPLE_VALUES = {
   nombre: TEMPLATE_VARIABLES[0].example,
   cliente: TEMPLATE_VARIABLES[1].example,
   poliza: TEMPLATE_VARIABLES[2].example,
