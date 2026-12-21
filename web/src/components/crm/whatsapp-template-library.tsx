@@ -10,6 +10,7 @@ import { IconButton, PlusIcon } from './icons';
 import { SaveError, SaveStatusProvider } from './save-status';
 import { useAutosave } from './use-autosave';
 import { WhatsAppTemplateEditor } from './whatsapp-template-editor';
+import { UndoBar, UNDO_MS } from './undo-bar';
 
 interface LibraryProps {
   initialTemplates: WhatsAppTemplate[];
@@ -118,27 +119,6 @@ interface Removed {
   index: number;
 }
 
-/** Shown for a few seconds after a delete: the template comes back with "Deshacer". */
-function UndoBar({ onUndo }: { onUndo: () => void }): JSX.Element {
-  return (
-    <div
-      role="status"
-      className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-4 rounded-lg bg-neutral-900 px-4 py-2.5 text-sm text-white shadow-lg"
-    >
-      Plantilla eliminada
-      <button
-        type="button"
-        onClick={onUndo}
-        className="font-medium underline underline-offset-2 hover:text-neutral-300"
-      >
-        Deshacer
-      </button>
-    </div>
-  );
-}
-
-const UNDO_MS = 6000;
-
 function TemplateLibrary({ initialTemplates, revision, readOnly }: LibraryProps): JSX.Element {
   const { templates, change, flush } = useTemplateLibrary(initialTemplates, revision);
   const [selectedId, setSelectedId] = useState(initialTemplates[0]?.id);
@@ -232,7 +212,7 @@ function TemplateLibrary({ initialTemplates, revision, readOnly }: LibraryProps)
           </div>
         </div>
       )}
-      {removed === null ? null : <UndoBar onUndo={undo} />}
+      {removed === null ? null : <UndoBar message="Plantilla eliminada" onUndo={undo} />}
     </section>
   );
 }

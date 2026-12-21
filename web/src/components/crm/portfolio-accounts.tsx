@@ -2,13 +2,14 @@
 
 // Accounts that share this portfolio: the admin who created it and the accounts they added.
 // Visual prototype: added and removed accounts live only in this page's state until approved.
-import { useState, type JSX, type SubmitEvent } from 'react';
+import { useRef, useState, type JSX, type SubmitEvent } from 'react';
 import { AccountAccess, temporaryPassword } from './account-access';
 import { Avatar } from './avatar';
 import { Button } from './controls/button';
 import { PropRow } from './controls/field';
 import { TextInput } from './controls/text-input';
 import { PlusIcon, TrashIcon, IconButton } from './icons';
+import { UndoBar, UNDO_MS } from './undo-bar';
 
 interface Account {
   id: string;
@@ -67,7 +68,7 @@ function AccountRow({
         )}
       </div>
       {open && account.tempPassword !== null ? (
-        <AccountAccess email={account.email} password={account.tempPassword} />
+        <AccountAccess password={account.tempPassword} />
       ) : null}
     </div>
   );
@@ -139,6 +140,49 @@ function AddAccountForm({
   );
 }
 
+interface Removed {
+  account: Account;
+  index: number;
+}
+
+/** The list, with a removed account kept for a few seconds so "Deshacer" can bring it back. */
+function useAccounts(owner: Account): {
+  accounts: Account[];
+  removed: Removed | null;
+  add: (account: Account) => void;
+  remove: (account: Account) => void;
+  undo: () => void;
+} {
+  const [accounts, setAccounts] = useState<Account[]>([owner]);
+  const [removed, setRemoved] = useState<Removed | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  return {
+    accounts,
+    removed,
+    add: (account) => {
+      setAccounts((list) => [...list, account]);
+    },
+    remove: (account) => {
+      setRemoved({ account, index: accounts.indexOf(account) });
+      setAccounts((list) => list.filter((a) => a.id !== account.id));
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => {
+        setRemoved(null);
+      }, UNDO_MS);
+    },
+    undo: () => {
+      if (removed === null) return;
+      clearTimeout(timer.current);
+      setAccounts((list) => [
+        ...list.slice(0, removed.index),
+        removed.account,
+        ...list.slice(removed.index),
+      ]);
+      setRemoved(null);
+    },
+  };
+}
+
 export function PortfolioAccounts({
   name,
   email,
@@ -148,9 +192,13 @@ export function PortfolioAccounts({
   email: string;
   readOnly: boolean;
 }): JSX.Element {
-  const [accounts, setAccounts] = useState<Account[]>([
-    { id: 'you', name, email, admin: true, tempPassword: null },
-  ]);
+  const { accounts, removed, add, remove, undo } = useAccounts({
+    id: 'you',
+    name,
+    email,
+    admin: true,
+    tempPassword: null,
+  });
   const [adding, setAdding] = useState(false);
 
   return (
@@ -166,7 +214,7 @@ export function PortfolioAccounts({
               readOnly || account.admin
                 ? null
                 : () => {
-                    setAccounts((list) => list.filter((a) => a.id !== account.id));
+                    remove(account);
                   }
             }
           />
@@ -178,16 +226,13 @@ export function PortfolioAccounts({
               setAdding(false);
             }}
             onAdd={(newName, newEmail) => {
-              setAccounts((list) => [
-                ...list,
-                {
-                  id: newEmail,
-                  name: newName,
-                  email: newEmail,
-                  admin: false,
-                  tempPassword: temporaryPassword(),
-                },
-              ]);
+              add({
+                id: newEmail,
+                name: newName,
+                email: newEmail,
+                admin: false,
+                tempPassword: temporaryPassword(),
+              });
               setAdding(false);
             }}
           />
@@ -205,6 +250,9 @@ export function PortfolioAccounts({
           </div>
         )}
       </div>
+      {removed === null ? null : (
+        <UndoBar message={`Se quitó a ${removed.account.name}`} onUndo={undo} />
+      )}
     </section>
   );
 }

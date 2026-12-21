@@ -1,6 +1,6 @@
 'use client';
 
-// The new account's email and temporary password, shown to the admin who created it so both can
+// The new account's temporary password, shown to the admin who created it so both can
 // sign in together. The same data goes to the person by email.
 import { useEffect, useState, type JSX } from 'react';
 import { CheckIcon, CopyIcon } from './icons';
@@ -26,11 +26,11 @@ function CopyValue({ label, value }: { label: string; value: string }): JSX.Elem
   }, [copied]);
 
   return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <p className="text-xs font-medium text-neutral-600">{label}</p>
-        <p className="truncate font-mono text-[14px] text-neutral-900 tabular-nums">{value}</p>
-      </div>
+    <div className="flex items-center gap-3">
+      <span className="shrink-0 text-[13px] text-neutral-500">{label}</span>
+      <span className="min-w-0 truncate text-[14px] text-neutral-900 tabular-nums select-all">
+        {value}
+      </span>
       <button
         type="button"
         aria-label={`Copiar ${label.toLowerCase()}`}
@@ -40,8 +40,8 @@ function CopyValue({ label, value }: { label: string; value: string }): JSX.Elem
             setCopied(true);
           });
         }}
-        className={`press inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:bg-neutral-100 ${
-          copied ? 'text-emerald-600' : 'text-neutral-500 hover:text-neutral-900'
+        className={`press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md hover:bg-neutral-100 ${
+          copied ? 'text-emerald-600' : 'text-neutral-400 hover:text-neutral-800'
         }`}
       >
         {copied ? <CheckIcon /> : <CopyIcon />}
@@ -50,18 +50,12 @@ function CopyValue({ label, value }: { label: string; value: string }): JSX.Elem
   );
 }
 
-export function AccountAccess({
-  email,
-  password,
-}: {
-  email: string;
-  password: string;
-}): JSX.Element {
+/** Indented under the name, so it reads as part of that account's row. */
+export function AccountAccess({ password }: { password: string }): JSX.Element {
   return (
-    <div className="mx-4 mb-3 space-y-2.5 rounded-lg bg-neutral-50 px-3 py-2.5 ring-1 ring-inset ring-neutral-200/80">
-      <CopyValue label="Correo" value={email} />
+    <div className="space-y-1 pr-4 pb-3 pl-14">
       <CopyValue label="Contraseña temporal" value={password} />
-      <p className="text-[13px] text-neutral-500">También le llegó por correo.</p>
+      <p className="pt-1 text-[13px] text-neutral-500">También le llegó por correo.</p>
     </div>
   );
 }
