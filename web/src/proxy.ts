@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { ingestRewrite } from '@/lib/analytics/ingest-proxy';
 import { publicConfig } from '@/platform/config/public';
 
 // Refreshes the Supabase session cookie on every page request and guards routes:
@@ -44,6 +45,10 @@ function redirectWithSession(input: {
 }
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
+  // Analytics traffic skips the session and login checks: it fires on the login page too.
+  const ingest = ingestRewrite(request);
+  if (ingest !== null) return ingest;
+
   let response = NextResponse.next({ request });
   const authHeaders = new Headers();
 
