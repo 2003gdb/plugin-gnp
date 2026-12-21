@@ -1,6 +1,9 @@
 // Product analytics (PostHog), loaded before the app becomes interactive. Off when the two
 // NEXT_PUBLIC_POSTHOG_* variables are missing. Who is signed in is set by AnalyticsIdentity.
 import posthog from 'posthog-js';
+// Bundled, not lazy-loaded: blockers block these files by name even through our proxy.
+import 'posthog-js/dist/posthog-recorder';
+import 'posthog-js/dist/dead-clicks-autocapture';
 import { sanitizeProperties } from '@/lib/analytics/sanitize';
 import { analyticsConfig } from '@/platform/config/analytics';
 import { logger } from '@/platform/logger';
