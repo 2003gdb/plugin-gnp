@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { JSX } from 'react';
 import { requireAgent } from '@/lib/auth';
+import { AnalyticsIdentity } from '@/components/analytics/analytics-identity';
 import { AppShell } from '@/components/shell/app-shell';
 import { readOwnCrmConnection } from '@/lib/whatsapp/crm-connection';
 import { hasConfiguredWhatsapp } from '@/lib/whatsapp/crm-status';
@@ -36,6 +37,7 @@ export default async function AppLayout({ children }: LayoutProps<'/'>): Promise
       }
       connection={connection}
     >
+      <AnalyticsIdentity actor="agent" userId={agent.id} email={agent.email} name={agent.name} />
       {children}
     </AppShell>
   );

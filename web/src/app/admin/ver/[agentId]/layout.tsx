@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import type { JSX } from 'react';
+import { AnalyticsIdentity } from '@/components/analytics/analytics-identity';
 import { AppShell } from '@/components/shell/app-shell';
 import { engineSidebarStatus } from '@/components/shell/engine-status';
 import { requireViewAs, viewedAgent, viewedConnection } from '@/lib/admin/view-as';
@@ -42,6 +43,7 @@ export default async function ViewAsLayout({
       connection={connection}
       viewAs={agentId}
     >
+      <AnalyticsIdentity actor="admin_view_as" userId={adminId} viewedAgentId={agentId} />
       {children}
     </AppShell>
   );

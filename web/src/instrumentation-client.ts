@@ -1,0 +1,44 @@
+// Product analytics (PostHog), loaded before the app becomes interactive. Off when the two
+// NEXT_PUBLIC_POSTHOG_* variables are missing. Who is signed in is set by AnalyticsIdentity.
+import posthog from 'posthog-js';
+import { sanitizeProperties } from '@/lib/analytics/sanitize';
+import { analyticsConfig } from '@/platform/config/analytics';
+import { logger } from '@/platform/logger';
+
+const INTERNAL_KEY = 'ph_internal';
+
+/** A team device opens any page once with ?ph_internal=1 (or =0 to undo); the mark stays in this browser. */
+function internalDevice(): boolean {
+  const flag = new URLSearchParams(window.location.search).get(INTERNAL_KEY);
+  if (flag === '1') window.localStorage.setItem(INTERNAL_KEY, '1');
+  if (flag === '0') window.localStorage.removeItem(INTERNAL_KEY);
+  return window.localStorage.getItem(INTERNAL_KEY) === '1';
+}
+
+function startAnalytics(): void {
+  const config = analyticsConfig();
+  if (config === null) return;
+  posthog.init(config.token, {
+    api_host: config.host,
+    defaults: '2026-08-30',
+    person_profiles: 'identified_only',
+    // Client names, phones and policy data stay out of PostHog: replays show layout and clicks only.
+    mask_all_text: true,
+    session_recording: { maskAllInputs: true, maskTextSelector: '*' },
+    before_send: (event) => {
+      sanitizeProperties(event.properties);
+      return event;
+    },
+  });
+  posthog.register({ internal: internalDevice() });
+  // Tells "portal open in a background tab" apart from "looking at it".
+  document.addEventListener('visibilitychange', () => {
+    posthog.capture(document.visibilityState === 'hidden' ? 'tab_hidden' : 'tab_visible');
+  });
+}
+
+try {
+  startAnalytics();
+} catch (error) {
+  logger.error('analytics_init_failed', { error });
+}

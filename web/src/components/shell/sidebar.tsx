@@ -3,6 +3,7 @@
 // App menu: a sidebar on desktop, a top bar on phones. The agent's name on top; the assistant's status and «Salir» at the bottom.
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import posthog from 'posthog-js';
 import type { JSX } from 'react';
 import { signOut } from '@/app/actions/session';
 import { Avatar } from '@/components/crm/avatar';
@@ -56,7 +57,12 @@ function NavLinks({ compact, base }: { compact: boolean; base: string }): JSX.El
 
 function LogoutButton(): JSX.Element {
   return (
-    <form action={signOut}>
+    <form
+      action={signOut}
+      onSubmit={() => {
+        if (posthog.__loaded) posthog.reset();
+      }}
+    >
       <button
         type="submit"
         aria-label="Salir"
