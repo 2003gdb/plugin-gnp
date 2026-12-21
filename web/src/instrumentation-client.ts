@@ -35,6 +35,12 @@ function startAnalytics(): void {
       return event;
     },
   });
+  // PostHog's remote config moves events to /i/v0/e/, a path blockers drop even on our domain.
+  // /e/ is not blocked and PostHog still accepts it, so events stay there.
+  Object.defineProperty(posthog, 'analyticsDefaultEndpoint', {
+    get: () => '/e/',
+    set: () => undefined,
+  });
   posthog.register({ internal: internalDevice() });
   // Tells "portal open in a background tab" apart from "looking at it".
   document.addEventListener('visibilitychange', () => {
