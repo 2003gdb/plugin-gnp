@@ -28,6 +28,7 @@ export default async function AjustesPage(): Promise<JSX.Element> {
     <SettingsView
       connection={connection}
       name={agent.name}
+      email={agent.email}
       whatsappTemplates={readWhatsAppTemplates(agent.whatsapp_message_templates)}
       templateRevision={agent.whatsapp_templates_revision}
     />

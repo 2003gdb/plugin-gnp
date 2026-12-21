@@ -20,6 +20,7 @@ export default async function ViewAsSettingsPage({
     <SettingsView
       connection={connection}
       name={agent.name}
+      email={agent.email}
       viewAs={agentId}
       whatsappTemplates={readWhatsAppTemplates(agent.whatsapp_message_templates)}
       templateRevision={agent.whatsapp_templates_revision}

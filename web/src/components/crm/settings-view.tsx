@@ -6,6 +6,7 @@ import {
   type WhatsappCrmConnection,
 } from '@/lib/whatsapp/crm-status';
 import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
+import { PortfolioAccounts } from './portfolio-accounts';
 import { AgentNameForm } from './settings-forms';
 import { WhatsAppTemplateLibrary } from './whatsapp-template-library';
 
@@ -57,6 +58,7 @@ function WhatsAppSettings({
 export function SettingsView(props: {
   connection: StoredWhatsappConnection;
   name: string;
+  email: string;
   whatsappTemplates: WhatsAppTemplate[];
   templateRevision: number;
   viewAs?: string | undefined;
@@ -77,6 +79,8 @@ export function SettingsView(props: {
       <Section title="Tu perfil">
         <AgentNameForm name={props.name} readOnly={!own} />
       </Section>
+
+      <PortfolioAccounts name={props.name} email={props.email} readOnly={!own} />
     </div>
   );
 }
