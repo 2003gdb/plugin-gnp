@@ -12,6 +12,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { setFollowupStatusAction } from '@/app/(app)/clientes/carrier-actions';
+import { trackFollowupChange } from '@/lib/analytics/followup-event';
 import type { FollowupStatus } from '@/lib/crm/attention-queue';
 import { mexicoToday } from '@/lib/crm/carrier-status';
 import {
@@ -89,6 +90,12 @@ async function persistFollowupStatus(params: {
     showToast(result.error);
     return;
   }
+  trackFollowupChange({
+    from: previousStatus,
+    to: result.status,
+    reason: entry.item.category,
+    origin: entry.origin,
+  });
   setEntries((prev) =>
     applyFollowupStatus(prev, {
       itemKey: result.itemKey,
