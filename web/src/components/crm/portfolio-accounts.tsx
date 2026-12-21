@@ -3,6 +3,7 @@
 // Accounts that share this portfolio: the admin who created it and the accounts they added.
 // Visual prototype: added and removed accounts live only in this page's state until approved.
 import { useState, type JSX, type SubmitEvent } from 'react';
+import { AccountAccess, temporaryPassword } from './account-access';
 import { Avatar } from './avatar';
 import { Button } from './controls/button';
 import { PropRow } from './controls/field';
@@ -14,8 +15,8 @@ interface Account {
   name: string;
   email: string;
   admin: boolean;
-  /** Created, but the person has not signed in yet. */
-  pending: boolean;
+  /** Set until the person chooses their own password. */
+  tempPassword: string | null;
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -29,29 +30,45 @@ function AccountRow({
   isYou: boolean;
   onRemove: (() => void) | null;
 }): JSX.Element {
+  // Open right after creating it: the admin is usually next to the person.
+  const [open, setOpen] = useState(account.tempPassword !== null);
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
-      <Avatar name={account.name} fallback={account.email} />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">
-          {account.name}
-          {isYou ? <span className="font-normal text-neutral-500"> · Tú</span> : null}
-        </p>
-        <p className="truncate text-[13px] text-neutral-500">{account.email}</p>
+    <div>
+      <div className="flex items-center gap-3 px-4 py-3">
+        <Avatar name={account.name} fallback={account.email} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">
+            {account.name}
+            {isYou ? <span className="font-normal text-neutral-500"> · Tú</span> : null}
+          </p>
+          <p className="truncate text-[13px] text-neutral-500">{account.email}</p>
+        </div>
+        {account.admin ? (
+          <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[12.5px] font-medium text-neutral-700">
+            Admin
+          </span>
+        ) : null}
+        {account.tempPassword === null ? null : (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={open}
+            onClick={() => {
+              setOpen(!open);
+            }}
+          >
+            {open ? 'Ocultar acceso' : 'Ver acceso'}
+          </Button>
+        )}
+        {onRemove === null ? null : (
+          <IconButton label={`Quitar a ${account.name}`} onClick={onRemove}>
+            <TrashIcon />
+          </IconButton>
+        )}
       </div>
-      {account.admin ? (
-        <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[12.5px] font-medium text-neutral-700">
-          Admin
-        </span>
+      {open && account.tempPassword !== null ? (
+        <AccountAccess email={account.email} password={account.tempPassword} />
       ) : null}
-      {account.pending ? (
-        <span className="text-[12.5px] text-neutral-500">Invitación enviada</span>
-      ) : null}
-      {onRemove === null ? null : (
-        <IconButton label={`Quitar a ${account.name}`} onClick={onRemove}>
-          <TrashIcon />
-        </IconButton>
-      )}
     </div>
   );
 }
@@ -88,10 +105,21 @@ function AddAccountForm({
     <form onSubmit={submit} className="space-y-3 px-4 py-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <PropRow label="Nombre" stacked>
-          <TextInput label="Nombre" value={name} onChange={setName} placeholder="Ana López" autoFocus />
+          <TextInput
+            label="Nombre"
+            value={name}
+            onChange={setName}
+            placeholder="Ana López"
+            autoFocus
+          />
         </PropRow>
         <PropRow label="Correo" stacked>
-          <TextInput label="Correo" value={email} onChange={setEmail} placeholder="ana@correo.com" />
+          <TextInput
+            label="Correo"
+            value={email}
+            onChange={setEmail}
+            placeholder="ana@correo.com"
+          />
         </PropRow>
       </div>
       {error === null ? null : (
@@ -104,7 +132,7 @@ function AddAccountForm({
           Cancelar
         </Button>
         <Button variant="primary" type="submit">
-          Agregar cuenta
+          Crear cuenta
         </Button>
       </div>
     </form>
@@ -121,7 +149,7 @@ export function PortfolioAccounts({
   readOnly: boolean;
 }): JSX.Element {
   const [accounts, setAccounts] = useState<Account[]>([
-    { id: 'you', name, email, admin: true, pending: false },
+    { id: 'you', name, email, admin: true, tempPassword: null },
   ]);
   const [adding, setAdding] = useState(false);
 
@@ -152,7 +180,13 @@ export function PortfolioAccounts({
             onAdd={(newName, newEmail) => {
               setAccounts((list) => [
                 ...list,
-                { id: newEmail, name: newName, email: newEmail, admin: false, pending: true },
+                {
+                  id: newEmail,
+                  name: newName,
+                  email: newEmail,
+                  admin: false,
+                  tempPassword: temporaryPassword(),
+                },
               ]);
               setAdding(false);
             }}
