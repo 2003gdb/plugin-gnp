@@ -20,6 +20,8 @@ function startAnalytics(): void {
   if (config === null) return;
   posthog.init(config.token, {
     api_host: config.host,
+    // api_host may be our own proxy path; links to the PostHog app still go to PostHog.
+    ui_host: 'https://us.posthog.com',
     defaults: '2026-08-30',
     person_profiles: 'identified_only',
     // Client names, phones and policy data stay out of PostHog: replays show layout and clicks only.

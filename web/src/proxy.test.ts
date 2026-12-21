@@ -70,6 +70,13 @@ describe('portal authentication redirects', () => {
     expect(response.headers.get('location')).toBe('https://portal.example/entrar');
   });
 
+  it('forwards analytics traffic to PostHog without a session or login redirect', async () => {
+    client.claims.mockResolvedValue({ data: null });
+    const response = await proxy(new NextRequest('https://portal.example/r9x/e/'));
+    expect(response.headers.get('location')).toBeNull();
+    expect(response.headers.get('x-middleware-rewrite')).toBe('https://us.i.posthog.com/e/');
+  });
+
   it('opens the WhatsApp demo animation without a session', async () => {
     client.claims.mockResolvedValue({ data: null });
     const response = await proxy(new NextRequest('https://portal.example/demo'));
