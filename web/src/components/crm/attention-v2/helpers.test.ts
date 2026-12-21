@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { selectWhatsAppTemplate } from '@/lib/whatsapp/message-template';
+import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import type { AttentionQueue, AttentionTaskItem } from '@/lib/crm/attention-queue';
 import {
   applyFollowupStatus,
-  buildWhatsAppMessage,
   buildWhatsAppUrl,
   computeUrgentProgress,
   duplicateReceiptKeys,
@@ -328,50 +327,56 @@ describe('Momento 2 sub-filter tabs and grouping', () => {
 });
 
 describe('Momento 2 WhatsApp message and URL builder', () => {
-  it('builds encoded wa.me URL with category-tailored Spanish message', () => {
-    const url = buildWhatsAppUrl(makeTask({ category: 'rechazo' }));
-    expect(url).toMatch(/^https:\/\/wa\.me\/525512345678\?text=/);
-    const decoded = decodeURIComponent((url ?? '').split('text=')[1] ?? '');
-    expect(decoded).toContain('Hola Sofía');
-    expect(decoded).toContain('no pasó el cobro');
-    expect(decoded).toContain('GNP · Autos · POL-1');
+  const text = (url: string | null): string | null => new URL(url ?? '').searchParams.get('text');
+  const template = (reason: WhatsAppTemplate['reason'], message: string): WhatsAppTemplate => ({
+    id: String(reason),
+    name: String(reason),
+    message,
+    reason,
   });
 
-  it('prefills a custom template with client and policy data, preserving line breaks', () => {
-    const url = buildWhatsAppUrl(makeTask(), 'Hola {{nombre}} 👋\nPóliza {{poliza}} & seguimiento');
-    expect(new URL(url ?? '').searchParams.get('text')).toBe(
+  it('sends the starting message shown in Ajustes when the agent saved none', () => {
+    const url = buildWhatsAppUrl(makeTask({ category: 'rechazo' }), []);
+    expect(url).toMatch(/^https:\/\/wa\.me\/525512345678\?text=/);
+    expect(text(url)).toContain('Hola Sofía');
+    expect(text(url)).toContain('no pasó el cobro');
+    expect(text(url)).toContain('GNP · Autos · POL-1');
+  });
+
+  it('prefills the saved template with client and policy data, preserving line breaks', () => {
+    const saved = [template('cobranza', 'Hola {{nombre}} 👋\nPóliza {{poliza}} & seguimiento')];
+    expect(text(buildWhatsAppUrl(makeTask({ category: 'cobranza' }), saved))).toBe(
       'Hola Sofía 👋\nPóliza GNP · Autos · POL-1 & seguimiento',
     );
   });
 
-  it('uses the assigned template before the general one and ignores unassigned drafts', () => {
-    const templates = [
-      { id: 'general', name: 'General', message: 'Hola {{cliente}}', reason: 'general' },
-      { id: 'payment', name: 'Cobranza', message: 'Póliza {{numero_poliza}}', reason: 'cobranza' },
-      { id: 'draft', name: 'Borrador', message: 'Borrador', reason: null },
-    ] as const;
-    const payment = new URL(buildWhatsAppUrl(makeTask(), selectWhatsAppTemplate(templates, 'cobranza')) ?? '');
-    const general = new URL(buildWhatsAppUrl(makeTask(), selectWhatsAppTemplate(templates, 'renovacion')) ?? '');
-    expect(payment.searchParams.get('text')).toBe('Póliza POL-1');
-    expect(general.searchParams.get('text')).toBe('Hola Sofía Mendoza Ruiz');
-    expect(selectWhatsAppTemplate(templates.slice(2), 'renovacion')).toBeUndefined();
+  it('picks the message by how late the payment is', () => {
+    const saved = [
+      template('cobranza', 'al día'),
+      template('cobranza_gracia', 'en gracia'),
+      template('cobranza_sin_cobertura', 'sin cobertura'),
+    ];
+    const late = (graceState: 'in_grace' | 'grace_expired' | null) =>
+      text(buildWhatsAppUrl(makeTask({ category: 'cobranza', graceState }), saved));
+    expect(late(null)).toBe('al día');
+    expect(late('in_grace')).toBe('en gracia');
+    expect(late('grace_expired')).toBe('sin cobertura');
   });
 
-  it('uses category copy after clearing the template', () => {
-    const task = makeTask({ category: 'cobranza' });
-    expect(buildWhatsAppUrl(task, '  ')).toBe(buildWhatsAppUrl(task, null));
+  it('uses General when the agent left the case empty', () => {
+    const saved = [template('cobranza', '  '), template('general', 'Hola {{cliente}}')];
+    expect(text(buildWhatsAppUrl(makeTask({ category: 'cobranza' }), saved))).toBe(
+      'Hola Sofía Mendoza Ruiz',
+    );
   });
 
-  it('produces tailored copy for each attention category', () => {
-    expect(buildWhatsAppMessage(makeTask({ category: 'renovacion' }))).toContain('renovar');
-    expect(buildWhatsAppMessage(makeTask({ category: 'cobranza' }))).toContain('pago pendiente');
-    expect(buildWhatsAppMessage(makeTask({ category: 'cancelacion' }))).toContain('cancelación');
-    expect(buildWhatsAppMessage(makeTask({ category: 'bot' }))).toContain('mensaje');
+  it('answers a client who wrote first with the Mensaje del cliente case', () => {
+    expect(text(buildWhatsAppUrl(makeTask({ category: 'bot' }), []))).toContain('Ya vi tu mensaje');
   });
 
   it('returns null URL when waDigits is missing', () => {
-    expect(buildWhatsAppUrl(makeTask({ phone: null, waDigits: null }))).toBeNull();
-    expect(buildWhatsAppUrl(makeTask({ waDigits: '' }))).toBeNull();
+    expect(buildWhatsAppUrl(makeTask({ phone: null, waDigits: null }), [])).toBeNull();
+    expect(buildWhatsAppUrl(makeTask({ waDigits: '' }), [])).toBeNull();
   });
 
   it('extracts first name safely and synthesizes ClientRow summary only for saved contacts', () => {

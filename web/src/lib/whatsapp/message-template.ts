@@ -1,19 +1,12 @@
 import { z } from 'zod';
+import { TEMPLATE_CASE_KEYS, TEMPLATE_CASES, type TemplateCase } from './template-cases';
 
 export const WHATSAPP_TEMPLATE_MAX_LENGTH = 1000;
 export const WHATSAPP_TEMPLATE_NAME_MAX_LENGTH = 60;
 export const WHATSAPP_TEMPLATE_LIMIT = 30;
 
-export const TEMPLATE_REASONS = [
-  ['general', 'General'],
-  ['renovacion', 'Renovación'],
-  ['cobranza', 'Cobranza'],
-  ['rechazo', 'Cobro rechazado'],
-  ['cancelacion', 'Cancelación'],
-] as const;
-
-const templateReason = z.enum(TEMPLATE_REASONS.map(([reason]) => reason));
-export type TemplateReason = z.infer<typeof templateReason>;
+const templateReason = z.enum(TEMPLATE_CASE_KEYS);
+export type TemplateReason = TemplateCase;
 
 export const whatsappTemplatesSchema = z
   .array(
@@ -65,52 +58,64 @@ export const TEMPLATE_VARIABLES = [
     description: 'Solo el número de la póliza',
     example: 'POL-1842',
   },
+  {
+    key: 'auto',
+    label: 'Auto',
+    description: 'Marca, submarca y año del auto',
+    example: 'Nissan Versa 2021',
+  },
 ] as const;
 
-type Variable = (typeof TEMPLATE_VARIABLES)[number]['key'];
+export type TemplateVariable = (typeof TEMPLATE_VARIABLES)[number]['key'];
 const variablePattern = new RegExp(
   `\\{\\{(${TEMPLATE_VARIABLES.map(({ key }) => key).join('|')})\\}\\}`,
   'g',
 );
 
-export function renderWhatsAppTemplate(template: string, values: Record<Variable, string>): string {
-  return template.replace(variablePattern, (_, key: Variable) => values[key]).trim();
+export function renderWhatsAppTemplate(template: string, values: Record<TemplateVariable, string>): string {
+  return template.replace(variablePattern, (_, key: TemplateVariable) => values[key]).trim();
 }
-
-export function selectWhatsAppTemplate(
-  templates: readonly WhatsAppTemplate[],
-  reason: string,
-): string | undefined {
-  const available = templates.filter(({ message }) => message.trim() !== '');
-  return (
-    available.find((template) => template.reason === reason) ??
-    available.find((template) => template.reason === 'general')
-  )?.message;
-}
-
-/** The order of the template tabs in Ajustes: the Por atender cases first, General last. */
-const SLOT_ORDER: readonly TemplateReason[] = [
-  'cobranza',
-  'rechazo',
-  'renovacion',
-  'cancelacion',
-  'general',
-];
 
 /**
- * One template per Por atender case, named after it. A saved template keeps its id and message;
- * a case without one starts empty (Por atender then uses General). Templates without a case are
- * not shown.
+ * One template per case, in the order of TEMPLATE_CASES, named after it. A case the agent never
+ * saved shows its starting message, the same one that is sent. Templates without a case are not
+ * shown.
  */
 export function templateSlots(
   saved: readonly WhatsAppTemplate[],
   newId: () => string = () => crypto.randomUUID(),
 ): WhatsAppTemplate[] {
-  return SLOT_ORDER.map((reason) => {
-    const name = TEMPLATE_REASONS.find(([value]) => value === reason)?.[1] ?? reason;
-    const existing = saved.find((template) => template.reason === reason);
+  return TEMPLATE_CASES.map(({ key, label, message }) => {
+    const existing = saved.find((template) => template.reason === key);
     return existing === undefined
-      ? { id: newId(), name, message: '', reason }
-      : { ...existing, name };
+      ? { id: newId(), name: label, message, reason: key }
+      : { ...existing, name: label };
   });
+}
+
+/** The message a case sends: its own, or General when the agent left it empty. */
+export function templateMessageFor(saved: readonly WhatsAppTemplate[], reason: TemplateCase): string {
+  const message = (key: TemplateCase): string =>
+    saved.find((template) => template.reason === key)?.message ??
+    TEMPLATE_CASES.find((item) => item.key === key)?.message ??
+    '';
+  const own = message(reason);
+  return own.trim() === '' ? message('general') : own;
+}
+
+/** A `https://wa.me/...` link that opens the chat with the case's message, or null without a number. */
+export function whatsAppLink({
+  digits,
+  saved,
+  reason,
+  values,
+}: {
+  digits: string | null;
+  saved: readonly WhatsAppTemplate[];
+  reason: TemplateCase;
+  values: Record<TemplateVariable, string>;
+}): string | null {
+  if (digits === null || digits === '') return null;
+  const text = renderWhatsAppTemplate(templateMessageFor(saved, reason), values);
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }

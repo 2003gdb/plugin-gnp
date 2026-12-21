@@ -18,6 +18,7 @@ import { useClientPanel, type ClientPanelProps } from '@/components/crm/use-clie
 import { listPaths } from '@/lib/crm/list-query';
 import type { EstimatedVerification } from '@/lib/crm/vehicle-verification';
 import type { CalendarEventHandlers } from './calendar-event-control';
+import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import { DayAgenda } from './calendar-day-agenda';
 import { kindIds, kinds } from './calendar-event-style';
 import { CalendarGrid } from './calendar-grid';
@@ -39,6 +40,7 @@ interface CalendarProps {
   readonly path: string;
   readonly queueEntries: readonly QueueEntry[];
   readonly clientPanel: ClientPanelProps;
+  readonly whatsappTemplates: readonly WhatsAppTemplate[];
 }
 
 export function CalendarView({
@@ -50,6 +52,7 @@ export function CalendarView({
   path,
   queueEntries,
   clientPanel,
+  whatsappTemplates,
 }: CalendarProps): JSX.Element {
   const [filter, setFilter] = useState<CalendarKind | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -69,8 +72,12 @@ export function CalendarView({
     },
   });
   const attention = useMemo(
-    () => attentionCalendarEvents(queue.entries, today, listPaths(clientPanel.viewAs)),
-    [queue.entries, today, clientPanel.viewAs],
+    () =>
+      attentionCalendarEvents(queue.entries, today, {
+        paths: listPaths(clientPanel.viewAs),
+        templates: whatsappTemplates,
+      }),
+    [queue.entries, today, clientPanel.viewAs, whatsappTemplates],
   );
   const handlers: CalendarEventHandlers = {
     prefetch: client.prefetch,

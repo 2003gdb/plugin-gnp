@@ -13,7 +13,8 @@ import {
   REJECTED_PAYMENT_TAG,
 } from '@/lib/crm/receipt-grace';
 import type { ClientRow } from '@/lib/crm/client-types';
-import { renderWhatsAppTemplate } from '@/lib/whatsapp/message-template';
+import { whatsAppLink, type WhatsAppTemplate } from '@/lib/whatsapp/message-template';
+import { attentionTemplateCase } from '@/lib/whatsapp/template-cases';
 
 export type AttentionSubFilter =
   'all' | 'rechazo' | 'renovacion' | 'cobranza' | 'cancelacion' | 'bot';
@@ -287,51 +288,23 @@ export function firstNameOf(fullName: string): string {
   return trimmed.split(/\s+/)[0] ?? trimmed;
 }
 
-/** Builds a warm, carrier-truthful Spanish WhatsApp message tailored to the task category. */
-export function buildWhatsAppMessage(item: AttentionTaskItem): string {
-  const first = firstNameOf(item.clientName);
-  const hello =
-    item.clientName.trim() === '' ? '¡Hola! ¿Cómo estás?' : `¡Hola ${first}! ¿Cómo estás?`;
-  const policy = item.policySummary !== '' ? `tu póliza ${item.policySummary}` : 'tu póliza';
-  switch (item.category) {
-    case 'rechazo':
-      if (item.graceState === 'in_grace') {
-        return `${hello} La aseguradora me avisó que no pasó el cobro de ${policy}. No te preocupes, sigue vigente y todavía estamos a tiempo de arreglarlo. ¿Te ayudo a revisarlo hoy?`;
-      }
-      if (item.graceState === 'grace_expired') {
-        return `${hello} La aseguradora me avisó que no pasó el cobro de ${policy} y ya se terminó el plazo para pagar. Me gustaría ayudarte a reactivarla. ¿Tienes un momento para verlo?`;
-      }
-      return `${hello} La aseguradora me avisó que no pasó el cobro de ${policy}. ¿Lo revisamos juntos? Es rápido.`;
-    case 'renovacion':
-      return `${hello} Ya se acerca la fecha para renovar ${policy}. Si quieres, revisamos juntos las opciones para que no te quedes sin cobertura.`;
-    case 'cobranza':
-      if (item.graceState === 'in_grace') {
-        return `${hello} ${capitalize(policy)} tiene un pago pendiente. Sigue vigente, pero conviene pagarlo pronto para que no se cancele. ¿Te paso los datos?`;
-      }
-      if (item.graceState === 'grace_expired') {
-        return `${hello} Se venció el plazo de pago de ${policy} y por ahora quedó sin cobertura. Me gustaría ayudarte a reactivarla. ¿Lo vemos juntos?`;
-      }
-      return `${hello} Solo para recordarte que tienes un pago pendiente de ${policy}. ¿Te paso los datos para que sea más fácil?`;
-    case 'cancelacion':
-      return `${hello} Me llegó un aviso de cancelación de ${policy}. Quiero asegurarme de que no te quedes sin cobertura. ¿Platicamos hoy?`;
-    case 'bot':
-      return `${hello} Ya vi tu mensaje, gracias por escribirme. ¿En qué te puedo ayudar?`;
-  }
-}
-
-const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
-
-/** Builds an external `https://wa.me/...` link for an item with valid WhatsApp digits, or null. */
-export function buildWhatsAppUrl(item: AttentionTaskItem, template?: string | null): string | null {
-  if (item.waDigits === null || item.waDigits === '') return null;
-  const customText = renderWhatsAppTemplate(template ?? '', {
-    nombre: item.clientName.trim() === '' ? '' : firstNameOf(item.clientName),
-    cliente: item.clientName.trim(),
-    poliza: item.policySummary,
-    numero_poliza: item.policyNumber ?? '',
+/** Builds an external `https://wa.me/...` link with the case's message, or null without a number. */
+export function buildWhatsAppUrl(
+  item: AttentionTaskItem,
+  templates: readonly WhatsAppTemplate[],
+): string | null {
+  return whatsAppLink({
+    digits: item.waDigits,
+    saved: templates,
+    reason: attentionTemplateCase(item.category, item.graceState),
+    values: {
+      nombre: item.clientName.trim() === '' ? '' : firstNameOf(item.clientName),
+      cliente: item.clientName.trim(),
+      poliza: item.policySummary,
+      numero_poliza: item.policyNumber ?? '',
+      auto: '',
+    },
   });
-  const text = customText === '' ? buildWhatsAppMessage(item) : customText;
-  return `https://wa.me/${item.waDigits}?text=${encodeURIComponent(text)}`;
 }
 
 const CELEBRATION_STORAGE_PREFIX = 'momento2:confetti:';
