@@ -1,38 +1,32 @@
 'use client';
 
-// Accounts that share this portfolio: the admin who created it and the accounts they added.
-// Visual prototype: added and removed accounts live only in this page's state until approved.
-import { useRef, useState, type JSX, type SubmitEvent } from 'react';
-import { AccountAccess, temporaryPassword } from './account-access';
+// Accounts that share this portfolio: the admin who owns it and the accounts they added.
+// Only the admin adds or removes; everyone sees the list.
+import { useState, type JSX } from 'react';
+import { createPortfolioAccount } from '@/app/actions/accounts';
+import type { PortfolioAccount } from '@/types';
+import { AccountAccess } from './account-access';
+import { AddAccountForm } from './add-account-form';
 import { Avatar } from './avatar';
 import { Button } from './controls/button';
-import { PropRow } from './controls/field';
-import { TextInput } from './controls/text-input';
 import { PlusIcon, TrashIcon, IconButton } from './icons';
-import { UndoBar, UNDO_MS } from './undo-bar';
-
-interface Account {
-  id: string;
-  name: string;
-  email: string;
-  admin: boolean;
-  /** Set until the person chooses their own password. */
-  tempPassword: string | null;
-}
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { UndoBar } from './undo-bar';
+import { useAccounts, type NewAccess } from './use-accounts';
 
 function AccountRow({
   account,
   isYou,
+  access,
   onRemove,
 }: {
-  account: Account;
+  account: PortfolioAccount;
   isYou: boolean;
+  /** Only right after creating it; the temporary password is never stored. */
+  access: NewAccess | undefined;
   onRemove: (() => void) | null;
 }): JSX.Element {
   // Open right after creating it: the admin is usually next to the person.
-  const [open, setOpen] = useState(account.tempPassword !== null);
+  const [open, setOpen] = useState(access !== undefined);
   return (
     <div>
       <div className="flex items-center gap-3 px-4 py-3">
@@ -49,7 +43,7 @@ function AccountRow({
             Admin
           </span>
         ) : null}
-        {account.tempPassword === null ? null : (
+        {access === undefined ? null : (
           <Button
             variant="ghost"
             size="sm"
@@ -67,138 +61,21 @@ function AccountRow({
           </IconButton>
         )}
       </div>
-      {open && account.tempPassword !== null ? (
-        <AccountAccess password={account.tempPassword} />
-      ) : null}
+      {open && access !== undefined ? <AccountAccess {...access} /> : null}
     </div>
   );
 }
 
-function AddAccountForm({
-  taken,
-  onAdd,
-  onCancel,
-}: {
-  taken: (email: string) => boolean;
-  onAdd: (name: string, email: string) => void;
-  onCancel: () => void;
-}): JSX.Element {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  function submit(event: SubmitEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    const cleanEmail = email.trim().toLowerCase();
-    const problem =
-      name.trim() === ''
-        ? 'Escribe su nombre.'
-        : !EMAIL.test(cleanEmail)
-          ? 'Revisa el correo.'
-          : taken(cleanEmail)
-            ? 'Ese correo ya tiene acceso.'
-            : null;
-    setError(problem);
-    if (problem === null) onAdd(name.trim(), cleanEmail);
-  }
-
-  return (
-    <form onSubmit={submit} className="space-y-3 px-4 py-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <PropRow label="Nombre" stacked>
-          <TextInput
-            label="Nombre"
-            value={name}
-            onChange={setName}
-            placeholder="Ana López"
-            autoFocus
-          />
-        </PropRow>
-        <PropRow label="Correo" stacked>
-          <TextInput
-            label="Correo"
-            value={email}
-            onChange={setEmail}
-            placeholder="ana@correo.com"
-          />
-        </PropRow>
-      </div>
-      {error === null ? null : (
-        <p role="alert" className="text-[13px] text-red-600">
-          {error}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onCancel}>
-          Cancelar
-        </Button>
-        <Button variant="primary" type="submit">
-          Crear cuenta
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-interface Removed {
-  account: Account;
-  index: number;
-}
-
-/** The list, with a removed account kept for a few seconds so "Deshacer" can bring it back. */
-function useAccounts(owner: Account): {
-  accounts: Account[];
-  removed: Removed | null;
-  add: (account: Account) => void;
-  remove: (account: Account) => void;
-  undo: () => void;
-} {
-  const [accounts, setAccounts] = useState<Account[]>([owner]);
-  const [removed, setRemoved] = useState<Removed | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  return {
-    accounts,
-    removed,
-    add: (account) => {
-      setAccounts((list) => [...list, account]);
-    },
-    remove: (account) => {
-      setRemoved({ account, index: accounts.indexOf(account) });
-      setAccounts((list) => list.filter((a) => a.id !== account.id));
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => {
-        setRemoved(null);
-      }, UNDO_MS);
-    },
-    undo: () => {
-      if (removed === null) return;
-      clearTimeout(timer.current);
-      setAccounts((list) => [
-        ...list.slice(0, removed.index),
-        removed.account,
-        ...list.slice(removed.index),
-      ]);
-      setRemoved(null);
-    },
-  };
-}
-
 export function PortfolioAccounts({
-  name,
-  email,
-  readOnly,
+  initialAccounts,
+  currentUserId,
+  canManage,
 }: {
-  name: string;
-  email: string;
-  readOnly: boolean;
+  initialAccounts: PortfolioAccount[];
+  currentUserId: string | null;
+  canManage: boolean;
 }): JSX.Element {
-  const { accounts, removed, add, remove, undo } = useAccounts({
-    id: 'you',
-    name,
-    email,
-    admin: true,
-    tempPassword: null,
-  });
+  const { accounts, access, removed, error, add, remove, undo } = useAccounts(initialAccounts);
   const [adding, setAdding] = useState(false);
 
   return (
@@ -209,9 +86,10 @@ export function PortfolioAccounts({
           <AccountRow
             key={account.id}
             account={account}
-            isYou={account.id === 'you'}
+            isYou={account.id === currentUserId}
+            access={access[account.id]}
             onRemove={
-              readOnly || account.admin
+              !canManage || account.admin
                 ? null
                 : () => {
                     remove(account);
@@ -219,21 +97,18 @@ export function PortfolioAccounts({
             }
           />
         ))}
-        {readOnly ? null : adding ? (
+        {!canManage ? null : adding ? (
           <AddAccountForm
             taken={(value) => accounts.some((a) => a.email === value)}
             onCancel={() => {
               setAdding(false);
             }}
-            onAdd={(newName, newEmail) => {
-              add({
-                id: newEmail,
-                name: newName,
-                email: newEmail,
-                admin: false,
-                tempPassword: temporaryPassword(),
-              });
+            onCreate={async (name, email) => {
+              const result = await createPortfolioAccount({ name, email });
+              if (!result.ok) return result.error;
+              if (result.data !== undefined) add(result.data);
               setAdding(false);
+              return null;
             }}
           />
         ) : (
@@ -248,6 +123,11 @@ export function PortfolioAccounts({
               Agregar cuenta
             </Button>
           </div>
+        )}
+        {error === null ? null : (
+          <p role="alert" className="px-4 py-3 text-[13px] text-red-600">
+            {error}
+          </p>
         )}
       </div>
       {removed === null ? null : (

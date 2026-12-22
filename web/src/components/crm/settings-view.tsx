@@ -6,6 +6,7 @@ import {
   type WhatsappCrmConnection,
 } from '@/lib/whatsapp/crm-status';
 import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
+import type { PortfolioAccount } from '@/types';
 import { PortfolioAccounts } from './portfolio-accounts';
 import { AgentNameForm } from './settings-forms';
 import { WhatsAppTemplateLibrary } from './whatsapp-template-library';
@@ -58,7 +59,9 @@ function WhatsAppSettings({
 export function SettingsView(props: {
   connection: StoredWhatsappConnection;
   name: string;
-  email: string;
+  accounts: PortfolioAccount[];
+  /** The signed-in account; null in "ver como". */
+  currentUserId: string | null;
   whatsappTemplates: WhatsAppTemplate[];
   templateRevision: number;
   viewAs?: string | undefined;
@@ -72,7 +75,11 @@ export function SettingsView(props: {
         <AgentNameForm name={props.name} readOnly={!own} />
       </Section>
 
-      <PortfolioAccounts name={props.name} email={props.email} readOnly={!own} />
+      <PortfolioAccounts
+        initialAccounts={props.accounts}
+        currentUserId={props.currentUserId}
+        canManage={own && props.accounts.some((a) => a.admin && a.id === props.currentUserId)}
+      />
 
       <WhatsAppTemplateLibrary
         initialTemplates={props.whatsappTemplates}

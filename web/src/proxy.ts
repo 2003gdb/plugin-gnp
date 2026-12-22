@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { ingestRewrite } from '@/lib/analytics/ingest-proxy';
+import { readSessionClaims } from '@/lib/session-claims';
 import { publicConfig } from '@/platform/config/public';
 
 // Refreshes the Supabase session cookie on every page request and guards routes:
@@ -17,6 +18,7 @@ const PUBLIC_PATHS = [
   '/recuperar',
   '/nueva-contrasena',
   '/auth/confirm',
+  '/auth/enlace',
   '/robots.txt',
   // The WhatsApp and CRM demo animations, shared publicly.
   '/demo',
@@ -70,20 +72,24 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   // getClaims validates the JWT; do not run code between client creation and this call.
   const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims.sub;
-  const signedIn = typeof userId === 'string' && userId !== '';
+  const session = readSessionClaims(data?.claims);
   const path = request.nextUrl.pathname;
 
-  if (!signedIn && !isPublicPath(path)) {
+  if (session === null && !isPublicPath(path)) {
     return redirectWithSession({ request, pathname: '/entrar', response, authHeaders });
   }
-  if (signedIn && AUTH_PAGES.includes(path)) {
+  if (session === null) return response;
+  // An account created with a temporary password replaces it before anything else.
+  if (session.mustChangePassword && path !== '/nueva-contrasena' && !isPublicPath(path)) {
+    return redirectWithSession({ request, pathname: '/nueva-contrasena', response, authHeaders });
+  }
+  if (AUTH_PAGES.includes(path)) {
     // requireAgent sends a missing/unreadable profile to /entrar. Redirecting on the session alone
     // would send that visitor straight back to /clientes forever.
     const { data: agent, error } = await supabase
       .from('agents')
       .select('id')
-      .eq('id', userId)
+      .eq('id', session.agentId)
       .maybeSingle();
     if (error === null && agent !== null) {
       return redirectWithSession({ request, pathname: '/clientes', response, authHeaders });

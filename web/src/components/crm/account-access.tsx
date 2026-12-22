@@ -1,17 +1,9 @@
 'use client';
 
-// The new account's temporary password, shown to the admin who created it so both can
-// sign in together. The same data goes to the person by email.
+// The new account's temporary password, shown once to the admin who created it so both can
+// sign in together. The person also gets a sign-in link by email.
 import { useEffect, useState, type JSX } from 'react';
 import { CheckIcon, CopyIcon } from './icons';
-
-// No 0/O, 1/l/I: the password is read aloud or typed from the screen.
-const ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-
-export function temporaryPassword(length = 10): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(length));
-  return Array.from(bytes, (byte) => ALPHABET[byte % ALPHABET.length] ?? '').join('');
-}
 
 function CopyValue({ label, value }: { label: string; value: string }): JSX.Element {
   const [copied, setCopied] = useState(false);
@@ -51,11 +43,21 @@ function CopyValue({ label, value }: { label: string; value: string }): JSX.Elem
 }
 
 /** Indented under the name, so it reads as part of that account's row. */
-export function AccountAccess({ password }: { password: string }): JSX.Element {
+export function AccountAccess({
+  tempPassword,
+  emailSent,
+}: {
+  tempPassword: string;
+  emailSent: boolean;
+}): JSX.Element {
   return (
     <div className="space-y-1 pr-4 pb-3 pl-14">
-      <CopyValue label="Contraseña temporal" value={password} />
-      <p className="pt-1 text-[13px] text-neutral-500">También le llegó por correo.</p>
+      <CopyValue label="Contraseña temporal" value={tempPassword} />
+      <p className="pt-1 text-[13px] text-neutral-500">
+        {emailSent
+          ? 'También le llegó un enlace por correo para entrar.'
+          : 'No se pudo enviar el correo. Compártele su correo y esta contraseña.'}
+      </p>
     </div>
   );
 }

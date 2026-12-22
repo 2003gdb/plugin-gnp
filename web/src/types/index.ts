@@ -31,3 +31,19 @@ export type Line = (typeof LINES)[number]['value'];
 
 /** Standard result for server actions so forms can show errors. */
 export type ActionResult<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
+
+/** An account that works in a client portfolio: its owner (admin) or one the admin added. */
+export interface PortfolioAccount {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly admin: boolean;
+}
+
+/** A just-created account: its temporary password is shown to the admin once, never stored. */
+export interface CreatedPortfolioAccount {
+  readonly account: PortfolioAccount;
+  readonly tempPassword: string;
+  /** False when the sign-in email could not be sent; the admin shares the access instead. */
+  readonly emailSent: boolean;
+}
