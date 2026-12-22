@@ -138,7 +138,8 @@ function readInlineCodes(
   return out;
 }
 
-function applyVinFallbacks(out: ReadFields<VehicleField>, vin: ReadValue | undefined): void {
+/** Model year and brand from the VIN when the document did not say them. */
+export function applyVinFallbacks(out: ReadFields<VehicleField>, vin: ReadValue | undefined): void {
   if (vin === undefined) return;
   if (out.model_year === undefined) {
     const year = vinModelYear(vin.value);

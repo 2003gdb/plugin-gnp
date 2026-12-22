@@ -52,6 +52,10 @@ export function cdmxGender(normalizedName: string): LocalResult | undefined {
   return CORRECTIONS.get(name) ?? byName.get(name);
 }
 
+/** The source registered this given name at all, whatever its gender. */
+export const isRegisteredGivenName = (normalizedName: string): boolean =>
+  cdmxGender(normalizedName) !== undefined;
+
 /** Genders of the later names that can decide: clear and not used for both genders. */
 function laterGenders(names: readonly string[]): ReadonlySet<Gender> {
   const genders = new Set<Gender>();

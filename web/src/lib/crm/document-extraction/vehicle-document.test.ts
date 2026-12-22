@@ -50,4 +50,35 @@ describe('vehicle document extraction', () => {
       readVehicleDocument('Entidad federativa: Jalisco\nPlacas: JAA-1234').circulation_state,
     ).toEqual({ value: 'Jalisco', status: 'leido' });
   });
+
+  it('reads a circulation card printed as a table: values under their column titles', () => {
+    const card = [
+      'Vehículo (Marca y Línea)',
+      'SINTETICA AUTO 5 PUERTAS',
+      'Serie Vehicular RFC Operador',
+      '1M8GDM9AXKP042788 XAXX010101',
+    ].join('\n');
+    const fields = readVehicleDocument(card.replace('Serie', 'Sere'));
+    expect(fields.vin).toEqual({ value: '1M8GDM9AXKP042788', status: 'leido' });
+    // "Marca y Línea" leaves a lone "Y" as the brand: never a brand.
+    expect(fields.brand?.value).not.toBe('Y');
+  });
+
+  it('reads a known brand followed by noise, and only the first word of an unknown one', () => {
+    expect(readVehicleDocument('Marca: TOYOTA TO CAMIONETAS POCEDENCA').brand).toEqual({
+      value: 'Toyota',
+      status: 'leido',
+    });
+    expect(readVehicleDocument('Marca: ITALIKA DT 150 SPORT').brand).toEqual({
+      value: 'Italika',
+      status: 'revisar',
+    });
+  });
+
+  it('keeps only the letters of a brand followed by noise', () => {
+    expect(readVehicleDocument('Marca: TOYOTA =:- TPDICAMIONETAS 7-11').brand).toEqual({
+      value: 'Toyota',
+      status: 'leido',
+    });
+  });
 });

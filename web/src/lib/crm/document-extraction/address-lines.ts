@@ -1,4 +1,4 @@
-import { titleCase } from './text';
+import { nameWords, titleCase } from './text';
 import { read, type PersonField, type ReadFields } from './types';
 
 type Fields = ReadFields<PersonField>;
@@ -52,12 +52,19 @@ export function streetLine(line: string): Fields {
 
 export function placeLine(line: string): Fields {
   const [municipality, state] = line.split(',').map((part) => part.replace(/\.$/u, '').trim());
+  // A municipality never has digits: a line with a postal code is the colony, read in the wrong place.
+  // Stray marks around it ("NE ECATEPEC") are cut and leave it to review.
+  const words =
+    municipality === undefined || /\d/u.test(municipality) ? undefined : nameWords(municipality);
   const out: Fields =
-    municipality === undefined || municipality === ''
+    words === undefined || words.value === ''
       ? {}
-      : { municipality: read(titleCase(municipality), true) };
+      : { municipality: read(words.value, !words.noisy) };
   if (state === undefined || state === '') return out;
-  const full = STATE_ABBREVIATIONS[state.replace(/\./gu, '')];
+  // "MEX. o": OCR noise after the abbreviation is ignored.
+  const abbreviation = (text: string): string | undefined =>
+    STATE_ABBREVIATIONS[text.replace(/\./gu, '')];
+  const full = abbreviation(state) ?? abbreviation(state.split(/\s+/u)[0] ?? '');
   return {
     ...out,
     state: read(full ?? titleCase(state), full !== undefined),

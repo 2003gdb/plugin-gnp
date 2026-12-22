@@ -227,6 +227,11 @@ const WMI_BRAND: Readonly<Record<string, string>> = {
   MH3: 'Yamaha',
 };
 
+/** Every brand the VIN table knows, longest first ("Land Rover" before a shorter match). */
+export const KNOWN_BRANDS: readonly string[] = [...new Set(Object.values(WMI_BRAND))].sort(
+  (a, b) => b.length - a.length,
+);
+
 const YEAR_CODES = 'ABCDEFGHJKLMNPRSTVWXY123456789';
 
 /** Brand implied by an unambiguous 3-character VIN WMI, or undefined. */

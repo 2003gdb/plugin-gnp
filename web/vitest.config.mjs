@@ -14,7 +14,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['**/*.test.ts', '**/test-support/**'],
+      exclude: ['**/*.test.ts', '**/test-support/**', '**/*.eval.ts', '**/ocr-eval/**'],
       reporter: ['text-summary', 'json-summary'],
       thresholds: { lines: 80 },
     },

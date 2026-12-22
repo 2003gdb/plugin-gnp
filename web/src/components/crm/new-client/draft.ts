@@ -13,6 +13,7 @@ import {
 } from '@/lib/crm/new-client';
 import type { PersonView, PolicyView, VehicleView } from '@/lib/crm/portfolio-types';
 import { realPlateKey } from '@/lib/crm/vehicle-status';
+import { crossCheck, disagree } from './cross-check';
 import { withRfcBirthDate } from './rfc-birth-date';
 import type { Slot } from './use-document-reader';
 
@@ -73,11 +74,15 @@ const SOURCE_LABELS: Record<Slot, string> = {
 };
 
 // These documents describe the address or the vehicle directly and take precedence in the preview.
-const PRIORITY: readonly Slot[] = ['domicilio', 'tarjeta', 'factura', 'ine', 'poliza'];
+export const PRIORITY: readonly Slot[] = ['domicilio', 'tarjeta', 'factura', 'ine', 'poliza'];
 const normalize = (value: string | null | undefined): string => (value ?? '').trim().toLowerCase();
 const serial = (value: string | null | undefined): string => normalize(value).replace(/\s|-/gu, '');
 
-const GROUP_FIELDS = { person: PERSON_FIELDS, fields: POLICY_FIELDS, vehicle: VEHICLE_FIELDS };
+export const GROUP_FIELDS = {
+  person: PERSON_FIELDS,
+  fields: POLICY_FIELDS,
+  vehicle: VEHICLE_FIELDS,
+};
 
 function sourceChoices(state: DraftState, target: Target, field: string) {
   if (target.group !== 'person' && target.index !== 0) return [];
@@ -107,14 +112,13 @@ function readGroup(
       state.saved[key] = String(stored);
       choices.push({ source: 'Ficha actual', value: String(stored) });
     }
-    const first = sources[0];
-    if (first !== undefined && values[field] === undefined) {
-      values[field] = first.value;
-      if (first.status === 'revisar') state.review.add(key);
+    const checked = crossCheck(field, sources);
+    if (checked !== undefined && values[field] === undefined) {
+      values[field] = checked.value;
+      if (checked.status === 'revisar') state.review.add(key);
     }
-    if (new Set(choices.map((choice) => normalize(choice.value))).size > 1) {
-      state.alternatives[key] = choices;
-    }
+    const options = choices.map((choice) => choice.value);
+    if (disagree(field, options)) state.alternatives[key] = choices;
   }
   return values;
 }

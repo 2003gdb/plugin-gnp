@@ -16,11 +16,13 @@ export function uploadedIneSides(files: readonly SelectedDocument[]): ReadonlySe
   return new Set(files.flatMap((item) => (item.slot === 'ine' ? (item.sides ?? []) : [])));
 }
 
+/** The back of the INE is optional; a back without its front still waits for the front. */
 export function incompleteIneBlocksStep(
   step: IntakeStep,
   files: readonly SelectedDocument[],
 ): boolean {
-  return (step === 'identity' || step === 'review') && uploadedIneSides(files).size === 1;
+  const sides = uploadedIneSides(files);
+  return (step === 'identity' || step === 'review') && sides.has('vuelta') && !sides.has('frente');
 }
 
 export function intakeStepTitle(
@@ -30,8 +32,7 @@ export function intakeStepTitle(
 ): string {
   if (step !== 'identity') return STEP_TITLES[step];
   const sides = uploadedIneSides(files);
-  if (sides.size === 2) return 'Revisa los datos de la INE';
-  if (sides.has('frente')) return 'Sube el reverso de la INE';
+  if (sides.has('frente')) return 'Revisa los datos de la INE';
   if (sides.has('vuelta')) return 'Sube el frente de la INE';
   return editorOpen ? 'Completa los datos del cliente' : 'Sube foto de la INE';
 }
