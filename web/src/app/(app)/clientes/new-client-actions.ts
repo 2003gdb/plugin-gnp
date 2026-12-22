@@ -13,6 +13,7 @@ import {
   type PreparedDocumentUpload,
 } from '@/lib/crm/client-documents';
 import { insurerKey } from '@/lib/crm/carrier-keys';
+import { searchAgentContacts } from '@/lib/crm/clients-ranked';
 import { normalizeSearch } from '@/lib/crm/fuzzy';
 import { actorFor } from '@/lib/crm/portfolio-actor';
 import { toE164 } from '@/lib/crm/document-extraction/phone';
@@ -201,6 +202,38 @@ export async function findIntakeClientsAction(
   });
   const clients = await collectMatches(matches);
   return { clients, incomplete };
+}
+
+export type SearchIntakeClientsResult =
+  | { readonly ok: true; readonly clients: ExistingClient[] }
+  | { readonly ok: false };
+
+const searchQuerySchema = z.string().max(120);
+
+/** Fuzzy search for relating an uploaded policy to an existing client (name, phone or RFC). */
+export async function searchIntakeClientsAction(input: {
+  q: string;
+  agentId?: string;
+}): Promise<SearchIntakeClientsResult> {
+  const who = await actorFor(input.agentId, 'write');
+  const parsed = searchQuerySchema.safeParse(input.q);
+  if (who === null || !parsed.success) return { ok: false };
+  try {
+    const matches = await searchAgentContacts(createAdminClient(), who.agent, {
+      query: parsed.data,
+      limit: 10,
+    });
+    return {
+      ok: true,
+      clients: matches.map((client) => ({
+        id: client.id,
+        name: client.name,
+        reason: [client.rfc, client.phone].filter(Boolean).join(' · '),
+      })),
+    };
+  } catch {
+    return { ok: false };
+  }
 }
 
 /** Clients of this agent who look like the one being added: same CURP, RFC, phone, policy or name. */

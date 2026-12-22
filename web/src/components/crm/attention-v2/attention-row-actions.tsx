@@ -1,7 +1,7 @@
 'use client';
 
 // Right-side contact controls for one Momento 2 row (WhatsApp, Call, or inline phone capture).
-import { selectWhatsAppTemplate, type WhatsAppTemplate } from '@/lib/whatsapp/message-template';
+import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import type { JSX } from 'react';
 import { buildWhatsAppUrl, type QueueEntry } from './helpers';
 import { InlinePhoneForm } from './inline-phone-form';
@@ -121,7 +121,7 @@ export function RowContactActions(props: {
     );
   }
   if (item.phone !== null) {
-    const waUrl = buildWhatsAppUrl(item, selectWhatsAppTemplate(props.whatsappTemplates ?? [], item.category));
+    const waUrl = buildWhatsAppUrl(item, props.whatsappTemplates ?? []);
     return (
       <div className="inline-flex shrink-0 items-center gap-1">
         {waUrl !== null ? (

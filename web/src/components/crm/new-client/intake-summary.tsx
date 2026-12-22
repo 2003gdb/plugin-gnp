@@ -2,9 +2,9 @@ import { useEffect, useId, useRef, type JSX, type ReactNode } from 'react';
 import { POLICY_FIELDS, VEHICLE_FIELDS } from '@/lib/crm/new-client';
 import { fieldDef, parseFieldValue, showValue } from '@/lib/crm/portfolio-fields';
 import { Button } from '../controls/button';
-import { CarIcon, PinIcon, PolicyIcon, UserIcon } from '../icons';
+import { CarIcon, PinIcon, UserIcon } from '../icons';
 import { fieldKey, type DraftState } from './draft';
-import type { IntakeMode, IntakeStep } from './intake-flow';
+import type { IntakeStep } from './intake-flow';
 
 export function filled(values: Readonly<Record<string, string>>): boolean {
   return Object.values(values).some((value) => value.trim() !== '');
@@ -131,11 +131,9 @@ export function IntakeDataDisclosure(props: {
 
 export function ProfileSummary(props: {
   state: DraftState;
-  mode: IntakeMode;
   onEditStep: (step: IntakeStep) => void;
 }): JSX.Element {
   const { state } = props;
-  const policies = state.draft.policies.filter((item) => filled(item.fields));
   return (
     <dl className="divide-y divide-neutral-200 border-y border-neutral-200">
       <SummaryRow
@@ -162,20 +160,6 @@ export function ProfileSummary(props: {
           props.onEditStep('vehicle');
         }}
       />
-      {props.mode === 'client' ? (
-        <SummaryRow
-          title="Pólizas"
-          icon={<PolicyIcon />}
-          value={policies
-            .map(({ fields }) =>
-              [fields['insurer'], fields['policy_number']].filter(Boolean).join(' '),
-            )
-            .join(' · ')}
-          onEdit={() => {
-            props.onEditStep('policy');
-          }}
-        />
-      ) : null}
     </dl>
   );
 }

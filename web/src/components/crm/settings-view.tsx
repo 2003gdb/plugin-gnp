@@ -66,7 +66,9 @@ export function SettingsView(props: {
     <div className="mx-auto max-w-2xl space-y-8 px-5 py-8">
       <h1 className="text-[22px] font-semibold">Ajustes</h1>
 
-      <WhatsAppSettings connection={props.connection} own={own} />
+      <Section title="Tu perfil">
+        <AgentNameForm name={props.name} readOnly={!own} />
+      </Section>
 
       <WhatsAppTemplateLibrary
         initialTemplates={props.whatsappTemplates}
@@ -74,9 +76,7 @@ export function SettingsView(props: {
         readOnly={!own}
       />
 
-      <Section title="Tu perfil">
-        <AgentNameForm name={props.name} readOnly={!own} />
-      </Section>
+      <WhatsAppSettings connection={props.connection} own={own} />
     </div>
   );
 }
