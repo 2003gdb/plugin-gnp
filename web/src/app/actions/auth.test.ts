@@ -222,6 +222,7 @@ describe('updatePassword', () => {
     ).rejects.toThrow('REDIRECT:/clientes');
     expect(mocks.updateUserById).toHaveBeenCalledWith('member-1', {
       app_metadata: { must_change_password: false },
+      user_metadata: { temp_password: null },
     });
     expect(mocks.refreshSession).toHaveBeenCalled();
   });
