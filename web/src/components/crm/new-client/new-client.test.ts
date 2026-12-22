@@ -318,8 +318,8 @@ describe('guided intake', () => {
   });
 
   it('keeps the policy route short for existing clients and includes profile steps for new clients', () => {
-    expect(intakeSteps('policy', false)).toEqual(['file', 'match', 'review']);
-    expect(intakeSteps('policy', true)).toEqual([
+    expect(intakeSteps(false)).toEqual(['file', 'match', 'review']);
+    expect(intakeSteps(true)).toEqual([
       'file',
       'match',
       'identity',
@@ -327,25 +327,15 @@ describe('guided intake', () => {
       'vehicle',
       'review',
     ]);
-    expect(intakeSteps('client', false)).toEqual([
-      'identity',
-      'address',
-      'vehicle',
-      'policy',
-      'review',
-    ]);
   });
 
-  it('blocks an empty policy on an existing client and allows an optional policy in client intake', () => {
+  it('requires insurer and policy number before saving a policy on review', () => {
     const draft = initialDraft({
       person: { id: 'client', updated_at: 'now' },
       policies: [],
       vehicles: [],
     }).draft;
-    expect(stepProblem('review', draft, { mode: 'policy', hasPolicyFile: false })).toBe(
-      'Escribe la aseguradora de la póliza.',
-    );
-    expect(stepProblem('review', draft, { mode: 'client', hasPolicyFile: false })).toBeUndefined();
+    expect(stepProblem('review', draft)).toBe('Escribe la aseguradora de la póliza.');
   });
 });
 

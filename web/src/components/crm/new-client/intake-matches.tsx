@@ -1,11 +1,16 @@
 'use client';
 
-import { useEffect, useState, type JSX } from 'react';
-import { findIntakeClientsAction } from '@/app/(app)/clientes/new-client-actions';
-import { searchPeopleAction } from '@/app/(app)/clientes/portfolio-actions';
+import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import {
+  findIntakeClientsAction,
+  searchIntakeClientsAction,
+} from '@/app/(app)/clientes/new-client-actions';
+import { normalizeSearch } from '@/lib/crm/fuzzy';
 import { intakeQuerySchema, type ExistingClient, type ExistingQuery } from '@/lib/crm/new-client';
 import { Button } from '../controls/button';
 import { ChevronIcon, UserIcon } from '../icons';
+
+const SEARCH_DEBOUNCE_MS = 220;
 
 interface MatchResult {
   key: string;
@@ -97,21 +102,64 @@ export function ClientSearch(props: {
   const [found, setFound] = useState<ExistingClient[]>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
+  const latest = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const normalized = normalizeSearch(name);
+  const canSearch = normalized.length >= 2;
 
-  async function search(): Promise<void> {
-    setPending(true);
+  const runSearch = useCallback(
+    async (rawQuery: string): Promise<void> => {
+      const id = ++latest.current;
+      setPending(true);
+      setError(false);
+      try {
+        const result = await searchIntakeClientsAction({
+          q: rawQuery.trim(),
+          ...(props.viewAs === undefined ? {} : { agentId: props.viewAs }),
+        });
+        if (id !== latest.current) return;
+        if (!result.ok) {
+          setFound(undefined);
+          setError(true);
+        } else {
+          setFound(result.clients);
+        }
+      } catch {
+        if (id !== latest.current) return;
+        setFound(undefined);
+        setError(true);
+      } finally {
+        if (id === latest.current) setPending(false);
+      }
+    },
+    [props.viewAs],
+  );
+
+  useEffect(() => {
+    if (!canSearch) return;
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      void runSearch(name);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => {
+      if (timer.current !== null) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
+    };
+  }, [canSearch, name, runSearch]);
+
+  function handleNameChange(next: string): void {
+    setName(next);
     setError(false);
-    setFound(undefined);
-    try {
-      const clients = await searchPeopleAction({
-        q: name.trim(),
-        ...(props.viewAs === undefined ? {} : { agentId: props.viewAs }),
-      });
-      setFound(clients.map((client) => ({ ...client, reason: '' })));
-    } catch {
-      setError(true);
-    } finally {
+    if (normalizeSearch(next).length < 2) {
+      if (timer.current !== null) {
+        clearTimeout(timer.current);
+        timer.current = null;
+      }
+      ++latest.current;
       setPending(false);
+      setFound(undefined);
     }
   }
 
@@ -121,11 +169,15 @@ export function ClientSearch(props: {
         className="space-y-1.5"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!pending && name.trim().length >= 2) void search();
+          if (timer.current !== null) {
+            clearTimeout(timer.current);
+            timer.current = null;
+          }
+          if (canSearch) void runSearch(name);
         }}
       >
         <label htmlFor="intake-client-search" className="block text-[13px] font-medium">
-          Buscar cliente por nombre
+          Buscar cliente
         </label>
         <div className="flex items-center gap-2">
           <input
@@ -133,16 +185,13 @@ export function ClientSearch(props: {
             type="search"
             value={name}
             maxLength={120}
-            disabled={pending}
             onChange={(event) => {
-              setName(event.target.value);
-              setFound(undefined);
-              setError(false);
+              handleNameChange(event.target.value);
             }}
             className="min-h-9 min-w-0 flex-1 rounded-md border border-neutral-200 px-3 text-sm placeholder:text-neutral-500 focus:border-neutral-600 focus:outline-none"
-            placeholder="Nombre o apellido"
+            placeholder="Nombre, RFC o teléfono"
           />
-          <Button type="submit" disabled={pending || name.trim().length < 2}>
+          <Button type="submit" disabled={pending || !canSearch}>
             Buscar
           </Button>
         </div>
@@ -157,9 +206,9 @@ export function ClientSearch(props: {
           No se pudo buscar. Intenta de nuevo.
         </p>
       ) : null}
-      {found?.length === 0 ? (
+      {!pending && !error && found?.length === 0 ? (
         <p role="status" className="text-sm text-neutral-600">
-          No encontramos ese nombre.
+          No encontramos clientes con esa búsqueda.
         </p>
       ) : null}
       {found !== undefined && found.length > 0 ? (

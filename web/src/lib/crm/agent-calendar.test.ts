@@ -94,6 +94,42 @@ describe('agent calendar', () => {
     ]);
   });
 
+  it('opens WhatsApp with the birthday and verification messages', async () => {
+    allCalendarRows
+      .mockResolvedValueOnce([
+        { id: 'p1', name: 'Ana López', birth_date: '1990-12-05', phone: '5512345678', wa_id: null },
+        { id: 'p2', name: 'Sin Número', birth_date: '1990-12-06', phone: null, wa_id: null },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 'vehicle-1',
+          brand: 'Nissan',
+          sub_brand: 'Versa',
+          description: null,
+          model_year: 2021,
+          plates: 'ABC-120',
+          circulation_state: 'CDMX',
+          contacts: { name: 'Ana López', phone: '5512345678', wa_id: null },
+          contact_id: 'p1',
+          verification_due_on: '2026-12-22',
+        },
+      ]);
+    const { events } = await loadAgentCalendar({
+      agentId: 'agent-id',
+      rawMonth: '2026-12',
+      today,
+      readAttention: () =>
+        Promise.resolve({ counts: { te_busca: 0, cotizar: 0, pausa: 0 }, rows: [], info: {} }),
+    });
+    const text = (id: string): string | null => {
+      const url = events.find((event) => event.id === id)?.whatsappUrl ?? null;
+      return url === null ? null : new URL(url).searchParams.get('text');
+    };
+    expect(text('birthday:p1')).toMatch(/^¡Feliz cumpleaños, Ana!/);
+    expect(text('birthday:p2')).toBeNull();
+    expect(text('verification:vehicle-1')).toContain('tu Nissan Versa 2021.');
+  });
+
   it.each([
     ['mfa', []],
     ['unavailable', ['attention']],
@@ -166,7 +202,7 @@ describe('agent calendar', () => {
     const events = attentionCalendarEvents(
       [done, cancelled, overdue, entry(task), bot],
       today,
-      listPaths('agent'),
+      { paths: listPaths('agent'), templates: [] },
     );
     expect(events).toMatchObject([
       { group: 'urgent', date: today, action: { href: '/admin/ver/agent/casos/case' } },

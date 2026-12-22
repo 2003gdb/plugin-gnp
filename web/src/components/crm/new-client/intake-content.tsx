@@ -6,7 +6,7 @@ import { CheckCircleIcon, UserIcon } from '../icons';
 import type { ExistingClient } from '@/lib/crm/new-client';
 import type { Portfolio } from '@/lib/crm/portfolio-types';
 import { IntakeUpload } from './document-step';
-import type { IntakeMode, IntakeStep } from './intake-flow';
+import type { IntakeStep } from './intake-flow';
 import {
   addressText,
   fullName,
@@ -23,7 +23,6 @@ import type { DocumentReader, SelectedDocument } from './use-document-reader';
 
 interface ContentProps {
   step: IntakeStep;
-  mode: IntakeMode;
   reader: DocumentReader;
   draft: ClientDraft;
   portfolio: Portfolio | undefined;
@@ -73,25 +72,19 @@ export function IntakeContent(props: ContentProps): JSX.Element {
     props.files.some((file) => file.slot === 'poliza') ||
     draft.state.draft.policies.some((item) => Object.values(item.fields).some(Boolean));
 
-  if (step === 'file' || step === 'policy') {
+  if (step === 'file') {
     return (
       <div className="space-y-3">
         <IntakeUpload {...upload} kind="poliza" />
         <IntakeDataDisclosure
           {...disclosure}
-          label={
-            hasPolicy
-              ? 'Editar póliza'
-              : step === 'file'
-                ? 'Continuar sin archivo'
-                : 'Ingresar póliza'
-          }
+          label={hasPolicy ? 'Editar póliza' : 'Continuar sin archivo'}
           preview={policySummary}
         >
           <PolicyEditor
             {...policy}
             showPolicy
-            allowMore={step === 'policy'}
+            allowMore={false}
             showVehicle={false}
             allowVehicle={false}
           />
@@ -163,7 +156,7 @@ export function IntakeContent(props: ContentProps): JSX.Element {
         </div>
       ) : null}
       {props.quickPolicy ? null : (
-        <ProfileSummary state={draft.state} mode={props.mode} onEditStep={props.onEditStep} />
+        <ProfileSummary state={draft.state} onEditStep={props.onEditStep} />
       )}
       {props.recipient === undefined && props.matches.clients.length > 0 && !props.ignoreMatch ? (
         <div className="space-y-2 rounded-lg bg-amber-50 p-3.5">
@@ -177,11 +170,9 @@ export function IntakeContent(props: ContentProps): JSX.Element {
       {props.recipient === undefined && props.matches.incomplete ? (
         <LookupError onRetry={props.matches.retry} />
       ) : null}
-      {props.mode === 'policy' ? (
-        <IntakeDataDisclosure {...disclosure} label="Editar póliza" preview={policySummary}>
-          <PolicyEditor {...policy} showPolicy showVehicle={false} allowVehicle={false} />
-        </IntakeDataDisclosure>
-      ) : null}
+      <IntakeDataDisclosure {...disclosure} label="Editar póliza" preview={policySummary}>
+        <PolicyEditor {...policy} showPolicy showVehicle={false} allowVehicle={false} />
+      </IntakeDataDisclosure>
       {props.files.length > 0 ? (
         <p className="text-xs text-neutral-600">
           {props.files.length === 1

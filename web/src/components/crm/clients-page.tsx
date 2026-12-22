@@ -77,6 +77,7 @@ export function ClientsPageView(props: PageProps): JSX.Element {
 }
 
 function ClientsHeader(props: {
+  readonly scope: string;
   readonly query: ListQuery;
   readonly path: string;
   readonly viewAs: string | undefined;
@@ -88,6 +89,7 @@ function ClientsHeader(props: {
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Clientes</h2>
         <ClientsHeaderActions
+          scope={props.scope}
           viewAs={props.viewAs}
           cardHref={(id) => listHref(props.query, { cliente: id, path: props.path })}
           onOpenReports={props.onOpenUpload}
@@ -152,6 +154,7 @@ function FilterableClients(props: PageProps): JSX.Element {
     <FilterNavigation.Provider value={filters}>
       <div className="flex min-h-full flex-col">
         <ClientsHeader
+          scope={props.scope}
           query={query}
           path={path}
           viewAs={props.viewAs}

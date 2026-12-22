@@ -52,9 +52,6 @@ function AgentNameField({
         onBlur={autosave.flush}
         className="h-9 w-full rounded-lg border border-neutral-200 px-3 text-[14px] outline-none focus:border-neutral-400 focus:ring-4 focus:ring-neutral-900/5"
       />
-      <p className="text-[13px] text-neutral-500">
-        Tu asistente se presenta: «Soy el asistente de {name.trim() !== '' ? name.trim() : '…'}».
-      </p>
     </div>
   );
 }

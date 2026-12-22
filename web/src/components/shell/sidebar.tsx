@@ -8,6 +8,7 @@ import type { JSX } from 'react';
 import { signOut } from '@/app/actions/session';
 import { Avatar } from '@/components/crm/avatar';
 import { CalendarIcon } from '@/components/crm/icons';
+import { clearAllIntakeDrafts } from '@/components/crm/new-client/intake-draft-store';
 import { listPaths } from '@/lib/crm/list-query';
 import type { AssistantStatus } from '@/lib/whatsapp/assistant-status';
 import { AssistantStatusCard } from './assistant-status';
@@ -61,6 +62,7 @@ function LogoutButton(): JSX.Element {
       action={signOut}
       onSubmit={() => {
         if (posthog.__loaded) posthog.reset();
+        void clearAllIntakeDrafts();
       }}
     >
       <button

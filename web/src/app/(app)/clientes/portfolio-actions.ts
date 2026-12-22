@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { isUuid } from '@/lib/admin/admins';
 import { actorFor } from '@/lib/crm/portfolio-actor';
+import { searchAgentContacts } from '@/lib/crm/clients-ranked';
 import { fieldDef, parseFieldValue, requiredError, type Entity } from '@/lib/crm/portfolio-fields';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { nullableRpc } from '@/lib/supabase/nullable-rpc';
@@ -210,23 +211,22 @@ export async function addRecordAction(input: {
   return { ok: true, id: data };
 }
 
-/** People of the agent whose name matches, to add to a group. */
+/** People of the agent whose name, phone or RFC matches (fuzzy, accent-insensitive). */
 export async function searchPeopleAction(input: {
   q: string;
   agentId?: string;
 }): Promise<{ id: string; name: string }[]> {
   const who = await actorFor(input.agentId, 'read');
-  const q = input.q.replace(/[%_,()]/gu, ' ').trim();
-  if (who === null || q.length < 2) return [];
-  const { data, error } = await createAdminClient()
-    .from('contacts')
-    .select('id, name')
-    .eq('agent_id', who.agent)
-    .ilike('name', `%${q}%`)
-    .order('name')
-    .limit(10);
-  if (error !== null) return [];
-  return data;
+  if (who === null) return [];
+  try {
+    const matches = await searchAgentContacts(createAdminClient(), who.agent, {
+      query: input.q,
+      limit: 10,
+    });
+    return matches.map(({ id, name }) => ({ id, name }));
+  } catch {
+    return [];
+  }
 }
 
 const namePartsSchema = z.tuple([
