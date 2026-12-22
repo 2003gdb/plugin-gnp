@@ -60,4 +60,25 @@ describe('readMrz', () => {
     );
     expect(readMrz(bad, TODAY).birthDate).toBeUndefined();
   });
+
+  it('reads the INE sex codes: H hombre, M mujer', () => {
+    expect(readMrz(back('900215', 'H', ''), TODAY).gender).toBe('masculino');
+    expect(readMrz(back('900215', 'M', ''), TODAY).gender).toBe('femenino');
+  });
+
+  it('reads lines with OCR marks around them (dashes, bars)', () => {
+    const noisy = back('900215', 'H', 'GOMEZ<MORA<<ANA<SINTETICA<<<<<<')
+      .split('\n')
+      .map((line) => `— ${line}—`)
+      .join('\n');
+    expect(readMrz(noisy, TODAY)).toEqual({
+      name: {
+        last_name_1: { value: 'Gomez', status: 'leido' },
+        last_name_2: { value: 'Mora', status: 'leido' },
+        first_names: { value: 'Ana Sintetica', status: 'leido' },
+      },
+      birthDate: '1990-02-15',
+      gender: 'masculino',
+    });
+  });
 });

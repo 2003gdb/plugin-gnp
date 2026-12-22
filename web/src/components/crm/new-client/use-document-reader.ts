@@ -43,7 +43,19 @@ const READ_ERROR: Record<Extract<TextResult, { ok: false }>['error'], string> = 
   lectura: 'No se pudo leer. Puedes capturar los datos a mano.',
 };
 
-type OnText = (slot: Slot, text: string) => number;
+/** One text per way the slot's files were read, each joining all its files (see passTexts). */
+type OnText = (slot: Slot, texts: readonly string[]) => number;
+
+/**
+ * The slot's files joined once per reading: the main texts, then the photos' second readings when
+ * any photo has one (a PDF repeats its only text). The reader votes across them.
+ */
+export function passTexts(results: readonly TextResult[]): string[] {
+  const read = results.filter((result) => result.ok);
+  const main = read.map((result) => result.text).join('\n');
+  if (read.every((result) => result.alternate === undefined)) return [main];
+  return [main, read.map((result) => result.alternate ?? result.text).join('\n')];
+}
 
 export function newestFirst<T>(kept: readonly T[], latest: readonly T[]): T[] {
   return [...latest, ...kept];
@@ -132,13 +144,13 @@ export function useDocumentReader(onText: OnText): DocumentReader {
   const publish = useCallback(
     (slot: Slot, error?: string): void => {
       const selected = kept.current.filter((item) => item.slot === slot);
-      const texts: string[] = [];
+      const results: TextResult[] = [];
       for (const { id, file } of selected) {
         const result = readings.current.get(id);
-        if (result?.ok === true) texts.push(result.text);
+        if (result !== undefined) results.push(result);
         if (result?.ok === false) error ??= `${file.name}: ${READ_ERROR[result.error]}`;
       }
-      const found = handler.current(slot, texts.join('\n'));
+      const found = handler.current(slot, passTexts(results));
       if (selected.length === 0 && error === undefined) {
         update(slot, EMPTY);
         return;

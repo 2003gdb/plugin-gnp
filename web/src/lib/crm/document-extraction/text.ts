@@ -42,6 +42,32 @@ export function titleCase(text: string): string {
     .join(' ');
 }
 
+export interface NameWords {
+  /** Title-cased words that look like a name; empty when none do. */
+  readonly value: string;
+  /** Something was cut (punctuation, digits, a stray one- or two-letter mark): the agent reviews. */
+  readonly noisy: boolean;
+}
+
+/**
+ * A name line as OCR reads it, cleaned to letters only. Commas, apostrophes, digits and lone marks such
+ * as "SN" come from the card's background, not from the name, so they are dropped and flagged.
+ */
+export function nameWords(line: string): NameWords {
+  let noisy = false;
+  const words: string[] = [];
+  for (const raw of fold(line).split(' ')) {
+    const word = raw.replace(/[^A-ZÑ]/gu, '');
+    if (word !== raw) noisy = true;
+    if (/\d/u.test(raw) || (word.length <= 2 && !SMALL_WORDS.has(word))) {
+      if (raw !== '') noisy = true;
+      continue;
+    }
+    words.push(word);
+  }
+  return { value: titleCase(words.join(' ')), noisy };
+}
+
 const pad = (n: number): string => String(n).padStart(2, '0');
 
 /** A real calendar date as YYYY-MM-DD, or undefined. */

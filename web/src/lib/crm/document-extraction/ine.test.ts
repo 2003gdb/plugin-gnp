@@ -18,7 +18,7 @@ MÉXICO CREDENCIAL PARA VOTAR
 NOMBRE
 GOMEZ
 MORA
-ANA SINTETICA
+ANA LUISA
 DOMICILIO
 C ROSAS 123 INT 4B
 COL CENTRO 06000
@@ -32,7 +32,7 @@ SEXO M`;
 const birth = '900215';
 const BACK = `IDMEX1234567890<<0000000000000
 ${birth}${String(mrzCheckDigit(birth))}F3012315MEX<01<<12345<6
-GOMEZ<MORA<<ANA<SINTETICA<<<<<<`;
+GOMEZ<MORA<<ANA<LUISA<<<<<<`;
 
 describe('readIne', () => {
   it('reads name, address, CURP, birth date and sex from the front, all confirmed', () => {
@@ -40,7 +40,7 @@ describe('readIne', () => {
     expect(read).toMatchObject({
       last_name_1: { value: 'Gomez', status: 'leido' },
       last_name_2: { value: 'Mora', status: 'leido' },
-      first_names: { value: 'Ana Sintetica', status: 'leido' },
+      first_names: { value: 'Ana Luisa', status: 'leido' },
       street: { value: 'C Rosas', status: 'leido' },
       ext_number: { value: '123', status: 'leido' },
       int_number: { value: '4B', status: 'leido' },
@@ -64,7 +64,7 @@ describe('readIne', () => {
     expect(readIne(side, TODAY)).toMatchObject({
       last_name_1: { value: 'Gomez' },
       last_name_2: { value: 'Mora' },
-      first_names: { value: 'Ana Sintetica' },
+      first_names: { value: 'Ana Luisa' },
     });
   });
 
@@ -75,7 +75,7 @@ describe('readIne', () => {
       ).toMatchObject({
         last_name_1: { value: 'Gomez', status: 'leido' },
         last_name_2: { value: 'Mora', status: 'leido' },
-        first_names: { value: 'Ana Sintetica', status: 'leido' },
+        first_names: { value: 'Ana Luisa', status: 'leido' },
       });
   });
 
@@ -90,7 +90,7 @@ describe('readIne', () => {
     expect(read).toMatchObject({
       last_name_1: { value: 'Gomez', status: 'leido' },
       last_name_2: { value: 'Mora', status: 'leido' },
-      first_names: { value: 'Ana Sintetica', status: 'leido' },
+      first_names: { value: 'Ana Luisa', status: 'leido' },
       gender: { value: 'femenino', status: 'revisar' },
       birth_date: { value: '1990-02-15', status: 'revisar' },
     });
@@ -109,9 +109,18 @@ describe('readIne', () => {
   });
 
   it('marks a front name that disagrees with the back to review', () => {
-    const read = readIne(`${FRONT.replace('ANA SINTETICA', 'ANA SINTFTICA')}\n${BACK}`, TODAY);
-    expect(read.first_names).toEqual({ value: 'Ana Sintftica', status: 'revisar' });
+    const read = readIne(`${FRONT.replace('ANA LUISA', 'ANA LUlSA')}\n${BACK}`, TODAY);
+    expect(read.first_names).toEqual({ value: 'Ana Lulsa', status: 'revisar' });
     expect(read.last_name_1?.status).toBe('leido');
+  });
+
+  it('leaves to review a front-only first name the civil registry never saw (OCR misread)', () => {
+    const misread = readIne(FRONT.replace('ANA LUISA', 'ANA LUlSA'), TODAY);
+    expect(misread.first_names).toEqual({ value: 'Ana Lulsa', status: 'revisar' });
+    expect(readIne(FRONT.replace('ANA LUISA', 'MARIA DE LA LUZ'), TODAY).first_names).toEqual({
+      value: 'Maria de la Luz',
+      status: 'leido',
+    });
   });
 
   it('ignores a machine-readable birth date whose check digit fails', () => {
@@ -130,5 +139,49 @@ describe('readIne', () => {
     expect(read.birth_date).toBeUndefined();
     expect(read.curp).toBeUndefined();
     expect(readIne('', TODAY)).toEqual({});
+  });
+
+  it('cuts commas, apostrophes and stray marks from the name and leaves it to review', () => {
+    const noisy = FRONT.replace('GOMEZ\nMORA\nANA LUISA', "GOMEZ ,'\nMORA,\nANA LUISA SN");
+    expect(readIne(noisy, TODAY)).toMatchObject({
+      last_name_1: { value: 'Gomez', status: 'revisar' },
+      last_name_2: { value: 'Mora', status: 'revisar' },
+      first_names: { value: 'Ana Luisa', status: 'revisar' },
+    });
+    // The back's machine-readable zone confirms the cleaned name.
+    expect(readIne(`${noisy}\n${BACK}`, TODAY).first_names).toEqual({
+      value: 'Ana Luisa',
+      status: 'leido',
+    });
+  });
+
+  it('never proposes a birth date in the future or of a minor', () => {
+    const misread = `${CURP.slice(0, 16)}O${CURP.slice(17)}`;
+    expect(readIne(FRONT.replace(CURP, misread), TODAY).birth_date?.value).toBe('1990-02-15');
+    const minor = 'NOMBRE\nPEREZ\nJUAN\nFECHA DE NACIMIENTO 01/01/2015';
+    expect(readIne(minor, TODAY).birth_date).toBeUndefined();
+  });
+
+  it('checks the CURP against the printed birth date even with the name between them', () => {
+    const layout = FRONT.replace('FECHA DE NACIMIENTO 15/02/1990 ', '').replace(
+      'NOMBRE\nGOMEZ',
+      'NOMBRE FECHA DE NACIMIENTO\nGOMEZ 15/03/1990',
+    );
+    expect(readIne(layout, TODAY).birth_date).toEqual({ value: '1990-02-15', status: 'revisar' });
+  });
+
+  it('reads the address when OCR noise sits on the label line and after the postal code', () => {
+    const noisy = FRONT.replace('DOMICILIO', 'LA DOMICILIO: E U')
+      .replace('COL CENTRO 06000', 'ME UN COLCENTRO 06000 Er')
+      .replace('CUAUHTEMOC, CDMX.', 'CUAUHTEMOC, CDMX. o');
+    expect(readIne(noisy, TODAY)).toMatchObject({
+      street: { value: 'C Rosas', status: 'leido' },
+      colony: { value: 'Centro', status: 'leido' },
+      postal_code: { value: '06000', status: 'leido' },
+      municipality: { value: 'Cuauhtemoc', status: 'leido' },
+      state: { value: 'Ciudad de México', status: 'leido' },
+    });
+    const stray = readIne(noisy.replace('CUAUHTEMOC,', 'NE CUAUHTEMOC,'), TODAY);
+    expect(stray.municipality).toEqual({ value: 'Cuauhtemoc', status: 'revisar' });
   });
 });

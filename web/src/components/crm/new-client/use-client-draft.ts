@@ -1,10 +1,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
-import { readAddressProof } from '@/lib/crm/document-extraction/address-proof';
-import { readIne } from '@/lib/crm/document-extraction/ine';
-import { readPolicy } from '@/lib/crm/document-extraction/policy';
-import { readVehicleDocument } from '@/lib/crm/document-extraction/vehicle-document';
+import { checkedAddress } from '@/lib/crm/postal/catalog';
 import type { Portfolio } from '@/lib/crm/portfolio-types';
 import {
   addPolicy,
@@ -17,9 +14,9 @@ import {
   withDocument,
   type DraftInputs,
   type DraftState,
-  type SourceData,
   type Target,
 } from './draft';
+import { votedDocument } from './read-document';
 import type { Slot } from './use-document-reader';
 
 export interface ClientDraft {
@@ -29,23 +26,9 @@ export interface ClientDraft {
   readonly addPolicy: () => void;
   readonly setExisting: (id: string | undefined, portfolio?: Portfolio) => void;
   readonly selectVehicle: (index: number, id: string) => void;
-  readonly readDocument: (slot: Slot, text: string) => number;
+  readonly readDocument: (slot: Slot, texts: readonly string[]) => number;
   readonly restore: (inputs: Omit<DraftInputs, 'portfolio'>, portfolio?: Portfolio) => void;
   readonly reset: (portfolio?: Portfolio) => void;
-}
-
-function extract(slot: Slot, text: string): SourceData {
-  if (slot === 'ine') return { person: readIne(text, new Date()) };
-  if (slot === 'domicilio') return { person: readAddressProof(text) };
-  if (slot === 'poliza') {
-    const read = readPolicy(text);
-    return {
-      fields: read.policy,
-      vehicle: read.vehicle,
-      ...(read.person === undefined ? {} : { person: read.person }),
-    };
-  }
-  return { vehicle: readVehicleDocument(text) };
 }
 
 export function useClientDraft(portfolio?: Portfolio): ClientDraft {
@@ -65,9 +48,19 @@ export function useClientDraft(portfolio?: Portfolio): ClientDraft {
   const selectCar = useCallback((index: number, id: string) => {
     setState((current) => selectVehicle(current, index, id));
   }, []);
-  const readDocument = useCallback((slot: Slot, text: string) => {
-    const data = text.trim() === '' ? undefined : extract(slot, text);
+  const readDocument = useCallback((slot: Slot, texts: readonly string[]) => {
+    const data = votedDocument(slot, texts);
     setState((current) => withDocument(current, slot, data));
+    // The address is checked against the postal catalog once its file loads, unless the document was
+    // replaced meanwhile.
+    void checkedAddress(data?.person).then((person) => {
+      if (data === undefined || person === undefined) return;
+      setState((current) =>
+        current.documents[slot] === data
+          ? withDocument(current, slot, { ...data, person })
+          : current,
+      );
+    });
     return (
       Object.keys(data?.person ?? {}).length +
       Object.keys(data?.fields ?? {}).length +

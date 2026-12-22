@@ -27,7 +27,7 @@ const TYPO_COST = 0.15;
 const at = (cells: readonly number[], k: number): number => cells[k] ?? Number.POSITIVE_INFINITY;
 
 /** Edits (insert, delete, replace, swap of two letters) between a and b; above `max` it may stop early. */
-function editDistance(a: string, b: string, max: number): number {
+export function editDistance(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   let older: number[] = [];
   let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
