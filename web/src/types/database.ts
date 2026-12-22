@@ -343,7 +343,48 @@ isOneToOne: false
       referencedColumns: ["agent_id","id"]
     }
                   ]
-                },"policies": {
+                },"portfolio_invites": {
+                  Row: {
+                    "agent_id": string,"created_at": string,"email": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"created_at"?: string,"email": string,"name": string
+                  }
+                  Update: {
+                    "agent_id"?: string,"created_at"?: string,"email"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "portfolio_invites_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"portfolio_members": {
+                  Row: {
+                    "agent_id": string,"created_at": string,"email": string,"name": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"created_at"?: string,"email": string,"name": string,"user_id": string
+                  }
+                  Update: {
+                    "agent_id"?: string,"created_at"?: string,"email"?: string,"name"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "portfolio_members_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },
+"policies": {
                   Row: {
                     "agent_id": string,"agent_info": NonNullable<Json>,"beneficiary_clause": string | null,"business_name": string | null,"cancel_cause": string | null,"cancel_date": string | null,"cancel_ot": string | null,"cancelled": boolean,"commission": number | null,"commission_paid": string | null,"coverages": NonNullable<Json>,"created_at": string,"discounts": (string)[],"end_on": string | null,"extra": NonNullable<Json>,"id": string,"indemnity_type": string | null,"installment_surcharge": number | null,"insurer": string,"issued_on": string | null,"line": string | null,"net_premium": number | null,"new_or_renewal": string | null,"observations": string | null,"package": string | null,"payment_channel": string | null,"payment_date": string | null,"payment_frequency": string | null,"payment_status": string | null,"payments_count": number | null,"policy_fee": number | null,"policy_number": string | null,"previous_policy_number": string | null,"product": string | null,"receipts": NonNullable<Json>,"renewal_policy_number": string | null,"review_notes": (string)[],"source": Json | null,"special_authorization": boolean | null,"start_on": string | null,"tax": number | null,"total_premium": number | null,"updated_at": string,"vehicle_id": string | null
                   }

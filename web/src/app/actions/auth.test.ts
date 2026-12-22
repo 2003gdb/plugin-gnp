@@ -10,7 +10,13 @@ const mocks = vi.hoisted(() => ({
   resetPasswordForEmail: vi.fn(),
   updateUser: vi.fn(),
   getClaims: vi.fn(),
+  refreshSession: vi.fn(),
+  updateUserById: vi.fn(),
   loggerError: vi.fn(),
+}));
+
+vi.mock('@/lib/supabase/admin', () => ({
+  createAdminClient: () => ({ auth: { admin: { updateUserById: mocks.updateUserById } } }),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -30,6 +36,7 @@ vi.mock('@/lib/supabase/server', () => ({
         resetPasswordForEmail: mocks.resetPasswordForEmail,
         updateUser: mocks.updateUser,
         getClaims: mocks.getClaims,
+        refreshSession: mocks.refreshSession,
       },
     }),
 }));
@@ -201,5 +208,21 @@ describe('updatePassword', () => {
     await expect(
       updatePassword(null, makeForm({ password: 'newpassword1', confirmPassword: 'newpassword1' })),
     ).rejects.toThrow('REDIRECT:/clientes');
+  });
+
+  it('clears the temporary-password flag once an added account sets its own password', async () => {
+    mocks.getClaims.mockResolvedValue({
+      data: { claims: { sub: 'member-1', app_metadata: { must_change_password: true } } },
+    });
+    mocks.updateUser.mockResolvedValue({ error: null });
+    mocks.updateUserById.mockResolvedValue({ error: null });
+
+    await expect(
+      updatePassword(null, makeForm({ password: 'newpassword1', confirmPassword: 'newpassword1' })),
+    ).rejects.toThrow('REDIRECT:/clientes');
+    expect(mocks.updateUserById).toHaveBeenCalledWith('member-1', {
+      app_metadata: { must_change_password: false },
+    });
+    expect(mocks.refreshSession).toHaveBeenCalled();
   });
 });

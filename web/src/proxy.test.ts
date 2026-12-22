@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { proxy } from './proxy';
 
 const client = vi.hoisted(() => ({
-  claims: vi.fn<() => Promise<{ data: { claims: { sub: string } } | null }>>(),
+  claims: vi.fn<() => Promise<{ data: { claims: Record<string, unknown> } | null }>>(),
   profile: vi.fn<() => Promise<{ data: { id: string } | null; error: object | null }>>(),
   refresh: false,
 }));
@@ -62,6 +62,22 @@ describe('portal authentication redirects', () => {
   it('sends an authenticated agent with a profile from login to clients', async () => {
     const response = await proxy(new NextRequest('https://portal.example/entrar'));
     expect(response.headers.get('location')).toBe('https://portal.example/clientes');
+  });
+
+  it('sends an added account still on its temporary password to set its own first', async () => {
+    client.claims.mockResolvedValue({
+      data: {
+        claims: {
+          sub: 'member',
+          tenant_id: 'synthetic-agent',
+          app_metadata: { must_change_password: true },
+        },
+      },
+    });
+    const response = await proxy(new NextRequest('https://portal.example/clientes'));
+    expect(response.headers.get('location')).toBe('https://portal.example/nueva-contrasena');
+    const form = await proxy(new NextRequest('https://portal.example/nueva-contrasena'));
+    expect(form.headers.get('location')).toBeNull();
   });
 
   it('keeps private routes protected without a session', async () => {
