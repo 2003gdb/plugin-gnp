@@ -8,7 +8,7 @@ import {
   AttentionPriorityGlyph,
   AttentionStatusTag,
 } from '@/components/crm/attention-v2/attention-status-tag';
-import { ChevronIcon } from '@/components/crm/icons';
+import { ChevronIcon, WhatsAppIcon } from '@/components/crm/icons';
 import { calendarDate, type CalendarEvent } from '@/lib/crm/agent-calendar';
 import { CalendarEventControl, type CalendarEventHandlers } from './calendar-event-control';
 import { dayFormat, kinds } from './calendar-event-style';
@@ -85,11 +85,11 @@ function AgendaRows({
   return (
     <ul className="divide-y divide-neutral-100 border-b border-neutral-100">
       {events.map((event) => (
-        <li key={event.id}>
+        <li key={event.id} className="flex items-start hover:bg-neutral-50">
           <CalendarEventControl
             event={event}
             handlers={handlers}
-            className="flex items-start gap-2.5 px-4 py-2.5 text-sm hover:bg-neutral-50"
+            className={`flex min-w-0 flex-1 items-start gap-2.5 py-2.5 pl-4 text-sm ${event.whatsappUrl === null ? 'pr-4' : 'pr-1'}`}
           >
             <AgendaEvent event={event} />
             {event.action === null ? null : (
@@ -98,6 +98,18 @@ function AgendaRows({
               </span>
             )}
           </CalendarEventControl>
+          {event.whatsappUrl === null ? null : (
+            <a
+              href={event.whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Escribir por WhatsApp a ${event.title}`}
+              title="WhatsApp"
+              className="mt-1.5 mr-2 grid size-8 shrink-0 place-items-center rounded-md text-neutral-500 hover:bg-emerald-50 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-blue-600"
+            >
+              <WhatsAppIcon />
+            </a>
+          )}
         </li>
       ))}
     </ul>

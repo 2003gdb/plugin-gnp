@@ -43,7 +43,7 @@ interface ReviewPortfolio {
   vehicles: readonly SavedRow<VehicleView, 'vin' | 'plates'>[];
 }
 
-interface DraftInputs {
+export interface DraftInputs {
   manual: NewClientDraft;
   documents: Partial<Record<Slot, SourceData | undefined>>;
   portfolio?: ReviewPortfolio | undefined;
@@ -209,6 +209,10 @@ function assemble(inputs: DraftInputs): DraftState {
     policies: inputs.manual.policies.map((item, i) => reviewPolicy(state, item, i)),
   };
   return state;
+}
+
+export function restoreDraft(inputs: DraftInputs): DraftState {
+  return assemble(inputs);
 }
 
 export function initialDraft(portfolio?: ReviewPortfolio): DraftState {

@@ -2,7 +2,12 @@ import {
   ATTENTION_GROUPS,
   type AttentionGroupKey,
 } from '@/components/crm/attention-v2/attention-groups';
-import { groupQueueEntries, type QueueEntry } from '@/components/crm/attention-v2/helpers';
+import {
+  buildWhatsAppUrl,
+  groupQueueEntries,
+  type QueueEntry,
+} from '@/components/crm/attention-v2/helpers';
+import type { WhatsAppTemplate } from '@/lib/whatsapp/message-template';
 import type { AttentionTaskItem } from './attention-queue-types';
 import { addCalendarDays, mexicoToday } from './carrier-calendar';
 import { ATTENTION_QUERY, listHref, type ListPaths, type Tab } from './list-query';
@@ -22,6 +27,8 @@ interface CalendarEventBase {
   readonly date: string;
   readonly title: string;
   readonly action: CalendarAction | null;
+  /** Opens the client's WhatsApp with the case's message; null without a number. */
+  readonly whatsappUrl: string | null;
 }
 
 export interface CalendarAttentionEvent extends CalendarEventBase {
@@ -77,7 +84,7 @@ export function birthdayInMonth(birthDate: string | null, month: string): string
 export function attentionCalendarEvents(
   entries: readonly QueueEntry[],
   today: string,
-  paths: ListPaths,
+  links: { paths: ListPaths; templates: readonly WhatsAppTemplate[] },
 ): CalendarAttentionEvent[] {
   const grouped = groupQueueEntries(entries, 'all');
   return ATTENTION_GROUPS.flatMap(({ key }) =>
@@ -90,7 +97,8 @@ export function attentionCalendarEvents(
         entry,
         date: attentionDate(entry, today),
         title: item.clientName,
-        action: attentionAction(item, paths),
+        action: attentionAction(item, links.paths),
+        whatsappUrl: buildWhatsAppUrl(item, links.templates),
       };
     }),
   );

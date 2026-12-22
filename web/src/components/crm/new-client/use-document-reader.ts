@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   isAllowedDocumentMime,
   MAX_DOCUMENT_BYTES,
@@ -9,6 +9,7 @@ import {
 } from '@/lib/crm/client-documents';
 import { ineRejection, ineSides, type IneSide } from '@/lib/crm/document-extraction/ine-side';
 import { readFileText, releaseOcr, type TextResult } from '@/lib/crm/document-extraction/ocr';
+import type { StoredFileRecord } from './intake-draft-store';
 
 export type Slot = DocumentKind;
 
@@ -27,7 +28,14 @@ export interface SlotState {
 }
 
 const EMPTY: SlotState = { status: 'vacio', progress: 0, message: '' };
-const INITIAL = { ine: EMPTY, poliza: EMPTY, tarjeta: EMPTY, factura: EMPTY, domicilio: EMPTY };
+const INITIAL: Record<Slot, SlotState> = {
+  ine: EMPTY,
+  poliza: EMPTY,
+  tarjeta: EMPTY,
+  factura: EMPTY,
+  domicilio: EMPTY,
+};
+const ALL_SLOTS: readonly Slot[] = ['ine', 'poliza', 'tarjeta', 'factura', 'domicilio'];
 
 const READ_ERROR: Record<Extract<TextResult, { ok: false }>['error'], string> = {
   'pdf-sin-texto': 'PDF escaneado. Puedes capturar los datos a mano.',
@@ -47,6 +55,9 @@ export interface DocumentReader {
   readonly files: readonly SelectedDocument[];
   readonly read: (slot: Slot, files: readonly File[]) => void;
   readonly remove: (id: string) => void;
+  readonly snapshot: () => StoredFileRecord[];
+  readonly restore: (records: readonly StoredFileRecord[]) => void;
+  readonly reset: () => void;
 }
 
 function fileError(file: File): string | undefined {
@@ -72,6 +83,26 @@ export function reviewedOriginal(
   return problem === undefined ? { document: { ...selected, sides } } : { problem };
 }
 
+function restoredSlotState(
+  slot: Slot,
+  records: readonly StoredFileRecord[],
+): SlotState {
+  const items = records.filter((item) => item.slot === slot);
+  if (items.length === 0) return EMPTY;
+  let error: string | undefined;
+  for (const item of items) {
+    if (item.textResult?.ok === false) {
+      error ??= `${item.file.name}: ${READ_ERROR[item.textResult.error]}`;
+    }
+  }
+  if (error !== undefined) return { status: 'error', progress: 1, message: error };
+  const message =
+    items.length === 1
+      ? 'Archivo guardado en borrador'
+      : `${String(items.length)} archivos guardados en borrador`;
+  return { status: 'listo', progress: 1, message };
+}
+
 export function useDocumentReader(onText: OnText): DocumentReader {
   const [slots, setSlots] = useState<Record<Slot, SlotState>>(INITIAL);
   const [files, setFiles] = useState<readonly SelectedDocument[]>([]);
@@ -94,69 +125,76 @@ export function useDocumentReader(onText: OnText): DocumentReader {
     };
   }, []);
 
-  function update(slot: Slot, state: SlotState): void {
+  const update = useCallback((slot: Slot, state: SlotState): void => {
     if (alive.current) setSlots((current) => ({ ...current, [slot]: state }));
-  }
+  }, []);
 
-  function publish(slot: Slot, error?: string): void {
-    const selected = kept.current.filter((item) => item.slot === slot);
-    const texts: string[] = [];
-    for (const { id, file } of selected) {
-      const result = readings.current.get(id);
-      if (result?.ok === true) texts.push(result.text);
-      if (result?.ok === false) error ??= `${file.name}: ${READ_ERROR[result.error]}`;
-    }
-    const found = handler.current(slot, texts.join('\n'));
-    if (selected.length === 0 && error === undefined) {
-      update(slot, EMPTY);
-      return;
-    }
-    const count =
-      found > 0 ? `${String(found)} ${found === 1 ? 'dato leído' : 'datos leídos'}` : '';
-    const joined = [count, error].filter(Boolean).join('. ');
-    const message = joined === '' ? 'Captura a mano los datos que falten.' : joined;
-    update(slot, { status: error === undefined ? 'listo' : 'error', message, progress: 1 });
-  }
+  const publish = useCallback(
+    (slot: Slot, error?: string): void => {
+      const selected = kept.current.filter((item) => item.slot === slot);
+      const texts: string[] = [];
+      for (const { id, file } of selected) {
+        const result = readings.current.get(id);
+        if (result?.ok === true) texts.push(result.text);
+        if (result?.ok === false) error ??= `${file.name}: ${READ_ERROR[result.error]}`;
+      }
+      const found = handler.current(slot, texts.join('\n'));
+      if (selected.length === 0 && error === undefined) {
+        update(slot, EMPTY);
+        return;
+      }
+      const count =
+        found > 0 ? `${String(found)} ${found === 1 ? 'dato leído' : 'datos leídos'}` : '';
+      const joined = [count, error].filter(Boolean).join('. ');
+      const message = joined === '' ? 'Captura a mano los datos que falten.' : joined;
+      update(slot, { status: error === undefined ? 'listo' : 'error', message, progress: 1 });
+    },
+    [update],
+  );
 
-  async function readAll(slot: Slot, selection: readonly File[]): Promise<void> {
-    let error: string | undefined;
-    const latest: SelectedDocument[] = [];
-    for (const [i, file] of selection.entries()) {
+  const readAll = useCallback(
+    async (slot: Slot, selection: readonly File[]): Promise<void> => {
+      let error: string | undefined;
+      const latest: SelectedDocument[] = [];
+      for (const [i, file] of selection.entries()) {
+        if (!alive.current) return;
+        if (kept.current.length + latest.length >= MAX_DOCUMENTS_PER_SAVE) {
+          error = `Máximo ${String(MAX_DOCUMENTS_PER_SAVE)} archivos por carga.`;
+          break;
+        }
+        const invalid = fileError(file);
+        if (invalid !== undefined) {
+          error = `${file.name}: ${invalid}`;
+          continue;
+        }
+        const id = crypto.randomUUID();
+        const progress = (part: number): void => {
+          update(slot, {
+            status: 'leyendo',
+            progress: (i + part) / selection.length,
+            message: '',
+          });
+        };
+        progress(0);
+        const result = await readFileText(file, progress);
+        const checked = reviewedOriginal({ file, slot, id }, result, [...latest, ...kept.current]);
+        if ('problem' in checked) {
+          error = `${file.name}: ${checked.problem}`;
+          continue;
+        }
+        latest.push(checked.document);
+        readings.current.set(id, result);
+      }
       if (!alive.current) return;
-      if (kept.current.length + latest.length >= MAX_DOCUMENTS_PER_SAVE) {
-        error = `Máximo ${String(MAX_DOCUMENTS_PER_SAVE)} archivos por carga.`;
-        break;
-      }
-      const invalid = fileError(file);
-      if (invalid !== undefined) {
-        error = `${file.name}: ${invalid}`;
-        continue;
-      }
-      const id = crypto.randomUUID();
-      const progress = (part: number): void => {
-        update(slot, { status: 'leyendo', progress: (i + part) / selection.length, message: '' });
-      };
-      progress(0);
-      const result = await readFileText(file, progress);
-      const checked = reviewedOriginal({ file, slot, id }, result, [...latest, ...kept.current]);
-      if ('problem' in checked) {
-        error = `${file.name}: ${checked.problem}`;
-        continue;
-      }
-      latest.push(checked.document);
-      readings.current.set(id, result);
-    }
-    if (!alive.current) return;
-    kept.current = newestFirst(kept.current, latest);
-    setFiles(kept.current);
-    publish(slot, error);
-  }
+      kept.current = newestFirst(kept.current, latest);
+      setFiles(kept.current);
+      publish(slot, error);
+    },
+    [publish, update],
+  );
 
-  return {
-    slots,
-    files,
-    busy: Object.values(slots).some((state) => state.status === 'leyendo'),
-    read: (slot, selection) => {
+  const read = useCallback(
+    (slot: Slot, selection: readonly File[]) => {
       if (selection.length === 0) return;
       update(slot, { status: 'leyendo', progress: 0, message: '' });
       queue.current = queue.current
@@ -169,7 +207,11 @@ export function useDocumentReader(onText: OnText): DocumentReader {
           });
         });
     },
-    remove: (id) => {
+    [readAll, update],
+  );
+
+  const remove = useCallback(
+    (id: string) => {
       const removed = kept.current.find((item) => item.id === id);
       if (removed === undefined) return;
       kept.current = kept.current.filter((item) => item.id !== id);
@@ -177,5 +219,67 @@ export function useDocumentReader(onText: OnText): DocumentReader {
       setFiles(kept.current);
       publish(removed.slot);
     },
-  };
+    [publish],
+  );
+
+  const snapshot = useCallback(
+    (): StoredFileRecord[] =>
+      kept.current.map((item) => {
+        const textResult = readings.current.get(item.id);
+        return {
+          id: item.id,
+          slot: item.slot,
+          file: item.file,
+          ...(item.sides === undefined ? {} : { sides: item.sides }),
+          ...(textResult === undefined ? {} : { textResult }),
+        };
+      }),
+    [],
+  );
+
+  const restore = useCallback((records: readonly StoredFileRecord[]) => {
+    const restoredDocs: SelectedDocument[] = [];
+    readings.current.clear();
+    for (const record of records) {
+      restoredDocs.push({
+        id: record.id,
+        slot: record.slot,
+        file: record.file,
+        ...(record.sides === undefined ? {} : { sides: record.sides }),
+      });
+      if (record.textResult !== undefined) {
+        readings.current.set(record.id, record.textResult);
+      }
+    }
+    kept.current = restoredDocs;
+    setFiles(restoredDocs);
+    const nextSlots = { ...INITIAL };
+    for (const slot of ALL_SLOTS) {
+      nextSlots[slot] = restoredSlotState(slot, records);
+    }
+    setSlots(nextSlots);
+  }, []);
+
+  const reset = useCallback(() => {
+    kept.current = [];
+    readings.current.clear();
+    setFiles([]);
+    setSlots(INITIAL);
+  }, []);
+
+  const busy = Object.values(slots).some((state) => state.status === 'leyendo');
+
+  return useMemo(
+    () => ({
+      slots,
+      files,
+      busy,
+      read,
+      remove,
+      snapshot,
+      restore,
+      reset,
+    }),
+    [slots, files, busy, read, remove, snapshot, restore, reset],
+  );
 }

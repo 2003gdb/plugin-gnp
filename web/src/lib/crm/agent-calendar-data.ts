@@ -1,7 +1,11 @@
 import 'server-only';
 
 import { vehicleLabel } from '@/components/crm/portfolio/vehicle-label';
-import { toQueueEntries, type QueueEntry } from '@/components/crm/attention-v2/helpers';
+import {
+  firstNameOf,
+  toQueueEntries,
+  type QueueEntry,
+} from '@/components/crm/attention-v2/helpers';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logger } from '@/platform/logger';
 import { allRows, isMissingColumn } from './attention-observations-data';
@@ -16,6 +20,8 @@ import {
   type CalendarEvent,
   type CalendarKind,
 } from './agent-calendar';
+import { readWhatsAppTemplates, whatsAppLink, type WhatsAppTemplate } from '@/lib/whatsapp/message-template';
+import { resolveContactPhone } from './attention-format';
 import { estimatedVerificationPeriod, type EstimatedVerification } from './vehicle-verification';
 
 interface AgentCalendar {
@@ -26,6 +32,7 @@ interface AgentCalendar {
   queueEntries: QueueEntry[];
   failed: CalendarKind[];
   path: string;
+  whatsappTemplates: WhatsAppTemplate[];
 }
 
 export async function loadAgentCalendar({
@@ -50,7 +57,7 @@ export async function loadAgentCalendar({
       (from, to) =>
         db
           .from('contacts')
-          .select('id, name, birth_date')
+          .select('id, name, birth_date, phone, wa_id')
           .eq('agent_id', agentId)
           .not('birth_date', 'is', null)
           .or('person_type.is.null,person_type.eq.fisica')
@@ -59,11 +66,22 @@ export async function loadAgentCalendar({
       'calendar birthdays',
     ),
     loadVehicles(),
+    loadTemplates(),
   ] as const);
+
+  async function loadTemplates() {
+    const { data, error } = await db
+      .from('agents')
+      .select('whatsapp_message_templates')
+      .eq('id', agentId)
+      .single();
+    if (error !== null) throw error;
+    return readWhatsAppTemplates(data.whatsapp_message_templates);
+  }
 
   async function loadVehicles() {
     const fields =
-      'id, contact_id, brand, sub_brand, description, model_year, plates, circulation_state, contacts!vehicles_agent_id_contact_id_fkey(name)';
+      'id, contact_id, brand, sub_brand, description, model_year, plates, circulation_state, contacts!vehicles_agent_id_contact_id_fkey(name, phone, wa_id)';
     const load = <Fields extends string>(select: Fields) =>
       allRows(
         (from, to) =>
@@ -98,7 +116,29 @@ export async function loadAgentCalendar({
     };
   }
 
-  const [pending, birthdays, vehicles] = results;
+  const [pending, birthdays, vehicles, agent] = results;
+  // Without the saved templates the starting messages still work, the same ones Ajustes shows.
+  const templates = agent.status === 'fulfilled' ? agent.value : [];
+  const whatsappUrl = (
+    reason: 'cumpleanos' | 'verificacion',
+    contact: { name: string; phone: string | null; wa_id: string | null } | null,
+    vehicle = '',
+  ): string | null => {
+    if (contact === null) return null;
+    const name = contact.name.trim();
+    return whatsAppLink({
+      digits: resolveContactPhone({ id: '', ...contact }).waDigits,
+      saved: templates,
+      reason,
+      values: {
+        nombre: name === '' ? '' : firstNameOf(name),
+        cliente: name,
+        poliza: '',
+        numero_poliza: '',
+        auto: vehicle,
+      },
+    });
+  };
   const events: CalendarEvent[] = [];
   const estimatedVerifications: EstimatedVerification[] = [];
   const failed: CalendarKind[] = [];
@@ -114,6 +154,7 @@ export async function loadAgentCalendar({
         title: person.name,
         detail: 'Cumpleaños',
         action: { contactId: person.id, tab: 'datos' },
+        whatsappUrl: whatsappUrl('cumpleanos', person),
       });
     }
   } else {
@@ -124,6 +165,11 @@ export async function loadAgentCalendar({
       const label = vehicleLabel({ ...car, description: car.sub_brand ?? car.description });
       const owner = car.contacts?.name ?? '';
       const title = owner !== '' ? owner : label !== '' ? label : 'Auto';
+      const message = whatsappUrl(
+        'verificacion',
+        car.contacts,
+        vehicleLabel({ ...car, description: car.sub_brand ?? car.description, plates: null }),
+      );
       const action =
         car.contact_id === null ? null : { contactId: car.contact_id, tab: 'datos' as const };
       if (car.verification_due_on === null) {
@@ -144,6 +190,7 @@ export async function loadAgentCalendar({
               title,
               detail: ['Avisar de verificación', period.label, label].filter(Boolean).join(' · '),
               action,
+              whatsappUrl: message,
             });
           }
         }
@@ -157,6 +204,7 @@ export async function loadAgentCalendar({
         title,
         detail: owner !== '' && label !== '' ? `Verificación · ${label}` : 'Verificación vehicular',
         action,
+        whatsappUrl: message,
       });
     }
   } else {
@@ -173,5 +221,6 @@ export async function loadAgentCalendar({
     queueEntries: pending.status === 'fulfilled' ? pending.value.entries : [],
     failed,
     path: `${paths.base}/calendario`,
+    whatsappTemplates: templates,
   };
 }

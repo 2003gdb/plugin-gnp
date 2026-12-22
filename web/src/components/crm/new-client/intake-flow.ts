@@ -2,16 +2,13 @@ import type { IneSide } from '@/lib/crm/document-extraction/ine-side';
 import { parseNewClient, type NewClientDraft } from '@/lib/crm/new-client';
 import type { SelectedDocument } from './use-document-reader';
 
-export type IntakeMode = 'client' | 'policy';
-export type IntakeStep =
-  'file' | 'match' | 'identity' | 'address' | 'vehicle' | 'policy' | 'review';
+export type IntakeStep = 'file' | 'match' | 'identity' | 'address' | 'vehicle' | 'review';
 
 const STEP_TITLES: Readonly<Record<Exclude<IntakeStep, 'identity'>, string>> = {
   file: 'Sube la póliza',
   match: 'Confirma el cliente de la póliza',
   address: 'Agrega el domicilio',
   vehicle: 'Agrega los datos del auto',
-  policy: 'Agrega una póliza',
   review: 'Revisa y confirma',
 };
 
@@ -39,8 +36,7 @@ export function intakeStepTitle(
   return editorOpen ? 'Completa los datos del cliente' : 'Sube foto de la INE';
 }
 
-export function intakeSteps(mode: IntakeMode, newPolicyHolder: boolean): readonly IntakeStep[] {
-  if (mode === 'client') return ['identity', 'address', 'vehicle', 'policy', 'review'];
+export function intakeSteps(newPolicyHolder: boolean): readonly IntakeStep[] {
   return newPolicyHolder
     ? ['file', 'match', 'identity', 'address', 'vehicle', 'review']
     : ['file', 'match', 'review'];
@@ -58,7 +54,7 @@ export const ADDRESS_FIELDS = [
 ] as const;
 
 export function hasStepData(
-  step: 'address' | 'vehicle' | 'policy',
+  step: 'address' | 'vehicle' | 'file',
   draft: NewClientDraft,
   files: readonly SelectedDocument[],
 ): boolean {
@@ -89,16 +85,9 @@ function policyProblem(draft: NewClientDraft): string | undefined {
   return undefined;
 }
 
-export function stepProblem(
-  step: IntakeStep,
-  draft: NewClientDraft,
-  options: { hasPolicyFile: boolean; mode: IntakeMode | undefined },
-): string | undefined {
+export function stepProblem(step: IntakeStep, draft: NewClientDraft): string | undefined {
   if (step === 'file' || step === 'match') return undefined;
-  if (
-    (step === 'policy' || step === 'review') &&
-    (options.mode === 'policy' || options.hasPolicyFile)
-  ) {
+  if (step === 'review') {
     const problem = policyProblem(draft);
     if (problem !== undefined) return problem;
   }
