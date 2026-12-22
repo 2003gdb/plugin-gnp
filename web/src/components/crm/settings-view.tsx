@@ -71,7 +71,7 @@ export function SettingsView(props: {
     <div className="mx-auto max-w-2xl space-y-8 px-5 py-8">
       <h1 className="text-[22px] font-semibold">Ajustes</h1>
 
-      <Section title="Tu perfil">
+      <Section title="Cartera de clientes">
         <AgentNameForm name={props.name} readOnly={!own} />
       </Section>
 

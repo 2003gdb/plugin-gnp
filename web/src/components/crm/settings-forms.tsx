@@ -1,6 +1,6 @@
 'use client';
 
-// Settings form: agent name (autosaves).
+// Settings form: name of the portfolio's owner (autosaves). Every account of the portfolio sees it.
 import { useState } from 'react';
 import type { JSX } from 'react';
 import { updateAgentName } from '@/app/actions/crm';
@@ -35,7 +35,7 @@ function AgentNameField({
     <div className="space-y-1.5 px-4 py-3">
       <div className="flex items-center justify-between">
         <label htmlFor="agent-name" className="font-medium">
-          Tu nombre
+          Titular de la cartera
         </label>
         <SaveIndicator />
       </div>
@@ -43,7 +43,7 @@ function AgentNameField({
         id="agent-name"
         value={name}
         maxLength={80}
-        autoComplete="name"
+        autoComplete="off"
         readOnly={readOnly}
         onChange={(e) => {
           setName(e.target.value);
