@@ -75,4 +75,13 @@ describe('CURP', () => {
       ),
     );
   });
+
+  it('reads an O at position 17 as 0 when a letter would put the birth in the future', () => {
+    // The check digit cannot tell O from 0 there (25 × 2 ≡ 0 × 2 mod 10): this gave 2079 on a real card.
+    const real = withCheckDigit('GOMA790215MDFRRN0');
+    const misread = `${real.slice(0, 16)}O${real.slice(17)}`;
+    const found = findCurp(`CURP ${misread}`, new Date('2026-12-21T00:00:00Z'));
+    expect(found).toEqual({ value: real, status: 'leido' });
+    expect(curpBirthDate(found?.value ?? '')).toBe('1979-02-15');
+  });
 });

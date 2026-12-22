@@ -25,10 +25,18 @@ export function mrzCheckDigit(field: string): number {
   return sum % 10;
 }
 
-const clean = (line: string): string => line.toUpperCase().replace(/«/gu, '<<').replace(/\s/gu, '');
+/** Spaces dropped; OCR marks around the zone (—, |, quotes) cut from both ends. */
+const clean = (line: string): string =>
+  line
+    .toUpperCase()
+    .replace(/«/gu, '<<')
+    .replace(/\s/gu, '')
+    .replace(/^[^A-Z0-9<]+|[^A-Z0-9<]+$/gu, '');
 
+// The INE writes sex as on its front and in the CURP: H hombre, M mujer (not ICAO's M male).
 const MRZ_GENDER: Readonly<Record<string, 'femenino' | 'masculino' | 'X'>> = {
-  M: 'masculino',
+  H: 'masculino',
+  M: 'femenino',
   F: 'femenino',
   X: 'X',
   '<': 'X',
@@ -36,7 +44,7 @@ const MRZ_GENDER: Readonly<Record<string, 'femenino' | 'masculino' | 'X'>> = {
 
 function birthLine(all: readonly string[], today: Date): Pick<MrzRead, 'birthDate' | 'gender'> {
   const m = all
-    .map((line) => /^(\d{6})(\d)([MFX<])\d{6}\dMEX/u.exec(line))
+    .map((line) => /(\d{6})(\d)([HMFX<])\d{6}\dMEX/u.exec(line))
     .find((match) => match !== null);
   const ymd = m?.[1];
   if (m === undefined || ymd === undefined || mrzCheckDigit(ymd) !== Number(m[2])) return {};

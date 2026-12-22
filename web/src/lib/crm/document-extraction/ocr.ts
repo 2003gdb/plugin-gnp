@@ -2,11 +2,18 @@
 // (served from /ocr, see scripts/copy-ocr-assets.mjs); PDFs give their text layer through unpdf. Nothing
 // is uploaded or stored; the text lives in memory until the reader is done with it.
 import type { Worker } from 'tesseract.js';
+import { middleGrey, skewAngle } from './deskew';
+import { CONTRAST, MAX_SIDE, SKEW_SIDE, THRESHOLDS } from './ocr-settings';
 
 export type TextResult =
-  { ok: true; text: string } | { ok: false; error: 'pdf-sin-texto' | 'tipo' | 'lectura' };
+  | {
+      ok: true;
+      text: string;
+      /** A photo's second reading, with Tesseract's local threshold; voted on with `text` (vote.ts). */
+      alternate?: string;
+    }
+  | { ok: false; error: 'pdf-sin-texto' | 'tipo' | 'lectura' };
 
-const MAX_SIDE = 2000;
 /** A reading that takes longer means the worker crashed or ran out of memory. */
 const READ_LIMIT_MS = 60_000;
 let worker: Promise<Worker> | undefined;
@@ -101,7 +108,56 @@ async function decoded(file: Blob): Promise<ImageBitmap> {
   }
 }
 
-/** Scaled to at most 2000 px and in grey: faster, and Tesseract reads printed cards better. */
+function canvas2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (context === null) throw new Error('canvas 2d unavailable');
+  return context;
+}
+
+/** One grey value per pixel of a small copy (the canvas is already grey: red is enough). */
+function greyPixels(canvas: HTMLCanvasElement): {
+  grey: Uint8Array;
+  width: number;
+  height: number;
+} {
+  const scale = Math.min(1, SKEW_SIDE / Math.max(canvas.width, canvas.height));
+  const small = document.createElement('canvas');
+  small.width = Math.max(1, Math.round(canvas.width * scale));
+  small.height = Math.max(1, Math.round(canvas.height * scale));
+  const context = canvas2d(small);
+  context.drawImage(canvas, 0, 0, small.width, small.height);
+  const { data } = context.getImageData(0, 0, small.width, small.height);
+  const grey = new Uint8Array(small.width * small.height);
+  for (let i = 0; i < grey.length; i++) grey[i] = data[i * 4] ?? 255;
+  return { grey, width: small.width, height: small.height };
+}
+
+/**
+ * Turned straight when the print is tilted: Tesseract reads nothing from a card a few degrees off.
+ * The corners left by the turn take the photo's middle grey (white ones stop Tesseract reading).
+ * A straight photo comes back as it was.
+ */
+function straightened(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const { grey, width, height } = greyPixels(canvas);
+  const degrees = skewAngle(grey, width, height);
+  if (degrees === 0) return canvas;
+  const angle = (-degrees * Math.PI) / 180;
+  const sin = Math.abs(Math.sin(angle));
+  const cos = Math.abs(Math.cos(angle));
+  const out = document.createElement('canvas');
+  out.width = Math.round(canvas.width * cos + canvas.height * sin);
+  out.height = Math.round(canvas.width * sin + canvas.height * cos);
+  const context = canvas2d(out);
+  const fill = String(middleGrey(grey));
+  context.fillStyle = `rgb(${fill} ${fill} ${fill})`;
+  context.fillRect(0, 0, out.width, out.height);
+  context.translate(out.width / 2, out.height / 2);
+  context.rotate(angle);
+  context.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  return out;
+}
+
+/** Scaled to at most 2000 px, in grey and straight: Tesseract reads printed cards better. */
 async function prepared(file: Blob): Promise<HTMLCanvasElement> {
   const bitmap = await decoded(file);
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
@@ -110,19 +166,30 @@ async function prepared(file: Blob): Promise<HTMLCanvasElement> {
   canvas.height = Math.round(bitmap.height * scale);
   const context = canvas.getContext('2d');
   if (context === null) throw new Error('canvas 2d unavailable');
-  context.filter = 'grayscale(1) contrast(1.2)';
+  context.filter = `grayscale(1) contrast(${String(CONTRAST)})`;
   context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  return canvas;
+  return straightened(canvas);
 }
 
-async function imageText(file: Blob, progress: (share: number) => void): Promise<string> {
+async function imageText(
+  file: Blob,
+  progress: (share: number) => void,
+): Promise<{ text: string; alternate: string }> {
   const image = await prepared(file);
   const ocr = await ocrWorker();
-  onProgress = progress;
+  const texts: string[] = [];
   try {
-    const { data } = await withinLimit(ocr.recognize(image));
-    return data.text;
+    for (const [pass, level] of THRESHOLDS.entries()) {
+      onProgress = (share) => {
+        progress((pass + share) / THRESHOLDS.length);
+      };
+      await ocr.setParameters({ thresholding_method: level });
+      const { data } = await withinLimit(ocr.recognize(image));
+      texts.push(data.text);
+    }
+    const [text = '', alternate = ''] = texts;
+    return { text, alternate };
   } catch (error) {
     // A stuck or crashed worker is dropped so it does not block the next reading.
     await releaseOcr();
@@ -150,7 +217,7 @@ export async function readFileText(
       return text.trim().length < 20 ? { ok: false, error: 'pdf-sin-texto' } : { ok: true, text };
     }
     if (!file.type.startsWith('image/')) return { ok: false, error: 'tipo' };
-    return { ok: true, text: await imageText(file, progress) };
+    return { ok: true, ...(await imageText(file, progress)) };
   } catch {
     // The file's content never goes to the log; the screen says which file failed.
     return { ok: false, error: 'lectura' };

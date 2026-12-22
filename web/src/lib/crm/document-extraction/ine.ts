@@ -1,10 +1,11 @@
 // Reads the person from the OCR text of an INE (front, back or both pasted together). The front gives
 // name and address by their printed labels; the back's machine-readable zone and the CURP confirm the
 // name, birth date and sex. Elector key, CIC/OCR numbers, section and validity are never read out (X21).
+import { isRegisteredGivenName } from '../gender/cdmx';
 import { placeLine, streetLine } from './address-lines';
 import { curpBirthDate, curpGender, findCurp } from './curp';
 import { readMrz, type MrzRead } from './mrz';
-import { fold, isoDate, lines, titleCase } from './text';
+import { fold, isoDate, lines, nameWords, titleCase, type NameWords } from './text';
 import { read, type PersonField, type ReadFields, type ReadValue } from './types';
 
 const LABELS =
@@ -18,7 +19,10 @@ const clean = (line: string): string => fold(line).replace(BESIDE, '').trim();
 function block(all: readonly string[], label: RegExp, max: number): string[] {
   const at = all.findIndex((line) => label.test(fold(line)));
   if (at < 0) return [];
-  const rest = clean(fold(all[at] ?? '').replace(label, ''));
+  // Only what follows the label: OCR noise can come before it on the same line.
+  const first = fold(all[at] ?? '');
+  const found = label.exec(first);
+  const rest = clean(found === null ? first : first.slice(found.index + found[0].length));
   const out = rest === '' ? [] : [rest];
   for (const line of all.slice(at + 1)) {
     if (out.length >= max) break;
@@ -33,23 +37,52 @@ function block(all: readonly string[], label: RegExp, max: number): string[] {
 
 type Fields = ReadFields<PersonField>;
 
+const PARTICLES = new Set(['DE', 'DEL', 'LA', 'LAS', 'LOS', 'Y']);
+
+/** Every word is a given name the CDMX civil registry has (or a particle): OCR misreads rarely are. */
+const registeredNames = (value: string): boolean =>
+  fold(value)
+    .split(/\s+/u)
+    .every((word) => PARTICLES.has(word) || isRegisteredGivenName(word));
+
 function frontName(all: readonly string[]): Fields {
-  const [first, second, third] = block(all, /^NOMBRE\b/u, 3).map(titleCase);
+  const [first, second, third] = block(all, /^NOMBRE\b/u, 3).map(nameWords);
   if (first === undefined || second === undefined) return {};
-  if (third === undefined)
-    return { last_name_1: read(first, false), first_names: read(second, false) };
-  return {
-    last_name_1: read(first, true),
-    last_name_2: read(second, true),
-    first_names: read(third, true),
+  const out: Fields = {};
+  const put = (key: keyof Fields, words: NameWords, clear: boolean): void => {
+    if (words.value !== '') out[key] = read(words.value, clear && !words.noisy);
   };
+  if (third === undefined) {
+    put('last_name_1', first, false);
+    put('first_names', second, false);
+    return out;
+  }
+  put('last_name_1', first, true);
+  put('last_name_2', second, true);
+  put('first_names', third, registeredNames(third.value));
+  return out;
 }
 
 const COLONY =
   /^(?:COL(?:ONIA)?\.?|FRACC(?:IONAMIENTO)?\.?|BARRIO|BO\.?|U\.? ?HAB\.?)?\s*(.*?)\s*(\d{5})$/u;
 
+/** Stray one- or two-letter marks the card's background leaves before "COL". */
+const COLONY_NOISE = /^(?:\S{1,2}\s+)+(?=COL)/u;
+
+/**
+ * Street, colony and place, anchored on the colony line (the one with the postal code): noise on the
+ * label's own line would otherwise shift every line. Text after the postal code is noise.
+ */
+function addressLines(all: readonly string[]): (string | undefined)[] {
+  const found = block(all, /\bDOMICILIO\b/u, 4);
+  const at = found.findIndex((line) => /\b\d{5}\b/u.test(line));
+  if (at < 1) return found.slice(0, 3);
+  const colony = (found[at] ?? '').replace(/(\d{5})\b.*$/u, '$1').replace(COLONY_NOISE, '');
+  return [found[at - 1], colony, found[at + 1]];
+}
+
 function frontAddress(all: readonly string[]): Fields {
-  const [street, colony, place] = block(all, /^DOMICILIO\b/u, 3);
+  const [street, colony, place] = addressLines(all);
   if (street === undefined) return {};
   const out: Fields = { ...streetLine(street) };
   const c = colony === undefined ? null : COLONY.exec(colony);
@@ -64,8 +97,9 @@ function frontAddress(all: readonly string[]): Fields {
   return place === undefined ? withColony : { ...withColony, ...placeLine(place) };
 }
 
+/** The date printed under or beside its label; OCR often puts a name line between the two. */
 function printedBirthDate(all: readonly string[]): string | undefined {
-  const m = /FECHA DE NACIMIENTO\s*[:.]?\s*(\d{2})\/(\d{2})\/(\d{4})/u.exec(fold(all.join('\n')));
+  const m = /FECHA DE NACIMIENTO[\s\S]{0,60}?(\d{2})\/(\d{2})\/(\d{4})/u.exec(fold(all.join('\n')));
   return m === null ? undefined : isoDate(Number(m[3]), Number(m[2]), Number(m[1]));
 }
 
@@ -108,19 +142,38 @@ function confirmName(front: Fields, mrz: Fields): Fields {
   return out;
 }
 
+const ADULT_AGE = 18;
+const OLDEST_AGE = 110;
+
+/** Only INE holders' dates: adults (the INE is issued at 18) and not older than 110. */
+function adultBirth(date: string | undefined, today: Date): string | undefined {
+  if (date === undefined) return undefined;
+  const year = today.getUTCFullYear();
+  const day = today.toISOString().slice(4, 10);
+  const latest = `${String(year - ADULT_AGE)}${day}`;
+  const earliest = `${String(year - OLDEST_AGE)}${day}`;
+  return date <= latest && date >= earliest ? date : undefined;
+}
+
 /** Birth date and sex from the CURP, the printed front and the machine-readable zone together. */
 function fromCurp<T>(curp: string | undefined, pick: (curp: string) => T): T | undefined {
   return curp === undefined ? undefined : pick(curp);
 }
 
-function birthAndGender(all: readonly string[], curp: ReadValue | undefined, mrz: MrzRead): Fields {
+interface Sources {
+  readonly curp: ReadValue | undefined;
+  readonly mrz: MrzRead;
+}
+
+function birthAndGender(all: readonly string[], { curp, mrz }: Sources, today: Date): Fields {
   const out: Fields = {};
   const trusted = curp?.status === 'leido' ? curp.value : undefined;
   const doubtful = curp?.status === 'revisar' ? curp.value : undefined;
-  const birth = agree(fromCurp(trusted, curpBirthDate), [
-    fromCurp(doubtful, curpBirthDate),
-    printedBirthDate(all),
-    mrz.birthDate,
+  const adult = (date: string | undefined): string | undefined => adultBirth(date, today);
+  const birth = agree(adult(fromCurp(trusted, curpBirthDate)), [
+    adult(fromCurp(doubtful, curpBirthDate)),
+    adult(printedBirthDate(all)),
+    adult(mrz.birthDate),
   ]);
   const printed = printedGender(all);
   const unspecified = curp?.value.charAt(10) === 'X' || printed === 'X' || mrz.gender === 'X';
@@ -136,11 +189,11 @@ function birthAndGender(all: readonly string[], curp: ReadValue | undefined, mrz
 export function readIne(text: string, today: Date): Fields {
   const all = lines(text);
   const mrz = readMrz(text, today);
-  const curp = findCurp(text);
+  const curp = findCurp(text, today);
   const out: Fields = {
     ...confirmName(frontName(all), mrz.name),
     ...frontAddress(all),
-    ...birthAndGender(all, curp, mrz),
+    ...birthAndGender(all, { curp, mrz }, today),
   };
   if (curp !== undefined) {
     out.curp = curp;

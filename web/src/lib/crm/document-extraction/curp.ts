@@ -87,10 +87,22 @@ function candidates(text: string): string[] {
   return [...near, ...loose].filter((raw) => !ELECTOR_KEY.test(raw));
 }
 
+/**
+ * Position 17 is a digit for births before 2000 and a letter after. A letter that puts the birth in
+ * the future is a misread digit (O for 0 gave 2079): the check digit cannot tell O from 0 there.
+ */
+function fixCentury(curp: string, today: Date): string {
+  const digit = AS_DIGIT[curp.charAt(16)];
+  const birth = curpBirthDate(curp);
+  if (digit === undefined || birth === undefined || birth <= today.toISOString().slice(0, 10))
+    return curp;
+  return `${curp.slice(0, 16)}${digit}${curp.slice(17)}`;
+}
+
 /** The first plausible CURP in the text; `revisar` when its check digit does not match. */
-export function findCurp(text: string): ReadValue | undefined {
+export function findCurp(text: string, today: Date = new Date()): ReadValue | undefined {
   for (const raw of candidates(text)) {
-    const curp = repairCurp(raw);
+    const curp = fixCentury(repairCurp(raw), today);
     if (plausible(curp)) return read(curp, curpCheckDigitOk(curp));
   }
   return undefined;

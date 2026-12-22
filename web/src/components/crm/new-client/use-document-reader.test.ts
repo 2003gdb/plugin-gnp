@@ -34,21 +34,21 @@ describe('original file selection', () => {
     },
   );
 
-  it('prompts for the missing INE side and then switches to review', () => {
+  it('reviews a front alone (the back is optional) and asks for the front after a back', () => {
     const front: SelectedDocument = { id: 'front', slot: 'ine', file, sides: ['frente'] };
     const back: SelectedDocument = { id: 'back', slot: 'ine', file, sides: ['vuelta'] };
     expect(intakeStepTitle('identity', [], false)).toBe('Sube foto de la INE');
-    expect(intakeStepTitle('identity', [front], false)).toBe('Sube el reverso de la INE');
+    expect(intakeStepTitle('identity', [front], false)).toBe('Revisa los datos de la INE');
     expect(intakeStepTitle('identity', [back], false)).toBe('Sube el frente de la INE');
     expect(intakeStepTitle('identity', [front, back], false)).toBe('Revisa los datos de la INE');
   });
 
-  it('blocks advancement and saving only when the INE is missing a side', () => {
+  it('blocks advancement and saving only when the INE has a back without its front', () => {
     const front: SelectedDocument = { id: 'front', slot: 'ine', file, sides: ['frente'] };
     const back: SelectedDocument = { id: 'back', slot: 'ine', file, sides: ['vuelta'] };
     for (const step of ['identity', 'review'] as const) {
       expect(incompleteIneBlocksStep(step, [])).toBe(false);
-      expect(incompleteIneBlocksStep(step, [front])).toBe(true);
+      expect(incompleteIneBlocksStep(step, [front])).toBe(false);
       expect(incompleteIneBlocksStep(step, [back])).toBe(true);
       expect(incompleteIneBlocksStep(step, [front, back])).toBe(false);
       expect(incompleteIneBlocksStep(step, [{ ...front, sides: ['frente', 'vuelta'] }])).toBe(
