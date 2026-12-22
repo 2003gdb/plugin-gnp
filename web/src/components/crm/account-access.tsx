@@ -1,7 +1,7 @@
 'use client';
 
 // The new account's temporary password, shown once to the admin who created it so both can
-// sign in together. The person also gets a sign-in link by email.
+// sign in together. The admin shares it; no email is promised until the platform has its own sender.
 import { useEffect, useState, type JSX } from 'react';
 import { CheckIcon, CopyIcon } from './icons';
 
@@ -43,21 +43,11 @@ function CopyValue({ label, value }: { label: string; value: string }): JSX.Elem
 }
 
 /** Indented under the name, so it reads as part of that account's row. */
-export function AccountAccess({
-  tempPassword,
-  emailSent,
-}: {
-  tempPassword: string;
-  emailSent: boolean;
-}): JSX.Element {
+export function AccountAccess({ tempPassword }: { tempPassword: string }): JSX.Element {
   return (
     <div className="space-y-1 pr-4 pb-3 pl-14">
       <CopyValue label="Contraseña temporal" value={tempPassword} />
-      <p className="pt-1 text-[13px] text-neutral-500">
-        {emailSent
-          ? 'También le llegó un enlace por correo para entrar.'
-          : 'No se pudo enviar el correo. Compártele su correo y esta contraseña.'}
-      </p>
+      <p className="pt-1 text-[13px] text-neutral-500">Compártele su correo y esta contraseña.</p>
     </div>
   );
 }
