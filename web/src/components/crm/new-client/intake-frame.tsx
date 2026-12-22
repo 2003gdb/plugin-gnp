@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, type JSX, type ReactNode } from 'react';
 import { CheckIcon, ChevronIcon, CloseIcon, IconButton } from '../icons';
 import { useModalDialog } from '../drawer-focus';
 import { Button } from '../controls/button';
-import type { IntakeMode, IntakeStep } from './intake-flow';
+import type { IntakeStep } from './intake-flow';
 
 const SIDE_PANEL =
   'panel-in fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none border-0 bg-white p-0 shadow-[-12px_0_40px_rgba(0,0,0,0.08)] backdrop:bg-neutral-900/15 sm:inset-y-2 sm:right-2 sm:h-[calc(100dvh-1rem)] sm:w-[min(640px,calc(100vw-2rem))] sm:rounded-xl sm:border sm:border-neutral-200/80';
@@ -74,7 +74,6 @@ export function DialogFrame(props: {
 
 interface FooterProps {
   step: IntakeStep;
-  mode: IntakeMode;
   error: string | undefined;
   waiting: string | undefined;
   locked: boolean;
@@ -154,11 +153,7 @@ function AdvanceButton(props: FooterProps): JSX.Element | null {
         onClick={props.onNext}
         icon={<CheckIcon />}
       >
-        {props.saving
-          ? 'Guardando…'
-          : props.mode === 'policy'
-            ? 'Guardar póliza'
-            : 'Guardar cliente'}
+        {props.saving ? 'Guardando…' : 'Guardar póliza'}
       </Button>
     );
   return (

@@ -4,57 +4,56 @@ import { useRouter } from 'next/navigation';
 import { useId, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { Button } from '../controls/button';
 import { UploadButton } from '../carrier-import/upload-button';
-import { ChevronIcon, PlusIcon, PolicyIcon, UploadIcon } from '../icons';
-import type { IntakeMode } from './intake-flow';
+import { ChevronIcon, PolicyIcon, UploadIcon } from '../icons';
+import { policyWizardDraftKey, useHasIntakeDraft } from './intake-draft-store';
 import { IntakeWizard } from './intake-wizard';
 
 export function ClientsHeaderActions(props: {
+  scope: string;
   viewAs: string | undefined;
   onOpenReports: (() => void) | undefined;
   /** Where the client's card opens: the list page with ?cliente=<id>. */
   cardHref: (id: string) => string;
 }): JSX.Element {
   const router = useRouter();
-  const [mode, setMode] = useState<IntakeMode>();
+  const [open, setOpen] = useState(false);
+  const hasDraft = useHasIntakeDraft(policyWizardDraftKey(props.scope), 'policy-wizard');
+  const policyLabel = hasDraft ? 'Continuar póliza' : 'Subir póliza';
   return (
     <>
       <div className="hidden shrink-0 items-center gap-2 @min-[32rem]:flex">
         {props.onOpenReports === undefined ? null : <UploadButton onOpen={props.onOpenReports} />}
         <Button
-          variant="secondary"
-          icon={<PlusIcon />}
-          aria-haspopup="dialog"
-          onClick={() => {
-            setMode('client');
-          }}
-        >
-          Nuevo cliente
-        </Button>
-        <Button
           variant="primary"
           icon={<PolicyIcon />}
           aria-haspopup="dialog"
           onClick={() => {
-            setMode('policy');
+            setOpen(true);
           }}
         >
-          Subir póliza
+          {policyLabel}
         </Button>
       </div>
-      <CompactActions onIntake={setMode} onOpenReports={props.onOpenReports} />
-      {mode !== undefined ? (
+      <CompactActions
+        policyLabel={policyLabel}
+        onOpenPolicy={() => {
+          setOpen(true);
+        }}
+        onOpenReports={props.onOpenReports}
+      />
+      {open ? (
         <IntakeWizard
-          mode={mode}
+          scope={props.scope}
           viewAs={props.viewAs}
           onClose={() => {
-            setMode(undefined);
+            setOpen(false);
           }}
           onCloseSaved={() => {
-            setMode(undefined);
+            setOpen(false);
             router.refresh();
           }}
           onView={(id) => {
-            setMode(undefined);
+            setOpen(false);
             router.push(props.cardHref(id));
             router.refresh();
           }}
@@ -65,7 +64,8 @@ export function ClientsHeaderActions(props: {
 }
 
 function CompactActions(props: {
-  onIntake: (mode: IntakeMode) => void;
+  policyLabel: string;
+  onOpenPolicy: () => void;
   onOpenReports: (() => void) | undefined;
 }): JSX.Element {
   const id = useId();
@@ -123,24 +123,12 @@ function CompactActions(props: {
         className={`fixed inset-auto m-0 max-h-[calc(100dvh-1rem)] w-48 max-w-[calc(100vw-1rem)] overflow-auto rounded-lg border border-neutral-200 bg-white p-1 shadow-lg ${open ? '' : 'invisible'}`}
       >
         <ActionItem
-          icon={<PlusIcon />}
-          onClick={() => {
-            choose(() => {
-              props.onIntake('client');
-            });
-          }}
-        >
-          Nuevo cliente
-        </ActionItem>
-        <ActionItem
           icon={<PolicyIcon />}
           onClick={() => {
-            choose(() => {
-              props.onIntake('policy');
-            });
+            choose(props.onOpenPolicy);
           }}
         >
-          Subir póliza
+          {props.policyLabel}
         </ActionItem>
         {onOpenReports === undefined ? null : (
           <ActionItem

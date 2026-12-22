@@ -9,6 +9,7 @@ import {
   findExistingClientsAction,
   findIntakeClientsAction,
   prepareDocumentUploadsAction,
+  searchIntakeClientsAction,
 } from './new-client-actions';
 
 const boundary = vi.hoisted(() => ({ actor: vi.fn(), service: vi.fn() }));
@@ -346,5 +347,40 @@ describe('document upload preparation and cleanup', () => {
     });
     await cleanupUploadedDocumentsAction([`${AGENT}/20000000-0000-4000-8000-000000000007.pdf`]);
     expect(remove).not.toHaveBeenCalled();
+  });
+});
+
+describe('searchIntakeClientsAction', () => {
+  it('finds clients with fuzzy, accent-insensitive search and returns RFC/phone details', async () => {
+    fixture({
+      unknown: {
+        rows: [
+          {
+            id: 'c-1',
+            name: 'José Carlos García López',
+            search_text: 'jose carlos garcia lopez 525512345678 galj850101ab1',
+            phone: '+525512345678',
+            rfc: 'GALJ850101AB1',
+          },
+          {
+            id: 'c-2',
+            name: 'María Pérez',
+            search_text: 'maria perez',
+            phone: null,
+            rfc: null,
+          },
+        ],
+      },
+    });
+    const res = await searchIntakeClientsAction({ q: 'jose garcia' });
+    expect(res).toEqual({
+      ok: true,
+      clients: [{ id: 'c-1', name: 'José Carlos García López', reason: 'GALJ850101AB1 · +525512345678' }],
+    });
+  });
+
+  it('reports failure explicitly instead of masking database errors as empty results', async () => {
+    fixture({ unknown: { error: '42501' } });
+    expect(await searchIntakeClientsAction({ q: 'maria' })).toEqual({ ok: false });
   });
 });
