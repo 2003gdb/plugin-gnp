@@ -1,7 +1,8 @@
 'use server';
 
 // Ajustes → Cuentas. The portfolio's admin (the agent who owns it) adds and removes accounts.
-// A new account gets a temporary password shown to the admin, and a sign-in link by email.
+// A new account gets a temporary password shown to the admin, and an email with a sign-in link
+// and the same password (Supabase's "Magic link" template reads user_metadata.temp_password).
 import { createClient as createSupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { temporaryPassword } from '@/lib/accounts/temporary-password';
@@ -73,7 +74,8 @@ export async function createPortfolioAccount(input: {
     email,
     password: tempPassword,
     email_confirm: true,
-    user_metadata: { name },
+    // Kept only until the first password change (updatePassword clears it).
+    user_metadata: { name, temp_password: tempPassword },
     app_metadata: { portfolio_agent_id: agentId, must_change_password: true },
   });
   if (error !== null) {

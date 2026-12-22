@@ -67,7 +67,7 @@ describe('createPortfolioAccount', () => {
       email: 'ana@correo.com',
       password: result.data.tempPassword,
       email_confirm: true,
-      user_metadata: { name: 'Ana López' },
+      user_metadata: { name: 'Ana López', temp_password: result.data.tempPassword },
       app_metadata: { portfolio_agent_id: 'agent-1', must_change_password: true },
     });
     expect(mocks.signInWithOtp).toHaveBeenCalledWith({

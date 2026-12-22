@@ -204,9 +204,11 @@ export async function updatePassword(
     return { ok: false, error: updatePasswordError(error.code) };
   }
   if (session.mustChangePassword) {
-    // The temporary password is gone: drop the flag, then refresh so the new token lacks it.
+    // The temporary password is gone: drop the flag and the copy kept for the welcome email,
+    // then refresh so the new token lacks them.
     const cleared = await createAdminClient().auth.admin.updateUserById(session.userId, {
       app_metadata: { must_change_password: false },
+      user_metadata: { temp_password: null },
     });
     if (cleared.error !== null) {
       logger.error('temporary_password_flag_clear_failed', { error: cleared.error });
