@@ -3,6 +3,8 @@
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { appUrl } from '@/lib/env';
+import { readSessionClaims } from '@/lib/session-claims';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { logger } from '@/platform/logger';
 import type { ActionResult } from '@/types';
@@ -191,8 +193,8 @@ export async function updatePassword(
 
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
-  const userId = claims?.claims.sub;
-  if (userId === undefined || userId === '') {
+  const session = readSessionClaims(claims?.claims);
+  if (session === null) {
     return { ok: false, error: 'Tu link expiró. Pide uno nuevo para cambiar tu contraseña.' };
   }
 
@@ -200,6 +202,17 @@ export async function updatePassword(
   if (error !== null) {
     logger.error('password_update_failed', { error });
     return { ok: false, error: updatePasswordError(error.code) };
+  }
+  if (session.mustChangePassword) {
+    // The temporary password is gone: drop the flag, then refresh so the new token lacks it.
+    const cleared = await createAdminClient().auth.admin.updateUserById(session.userId, {
+      app_metadata: { must_change_password: false },
+    });
+    if (cleared.error !== null) {
+      logger.error('temporary_password_flag_clear_failed', { error: cleared.error });
+      return { ok: false, error: GENERIC_ERROR };
+    }
+    await supabase.auth.refreshSession();
   }
 
   redirect('/clientes');
