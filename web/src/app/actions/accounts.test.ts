@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   deleteUser: vi.fn(),
   member: vi.fn(),
   signInWithOtp: vi.fn(),
+  invite: vi.fn(),
+  dropInvite: vi.fn(),
 }));
 
 vi.mock('@/lib/auth', () => ({ currentSession: mocks.session }));
@@ -24,6 +26,8 @@ vi.mock('@/lib/supabase/admin', () => ({
     auth: { admin: { createUser: mocks.createUser, deleteUser: mocks.deleteUser } },
     from: () => ({
       select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: mocks.member }) }) }),
+      upsert: mocks.invite,
+      delete: () => ({ eq: mocks.dropInvite }),
     }),
   }),
 }));
@@ -38,6 +42,8 @@ beforeEach(() => {
   mocks.signInWithOtp.mockResolvedValue({ error: null });
   mocks.member.mockResolvedValue({ data: { user_id: 'member-1' }, error: null });
   mocks.deleteUser.mockResolvedValue({ error: null });
+  mocks.invite.mockResolvedValue({ error: null });
+  mocks.dropInvite.mockResolvedValue({ error: null });
 });
 
 describe('createPortfolioAccount', () => {
@@ -53,6 +59,10 @@ describe('createPortfolioAccount', () => {
     });
     expect(result.data.tempPassword).toMatch(/^[a-zA-Z2-9]{12}$/);
     expect(result.data.emailSent).toBe(true);
+    expect(mocks.invite).toHaveBeenCalledWith(
+      { email: 'ana@correo.com', agent_id: 'agent-1', name: 'Ana López' },
+      { onConflict: 'email' },
+    );
     expect(mocks.createUser).toHaveBeenCalledWith({
       email: 'ana@correo.com',
       password: result.data.tempPassword,
@@ -83,6 +93,7 @@ describe('createPortfolioAccount', () => {
     mocks.createUser.mockResolvedValue({ data: { user: null }, error: { code: 'email_exists' } });
     const result = await createPortfolioAccount({ name: 'Ana', email: 'ana@correo.com' });
     expect(result).toEqual({ ok: false, error: 'Ese correo ya tiene acceso.' });
+    expect(mocks.dropInvite).toHaveBeenCalledWith('email', 'ana@correo.com');
   });
 
   it('rejects an empty name or a malformed email before creating anything', async () => {

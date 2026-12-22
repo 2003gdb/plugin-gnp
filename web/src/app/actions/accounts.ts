@@ -59,9 +59,17 @@ export async function createPortfolioAccount(input: {
 
   const { name, email } = parsed.data;
   const tempPassword = temporaryPassword();
-  // The access token hook and the new-user trigger read portfolio_agent_id; only this server
-  // can write app_metadata, so nobody can join a portfolio by signing up.
-  const { data, error } = await createAdminClient().auth.admin.createUser({
+  const db = createAdminClient();
+  // The new-user trigger reads this invite (app_metadata arrives too late for it). Only this
+  // server can write invites, so nobody can join a portfolio by signing up.
+  const invite = await db
+    .from('portfolio_invites')
+    .upsert({ email, agent_id: agentId, name }, { onConflict: 'email' });
+  if (invite.error !== null) {
+    logger.error('portfolio_invite_failed', { code: invite.error.code });
+    return { ok: false, error: GENERIC_ERROR };
+  }
+  const { data, error } = await db.auth.admin.createUser({
     email,
     password: tempPassword,
     email_confirm: true,
@@ -69,6 +77,7 @@ export async function createPortfolioAccount(input: {
     app_metadata: { portfolio_agent_id: agentId, must_change_password: true },
   });
   if (error !== null) {
+    await db.from('portfolio_invites').delete().eq('email', email);
     if (error.code === 'email_exists') return { ok: false, error: 'Ese correo ya tiene acceso.' };
     if (error.code === 'email_address_invalid') return { ok: false, error: 'Revisa el correo.' };
     logger.error('portfolio_account_create_failed', { code: error.code });

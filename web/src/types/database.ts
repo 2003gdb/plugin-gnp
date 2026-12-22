@@ -343,6 +343,26 @@ isOneToOne: false
       referencedColumns: ["agent_id","id"]
     }
                   ]
+                },"portfolio_invites": {
+                  Row: {
+                    "agent_id": string,"created_at": string,"email": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "agent_id": string,"created_at"?: string,"email": string,"name": string
+                  }
+                  Update: {
+                    "agent_id"?: string,"created_at"?: string,"email"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "portfolio_invites_agent_id_fkey"
+      columns: ["agent_id"]
+isOneToOne: false
+      referencedRelation: "agents"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"portfolio_members": {
                   Row: {
                     "agent_id": string,"created_at": string,"email": string,"name": string,"user_id": string
